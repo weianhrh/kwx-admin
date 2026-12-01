@@ -73,12 +73,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['image'])) {
         exit;
     }
     
-    // 上传前检查 10 天冷却锁
-    if (!in_array($role_id, [1, 2], true) && $locks->isLocked('image', $venue_id)) {
-        $info = $locks->get('image', $venue_id);
+    // 上传前检查场地图片冷却锁
+    $info = in_array($role_id, [1, 2], true) ? null : $locks->get('image', $venue_id);
+    if ($info !== null) {
         echo json_encode([
             'code' => 1021,
-            'msg'  => '该场地图片上传处于10天冷却期，暂不可再次上传。解锁时间：' . ($info['until_iso'] ?? ''),
+            'msg'  => '该场地图片上传处于' . VenueLocks::LOCK_HOURS . '小时冷却期，暂不可再次上传。解锁时间：' . ($info['until_iso'] ?? ''),
             'data' => ['lock' => $info]
         ]);
         exit;

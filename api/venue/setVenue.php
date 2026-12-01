@@ -193,11 +193,11 @@ if (array_key_exists('venue_name', $data)) {
     if ($new_venue_name !== $old_venue_name) {
 
         // A) 冷却锁：仅非管理员受限制
-        if (!in_array($role_id, [1, 2], true) && $locks->isLocked('name', $venue_id)) {
-            $info = $locks->get('name', $venue_id);
+        $info = in_array($role_id, [1, 2], true) ? null : $locks->get('name', $venue_id);
+        if ($info !== null) {
             echo json_encode([
                 'code' => 1020,
-                'msg'  => '该场地名称处于10天冷却期，暂不可再次修改。解锁时间：' . ($info['until_iso'] ?? ''),
+                'msg'  => '该场地名称处于' . VenueLocks::LOCK_HOURS . '小时冷却期，暂不可再次修改。解锁时间：' . ($info['until_iso'] ?? ''),
                 'data' => ['lock' => $info]
             ], JSON_UNESCAPED_UNICODE);
             exit;
