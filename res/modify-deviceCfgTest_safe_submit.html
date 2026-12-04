@@ -273,6 +273,14 @@
 .shoot-group .form-field{ margin-bottom: 12px; }
 .shoot-group .form-field:last-child{ margin-bottom: 0; }
 
+
+.device-audio-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; }
+.device-audio-controls[hidden] { display: none; }
+.device-audio-controls h2 { margin: 0; font-size: 14px; color: #354958; }
+.device-audio-controls button { padding: 7px 12px; border: 1px solid #accbc7; border-radius: 7px; background: #f3faf8; color: #09695f; font: inherit; font-size: 14px; cursor: pointer; }
+.device-audio-controls button:disabled { opacity: .6; cursor: default; }
+#audio-feedback { font-size: 13px; color: #506773; }
+#audio-feedback:empty { display: none; }
     </style> 
 </head> 
  
@@ -300,6 +308,12 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
     <div class="container"> 
         <div class="card"> 
             <div class="card-title">修改设备配置</div> 
+            <section class="device-audio-controls" aria-labelledby="audio-heading" hidden>
+                <h2 id="audio-heading">设备音频</h2>
+                <button type="button" data-audio-field="is_disable_mic" disabled>麦克风</button>
+                <button type="button" data-audio-field="is_disable_horn" disabled>喇叭</button>
+                <span id="audio-feedback" role="status"></span>
+            </section>
             <form id="modify-form"> 
                 <div class="form-field"> 
                     <label for="name">设备名称</label> 
@@ -486,6 +500,56 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
     </div> 
     </div>
  
+<script>
+function setupDeviceAudioControls(serial) {
+  const group = document.querySelector('.device-audio-controls');
+  const buttons = group.querySelectorAll('button');
+  const feedback = document.getElementById('audio-feedback');
+  const names = {is_disable_mic: '麦克风', is_disable_horn: '喇叭'};
+  const api = '/api/vehicle/audio_flags.php';
+  let flags = null;
+
+  async function update(field) {
+    for (const button of buttons) button.disabled = true;
+    feedback.textContent = field ? '正在保存…' : '正在读取…';
+    try {
+      const options = {credentials: 'same-origin', cache: 'no-store'};
+      let url = api;
+      if (field) {
+        options.method = 'POST';
+        options.headers = {'Content-Type': 'application/json'};
+        options.body = JSON.stringify({serial_number: serial, field, disabled: flags[field] === 1 ? 0 : 1});
+      } else {
+        url += '?' + new URLSearchParams({serial_number: serial});
+      }
+      const response = await fetch(url, options);
+      if (response.status === 401 || response.status === 403) group.hidden = true;
+      const result = await response.json();
+      if (!response.ok || result.code !== 0) throw new Error(result.msg || '音频状态读写失败');
+      const state = result.data;
+      if (![0, 1].includes(state?.is_disable_mic) || ![0, 1].includes(state?.is_disable_horn)) {
+        throw new Error('未读到设备音频状态');
+      }
+      flags = state;
+      for (const button of buttons) {
+        const key = button.dataset.audioField;
+        button.textContent = (flags[key] === 1 ? '解禁' : '禁用') + names[key];
+        button.disabled = false;
+      }
+      group.hidden = false;
+      feedback.textContent = field ? names[field] + (flags[field] === 1 ? '已禁用' : '已解禁') : '';
+    } catch (error) {
+      feedback.textContent = (error.message || '音频状态读写失败') + '，请刷新重试。';
+    }
+  }
+
+  for (const button of buttons) button.addEventListener('click', () => update(button.dataset.audioField));
+  group.hidden = false;
+  update();
+  window.addEventListener('pageshow', event => { if (event.persisted) update(); });
+}
+</script>
+
 <script>
 const channels = ['ch1','ch2','ch3','ch4','ch5','ch6'];
 let CURRENT_ROLE_ID = null;   // 保存当前用户角色
@@ -762,6 +826,7 @@ window.addEventListener('DOMContentLoaded',  async function () {
   if (sideSn) sideSn.textContent = `序列号：${device.serial_number || '-'}`;
   document.getElementById('name').value = device.name;
   document.getElementById('device_id').value = device.serial_number;
+  if (isPlatformAdmin() && device.serial_number) setupDeviceAudioControls(device.serial_number);
 
   // 3) 拉取设备配置
   try {

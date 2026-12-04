@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>配件与设备管理</title>
+<link rel="stylesheet" href="workbench.css?v=20261201-shipment-sources">
+<link rel="stylesheet" href="records.css?v=20261201-shipment-sources">
+<link rel="stylesheet" href="shipping.css?v=20261201-shipment-sources">
+<link rel="stylesheet" href="firmware.css?v=20261202-firmware">
+<link id="rcProductPhotoStyles" rel="stylesheet" href="product-photo.css?v=20261202-photo-zoom">
+<script src="views.js?v=20261202-photo-zoom" defer></script>
+<script src="record-period.js?v=20261201-shipment-sources" defer></script>
+<script src="usage.js?v=20261201-shipment-sources" defer></script>
+<script src="progress.js?v=20261201-shipment-sources" defer></script>
+<script src="convenience.js?v=20261201-shipment-sources" defer></script>
+<script src="recovery.js?v=20261201-shipment-sources" defer></script>
+<script src="backup.js?v=20261201-shipment-sources" defer></script>
+<script src="shipping.js?v=20261201-shipment-sources" defer></script>
+<script src="firmware.js?v=20261202-device-types" defer></script>
+<script src="product-photo.js?v=20261202-photo-zoom" defer></script>
+<script src="workbench.js?v=20261202-photo-zoom" defer></script>
+</head>
+<body><div id="workspace"><div class="rc-background" aria-hidden="true"><img alt="" decoding="async" src="workbench.png"></div><aside class="command-shell"><div class="command-top">
+  <button type="button" class="rc-brand" data-action="page:overview"><span class="rc-emblem" aria-hidden="true"><i></i></span><span>配件与设备管理</span></button>
+</div><nav class="command-nav" aria-label="主导航"></nav></aside>
+<main class="rc-main"><header class="rc-top"><span id="crumb"></span><div class="actions"><button class="btn" type="button" data-action="refresh">刷新数据</button><span class="demo" id="storageStatus">正在连接</span></div></header><div class="wrap" id="app"><p class="empty" role="status">正在加载配件与设备管理…</p></div></main>
+<template id="rcProductPhotoTemplate">
+  <dialog class="rc-product-photo" aria-labelledby="rcProductPhotoTitle">
+    <header class="rc-photo-bar">
+      <h2 id="rcProductPhotoTitle">商品图片</h2>
+      <div class="rc-photo-tools" role="group" aria-label="图片缩放">
+        <button type="button" data-photo-step="-1" aria-label="缩小图片" title="缩小" disabled>−</button>
+        <span data-photo-scale title="相对于适应窗口大小的比例">100%</span>
+        <button type="button" data-photo-step="1" aria-label="放大图片" title="放大" disabled>＋</button>
+        <button type="button" data-photo-fit disabled>适应窗口</button>
+      </div>
+      <button type="button" data-photo-close autofocus>关闭</button>
+    </header>
+    <div class="rc-photo-stage">
+      <img alt="" draggable="false" hidden>
+      <p role="status">正在读取图片…</p>
+    </div>
+  </dialog>
+</template>
+<dialog id="firmwareDialog" aria-labelledby="fwDialogTitle"></dialog>
+<dialog id="modal" aria-labelledby="dialogTitle"></dialog><div class="toast" role="status" id="toast"></div></div>
+</body>
+</html>

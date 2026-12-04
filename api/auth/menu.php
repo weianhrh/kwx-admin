@@ -129,6 +129,9 @@ function menu_admin_tree(int $roleId): array
         menu_leaf(9101, 9008, 'system-profile', '基本资料', '/iframe/link/system_profile', 'user', 9101),
     ], 8);
 
+    if (in_array($roleId, [1, 2], true)) {
+        $baseMenu[] = menu_leaf(9400, 0, 'parts_equipment', '配件与设备管理', '/iframe/link/parts_equipment', 'device', 10);
+    }
     return $baseMenu;
 }
 

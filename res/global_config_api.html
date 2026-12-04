@@ -180,6 +180,27 @@
     input:checked + .slider:before {
       transform: translateX(18px);
     }
+    .gift-setting {
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .gift-setting form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+    .gift-setting label { font-weight: 600; }
+    .gift-controls { display: inline-flex; gap: 8px; align-items: center; }
+    .gift-controls input { width: 96px; padding: 6px 8px; }
+    .gift-controls button, .gift-history button { padding: 6px 12px; }
+    .gift-setting small { color: var(--text-muted); }
+    .gift-setting [role="status"] { font-size: 14px; color: var(--primary-dark); }
+    .gift-setting [data-error="true"] { color: #a53a36; }
+    .gift-history { margin-top: 10px; font-size: 14px; }
+    .gift-history summary { width: fit-content; cursor: pointer; color: var(--primary-dark); }
+    .gift-history table { border-collapse: collapse; }
+    .gift-history td, .gift-history th {
+      text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere;
+    }
+    .gift-history th { color: var(--text-muted); font-weight: 500; }
+    .gift-history button { margin-top: 6px; }
   </style>
   <link rel="stylesheet" href="/res/common/kwx-legacy-page.css?v=1.0.0">
 </head>
@@ -189,20 +210,55 @@
     <div id="configList"></div>
   </div>
 
+  <template id="giftSettingTemplate">
+    <section class="gift-setting">
+      <form>
+        <label>能量赠送比例</label>
+        <span class="gift-controls">
+          <input type="number" name="energy_gift_ratio" inputmode="numeric" min="0" max="2147483647" step="1" required placeholder="未设置">
+          <span aria-hidden="true">%</span>
+          <button type="submit">保存比例</button>
+        </span>
+        <small>填 10 表示赠送 10%。</small>
+      </form>
+      <div class="gift-feedback" role="status"></div>
+      <details class="gift-history">
+        <summary>修改记录</summary>
+        <table hidden>
+          <thead><tr><th scope="col">修改时间（北京时间）</th><th scope="col">管理员</th><th scope="col">比例变更</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div role="status"></div>
+        <button type="button" hidden>查看更多</button>
+      </details>
+    </section>
+  </template>
+
   <script>
+    const configApi = '/api/operat/global_config_api.php';
     async function fetchConfigList() {
-      const res = await fetch('/api/operat/global_config_api.php?action=list');
-      const json = await res.json();
-      if (json.code === 0) renderConfigs(json.data);
+      const list = document.getElementById('configList');
+      try {
+        const res = await fetch(configApi + '?action=list', { cache: 'no-store' });
+        const json = await res.json();
+        if (json.code === 0) renderConfigs(json.data, json.can_edit_gift_ratio === true);
+        else list.textContent = json.msg;
+      } catch {
+        list.textContent = '读取全局配置失败，请刷新重试。';
+      }
     }
 
-    function renderConfigs(configs) {
+    function renderConfigs(configs, canEditGiftRatio) {
       const container = document.getElementById('configList');
       container.innerHTML = '';
 
       configs.forEach(config => {
+        const configCard = document.createElement('div');
+        configCard.className = 'form';
+        if (canEditGiftRatio && Object.prototype.hasOwnProperty.call(config, 'energy_gift_ratio')) {
+          configCard.appendChild(createGiftSetting(config, configs.length > 1));
+        }
         const form = document.createElement('form');
-        form.className = 'form';
         form.dataset.id = config.id;
         form.dataset.editing = 'false';
 
@@ -244,9 +300,112 @@
           </div>
         `;
 
-        container.appendChild(form);
+        configCard.appendChild(form);
+        container.appendChild(configCard);
         setDisabled(form, true);
       });
+    }
+
+    function createGiftSetting(config, showId) {
+      const section = document.getElementById('giftSettingTemplate').content.firstElementChild.cloneNode(true);
+      const form = section.querySelector('form');
+      const input = form.elements.energy_gift_ratio;
+      const button = form.querySelector('button');
+      const label = form.querySelector('label');
+      const status = section.querySelector('.gift-feedback');
+      const history = section.querySelector('details');
+      const id = Number(config.id);
+      let savedRatio = config.energy_gift_ratio === null ? null : Number(config.energy_gift_ratio);
+      input.value = savedRatio ?? '';
+      input.id = 'gift-ratio-' + id;
+      label.htmlFor = input.id;
+      form.querySelector('small').id = input.id + '-hint';
+      input.setAttribute('aria-describedby', input.id + '-hint');
+      if (showId) label.append('（配置 #' + id + '）');
+
+      const loadHistory = setupGiftHistory(history, id);
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (button.disabled || !form.reportValidity()) return;
+        if (!/^\d+$/.test(input.value)) {
+          status.textContent = '请输入非负整数百分比';
+          status.dataset.error = 'true';
+          return;
+        }
+        const newRatio = Number(input.value);
+        input.disabled = button.disabled = true;
+        status.dataset.error = 'false';
+        status.textContent = '正在保存…';
+        try {
+          const res = await fetch(configApi + '?action=save_gift_ratio', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id, energy_gift_ratio: newRatio, previous_ratio: savedRatio })
+          });
+          const json = await res.json();
+          if (json.code === 0 || json.code === 409) {
+            savedRatio = json.data.energy_gift_ratio;
+            input.value = savedRatio ?? '';
+            if (history.open) loadHistory();
+          }
+          status.dataset.error = String(json.code !== 0);
+          status.textContent = json.msg;
+        } catch {
+          status.dataset.error = 'true';
+          status.textContent = '未收到保存结果，请刷新后核对比例。';
+        } finally {
+          input.disabled = button.disabled = false;
+        }
+      });
+      return section;
+    }
+
+    function setupGiftHistory(details, configId) {
+      const table = details.querySelector('table');
+      const body = table.tBodies[0];
+      const status = details.querySelector('[role="status"]');
+      const more = details.querySelector('button');
+      let nextBefore = 0;
+      let requestId = 0;
+      function formatRatio(value) { return value === null ? '未设置' : value + '%'; }
+
+      async function load(before = 0) {
+        const currentRequest = ++requestId;
+        nextBefore = before;
+        more.hidden = true;
+        status.dataset.error = 'false';
+        status.textContent = '正在读取…';
+        if (!before) {
+          body.textContent = '';
+          table.hidden = true;
+        }
+        try {
+          const query = new URLSearchParams({ action: 'gift_ratio_history', id: configId, before });
+          const res = await fetch(configApi + '?' + query, { cache: 'no-store' });
+          const json = await res.json();
+          if (currentRequest !== requestId) return;
+          if (json.code !== 0) throw new Error(json.msg);
+          for (const entry of json.data.rows) {
+            const row = body.insertRow();
+            row.insertCell().textContent = entry.changed_at;
+            row.insertCell().textContent = entry.admin_username + '（ID ' + entry.admin_id + '）';
+            row.insertCell().textContent = formatRatio(entry.old_ratio) + ' → ' + formatRatio(entry.new_ratio);
+            nextBefore = entry.id;
+          }
+          table.hidden = !body.rows.length;
+          status.textContent = body.rows.length ? '' : '暂无修改记录';
+          more.textContent = '查看更多';
+          more.hidden = !json.data.has_more;
+        } catch (err) {
+          if (currentRequest !== requestId) return;
+          status.dataset.error = 'true';
+          status.textContent = err.message || '读取修改记录失败';
+          more.textContent = '重试';
+          more.hidden = false;
+        }
+      }
+      details.addEventListener('toggle', () => { if (details.open) load(); });
+      more.addEventListener('click', () => load(nextBefore));
+      return load;
     }
 
     function sectionTitle(title) {

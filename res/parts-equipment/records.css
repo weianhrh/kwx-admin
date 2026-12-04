@@ -1,0 +1,100 @@
+/* Shared time controls for the business record views. */
+.rc-main .wrap:has(.record-filters) { margin-block: 0; }
+.record-filters {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+  gap: 10px 20px; padding: 12px 16px; margin: 0 0 14px; border: 1px solid #d9e3f0;
+  border-radius: 12px; background: #fff; box-shadow: 0 3px 12px #192f4e0a;
+}
+.record-time-tools, .record-query-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.record-time-tools { gap: 12px; }
+.record-presets { display: inline-flex; gap: 2px; max-width: 100%; padding: 3px; border-radius: 9px; background: #edf2f8; }
+.record-presets button {
+  padding: 6px 12px; border: 1px solid transparent; border-radius: 7px; color: #45566b;
+  background: transparent; font-size: 14px; font-weight: 550; line-height: 1.4; white-space: nowrap;
+}
+.record-presets button:hover { background: #e3eaf5; }
+.record-presets button[aria-pressed="true"] { color: #17449e; background: #fff; border-color: #bdcfea; box-shadow: 0 1px 3px #183b6424; font-weight: 700; }
+.record-range-caption { display: grid; line-height: 1.45; color: #40526a; font-size: 13px; font-variant-numeric: tabular-nums; }
+.record-range-caption small { font-size: 11px; color: #607086; }
+.record-query-tools > .search { height: 37px; padding-block: 6px; background-color: white; font-size: 14px; }
+.record-query-tools input { width: clamp(150px,16vw,255px); }
+.record-results { padding-block: 12px; }
+.record-results > .logistics-overview { padding-block: 0; }
+#app[data-page="usage"] .page-head { padding-block: 17px; border-left-width: 3px; }
+#app[data-page="usage"] .page-head h1 { font-size: clamp(23px,2.1vw,29px); }
+#app[data-page="usage"] .page-head p { color: #57667a; font-size: 14px; }
+.usage-layout { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 14px; }
+.usage-section {
+  min-width: 0; background: #fff; border: 1px solid #d9e3ef; border-radius: 14px;
+  overflow: hidden; box-shadow: 0 4px 15px #1734540b;
+}
+.fleet-section { grid-column: 1 / -1; }
+.usage-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 18px; border-bottom: 1px solid #e6ecf3; }
+.usage-section-head h2 { display: flex; align-items: center; gap: 10px; color: #1a2f48; font-size: 17px; line-height: 1.4; }
+.usage-section-head .mech-icon { width: 22px; height: 22px; color: #315ba5; }
+.usage-section-head .mech-moves { color: #237269; }
+.usage-section-head .mech-stock { color: #6463a4; }
+.usage-count { border-radius: 6px; padding: 2px 8px; color: #4d5e73; background: #f0f4f9; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.usage-empty { padding: 15px 18px; font-size: 13px; color: #607187; }
+.usage-section > .logistics-cards { padding: 10px; gap: 7px; }
+.usage-section .record-summary { min-height: 45px; }
+.usage-section .logistics-card dl { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.usage-section .record-heading { overflow-wrap: anywhere; }
+.fleet-columns { display: grid; grid-template-columns: minmax(165px,1.4fr) minmax(78px,.65fr) minmax(125px,1.25fr) minmax(133px,.9fr) 10px; align-items: center; column-gap: clamp(10px,2vw,30px); }
+.fleet-labels { padding: 8px 18px; color: #55687e; background: #f5f8fc; border-bottom: 1px solid #e3eaf3; font-size: 12px; font-weight: 600; }
+.fleet-row {
+  width: 100%; padding: 12px 18px; border: 0; border-bottom: 1px solid #e9edf3; background: #fff;
+  text-align: left; line-height: 1.45; min-height: 69px; color: #23364e;
+}
+.fleet-row:last-child { border-bottom: 0; }
+.fleet-row:hover, .fleet-row:focus-visible { background: #f2f7ff; box-shadow: inset 3px 0 #4674bc; }
+.fleet-row:focus-visible { outline: 2px solid #3060b3; outline-offset: -2px; }
+.fleet-identity, .fleet-date { display: grid; gap: 4px; min-width: 0; }
+.fleet-identity strong, .fleet-place, .fleet-serial { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fleet-identity strong { font-size: 15px; font-weight: 720; color: #1c314b; }
+.fleet-id { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.fleet-platform { flex: none; border-radius: 4px; padding: 1px 5px; background: #edf2f8; color: #425b76; font-size: 11px; }
+.fleet-serial { color: #607086; font: 12px/1.4 ui-monospace, Consolas, monospace; }
+.fleet-row > .fleet-state { display: inline-flex; justify-self: start; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 6px; font-weight: 650; font-size: 12px; white-space: nowrap; }
+.fleet-state::before { content: ''; width: 6px; height: 6px; flex: none; background: currentColor; border-radius: 50%; }
+.fleet-state.sent { color: #2155a3; background: #eaf2ff; }
+.fleet-state.repair { color: #8c5015; background: #fff1db; }
+.fleet-state.held { color: #116358; background: #e1f3ee; }
+.fleet-state.ready { color: #644b96; background: #f1ebfa; }
+.fleet-place, .fleet-date { font-size: 13px; }
+.fleet-date time { font-variant-numeric: tabular-nums; }
+.fleet-date small { color: #68788d; font-size: 11px; }
+.fleet-chevron { color: #8095ad; font-size: 21px; }
+.journey-tools { display: flex; gap: 6px 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-block: 13px; color: #52647a; font-size: 13px; }
+.journey-events { list-style: none; margin: 0; padding: 0 4px; }
+.journey-events li { position: relative; display: grid; gap: 3px; padding: 1px 4px 14px 16px; margin-left: 5px; border-left: 2px solid #d9e5f5; overflow-wrap: anywhere; }
+.journey-events li::before { content: ''; position: absolute; width: 8px; height: 8px; top: 5px; left: -5px; border-radius: 50%; background: #4268ac; }
+.journey-events li:last-child { border-left-color: transparent; padding-bottom: 0; }
+.journey-events time, .journey-events small { color: #5c6e83; font-size: 12px; font-variant-numeric: tabular-nums; }
+.journey-events strong { font-size: 15px; } .journey-events span { font-size: 14px; }
+@media(max-width:1050px) {
+  .usage-layout { grid-template-columns: 1fr; }
+}
+@media(max-width:900px) {
+  .fleet-columns { grid-template-columns: minmax(120px,1.1fr) 70px minmax(75px,1fr) 120px 8px; column-gap: 9px; }
+}
+@media(max-width:650px) {
+  .record-filters { padding: 10px; gap: 9px; }
+  .record-presets button { padding-inline: 9px; }
+  .record-time-tools, .record-query-tools { width: 100%; }
+  .record-query-tools .platform-filter { min-width: 88px; }
+  .record-query-tools input { width: 120px; flex: 1 1 110px; }
+  .record-range-caption { font-size: 12px; }
+  .usage-layout { gap: 10px; }
+  .usage-section-head { padding: 12px; }
+  .fleet-labels { display: none; }
+  .fleet-row { grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "who state" "place date"; gap: 8px; padding: 12px; }
+  .fleet-identity { grid-area: who; }
+  .fleet-row > .fleet-state { grid-area: state; justify-self: end; }
+  .fleet-place { grid-area: place; color: #52647a; }
+  .fleet-date { grid-area: date; text-align: right; gap: 1px; }
+  .fleet-date time { font-size: 12px; }
+  .fleet-chevron { display: none; }
+}
+.review-caption, .edit-confirmation > p { margin: .7rem 0; }
+.edit-confirmation { width: min(420px, calc(100% - 24px)); }
