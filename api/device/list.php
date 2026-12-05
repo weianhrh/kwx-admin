@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../auth/_common.php';
 require_once __DIR__ . '/../lib/venue_scope.php';
+require_once __DIR__ . '/../lib/vehicle_deletion.php';
 
 auth_json_headers();
 auth_handle_options();
@@ -34,7 +35,7 @@ $offset = ($page - 1) * $limit;
 $keyword = trim((string)($_GET['keyword'] ?? ''));
 $requestedVenueId = venue_scope_requested_id($_GET);
 
-$where = [];
+$where = [kwx_vehicle_active_sql('v')];
 $params = [];
 
 $scopeParams = [];

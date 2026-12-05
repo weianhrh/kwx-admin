@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../auth/_common.php';
 require_once __DIR__ . '/../lib/venue_scope.php';
+require_once __DIR__ . '/../lib/vehicle_deletion.php';
 require_once __DIR__ . '/../promotion/PromotionFeature.php';
 require_once __DIR__ . '/../venue/venue_subtitle_search_scope.php';
 require_once __DIR__ . '/../RedisHelper.php';
@@ -155,10 +156,11 @@ if (in_array($roleId, [3, 4], true) && $franchiseVenueIds) {
 
     $onlineParams = [];
     $onlineWhere = venue_scope_filter_sql('bind_site', $franchiseVenueIds, $onlineParams);
+    $activeVehicle = kwx_vehicle_active_sql();
     $franchiseOnlineDevices = dashboard_scalar($db, "
         SELECT COUNT(*) AS total
         FROM vehicles
-        WHERE status = '在线'
+        WHERE status = '在线' AND {$activeVehicle}
           {$onlineWhere}
     ", $onlineParams, 'total', 0);
 
@@ -167,7 +169,7 @@ if (in_array($roleId, [3, 4], true) && $franchiseVenueIds) {
     $franchiseTotalDevices = dashboard_scalar($db, "
         SELECT COUNT(*) AS total
         FROM vehicles
-        WHERE 1=1
+        WHERE {$activeVehicle}
           {$deviceWhere}
     ", $deviceParams, 'total', 0);
 }

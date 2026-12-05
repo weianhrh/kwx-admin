@@ -1,6 +1,7 @@
 <?php
 // /api/operat/latest_device_run.php
 require_once '../Database.php';
+require_once __DIR__ . '/../lib/vehicle_deletion.php';
 header('Content-Type: application/json; charset=utf-8');
 
 // ───────────────────────── helper ─────────────────────────
@@ -102,7 +103,7 @@ WHERE vn.id = ?
 ";
 
 
-$tail = [];
+$tail = [kwx_vehicle_active_sql('v')];
 if ($only_has_order) { $tail[] = "o2.order_id IS NOT NULL"; }
 if ($only_active)    { $tail[] = "( (r.driving_start_time IS NOT NULL AND r.driving_end_time IS NULL) OR (r.driving_start_time IS NULL AND o2.order_id IS NOT NULL AND o2.end_time IS NULL) )"; }
 if ($tail) {

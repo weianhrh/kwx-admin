@@ -20,11 +20,14 @@ if ($target_uid <= 0) json_err('参数错误：uid 必填且为正整数', 1002)
 if ($requested_venue_id > 0 && $venue_id <= 0) json_err('无权操作该场地', 1006);
 if ($reason === '')   $reason = '未填写原因';
 
-// === 新增：一键拉黑所有场地，仅管理员（role_id == 1）可用 ===
+// 一键拉黑所有场地，仅平台管理员可用。
 $type = isset($_GET['type']) ? trim($_GET['type']) : '';
 if ($type === 'all') {
     if (!in_array((int)($user['role_id'] ?? 0), [1, 2], true)) {
         json_err('仅管理员可执行一键拉黑', 1005);
+    }
+    if (in_array($target_uid, [10001, 10107, 10130], true)) {
+        json_err('该用户为受保护账号，禁止拉黑', 1007);
     }
     try {
         $db->beginTransaction();

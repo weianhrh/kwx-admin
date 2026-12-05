@@ -409,6 +409,278 @@ select.form-input {
   background: var(--success-soft);
 }
 
+.btn-blacklist {
+  color: #b52d45;
+  border-color: rgba(210, 63, 87, .26);
+  background: #fff1f3;
+}
+
+.btn-blacklist-complete {
+  color: #52646b;
+  border-color: var(--line);
+  background: var(--bg);
+}
+
+.block-dialog {
+  width: min(540px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  margin: auto;
+  padding: 18px;
+  border: 1px solid #d9e1ec;
+  border-radius: 8px;
+  color: #111827;
+  background: #fff;
+  box-shadow: 0 20px 60px rgba(15, 23, 42, .24);
+}
+
+.block-dialog::backdrop {
+  background: rgba(15, 23, 42, .48);
+}
+
+.block-dialog h2 {
+  margin-bottom: 17px;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.block-dialog form {
+  display: grid;
+  gap: 13px;
+}
+
+.block-dialog [hidden] {
+  display: none;
+}
+
+.block-field {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.block-field > label {
+  padding-top: 9px;
+  color: #4b5563;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.block-field textarea {
+  height: auto;
+  min-height: 116px;
+  padding: 10px 12px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.block-required,
+.block-error {
+  color: #b52d45;
+}
+
+.block-venue-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.block-venue-toggle span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.block-venue-toggle::after {
+  content: '▾';
+  color: var(--muted);
+}
+
+.block-venue-menu {
+  margin-top: 5px;
+  padding: 7px;
+  border: 1px solid #d9e1ec;
+  border-radius: 8px;
+}
+
+.block-venue-options {
+  max-height: 150px;
+  margin-top: 5px;
+  overflow-y: auto;
+  color: #4b5563;
+  font-size: 13px;
+}
+
+.block-venue-options button {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--text);
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.block-venue-options button:not(:disabled):hover,
+.block-venue-options button:focus-visible,
+.block-venue-options button[aria-pressed="true"] {
+  color: var(--primary-dark);
+  background: var(--primary-soft);
+}
+
+.block-venue-options button:disabled {
+  color: #68777e;
+  background: var(--bg);
+  cursor: not-allowed;
+}
+
+.block-status-loading,
+.block-existing-venues {
+  color: #4b5563;
+  font-size: 13px;
+}
+
+.block-existing-venues {
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfcfd;
+}
+
+.block-existing-venues summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.block-unblock-actions {
+  min-width: 0;
+  border: 0;
+}
+
+.block-existing-venues ul {
+  max-height: 160px;
+  margin-top: 7px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.block-existing-venues li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+}
+
+.block-existing-venues li + li {
+  border-top: 1px solid var(--line);
+}
+
+.block-existing-venues li span {
+  overflow-wrap: anywhere;
+}
+
+.block-unblock {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid #badbd8;
+  border-radius: 6px;
+  color: var(--primary-dark);
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.block-unblock:enabled:hover {
+  background: var(--primary-soft);
+}
+
+.block-unblock:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.block-unblock-all {
+  display: block;
+  margin: 8px 0 0 auto;
+}
+
+.block-notice {
+  color: var(--primary-dark);
+  font-size: 13px;
+}
+
+.block-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.block-buttons button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #fff;
+  background: #0f9f8f;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.block-buttons .block-cancel {
+  border-color: rgba(64, 86, 161, .18);
+  color: #4056a1;
+  background: rgba(64, 86, 161, .08);
+}
+
+.block-buttons .block-all {
+  background: #d23f57;
+}
+
+.block-buttons button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.block-error {
+  font-size: 13px;
+}
+
+.block-toast {
+  position: fixed;
+  z-index: 1000;
+  right: 18px;
+  bottom: 18px;
+  max-width: calc(100% - 36px);
+  padding: 10px 14px;
+  border-radius: 8px;
+  color: #fff;
+  background: #111827;
+  font-size: 14px;
+  pointer-events: none;
+}
+
+@media (max-width: 480px) {
+  .block-field {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .block-field > label {
+    padding-top: 0;
+  }
+}
+
 .loading {
   margin: 0 18px 18px;
   padding: 14px;
@@ -665,13 +937,53 @@ select.form-input {
   </div>
 </div>
 
+<dialog id="user-block-dialog" class="block-dialog" aria-labelledby="user-block-title">
+  <h2 id="user-block-title">添加拉黑</h2>
+  <form id="user-block-form">
+    <p id="block-status-loading" class="block-status-loading" role="status" hidden>正在读取拉黑状态…</p>
+    <div class="block-field">
+      <label for="block-venue-toggle">场地</label>
+      <div id="block-venue-picker">
+        <button id="block-venue-toggle" class="form-input block-venue-toggle" type="button"
+                aria-controls="block-venue-menu" aria-expanded="false" autofocus>
+          <span id="block-venue-name">请选择场地</span>
+        </button>
+        <div id="block-venue-menu" class="block-venue-menu" hidden>
+          <input id="block-venue-search" class="form-input" type="search" autocomplete="off"
+                 placeholder="搜索场地名称或 ID" aria-label="搜索场地名称或 ID">
+          <div id="block-venue-options" class="block-venue-options" role="group" aria-label="匹配场地"></div>
+        </div>
+      </div>
+    </div>
+    <div id="block-reason-field" class="block-field">
+      <label for="block-reason">拉黑原因 <span class="block-required" aria-hidden="true">*</span></label>
+      <textarea id="block-reason" class="form-input" rows="4" maxlength="255" required
+                placeholder="请输入拉黑原因（必填）"></textarea>
+    </div>
+    <details id="block-existing-venues" class="block-existing-venues" hidden>
+      <summary id="block-existing-summary">已拉黑场地</summary>
+      <fieldset id="block-unblock-actions" class="block-unblock-actions" aria-label="取消拉黑操作">
+        <ul id="block-existing-list"></ul>
+        <button id="block-unblock-all" class="block-unblock block-unblock-all" type="button">取消全部场地拉黑</button>
+      </fieldset>
+    </details>
+    <p id="block-notice" class="block-notice" role="status" hidden></p>
+    <p id="block-error" class="block-error" role="alert" hidden></p>
+    <div class="block-buttons">
+      <button id="block-cancel" class="block-cancel" type="button">取消</button>
+      <button id="block-submit" type="submit">确定</button>
+      <button id="block-all" class="block-all" type="submit">一键全场地拉黑</button>
+    </div>
+  </form>
+</dialog>
+<p id="block-toast" class="block-toast" role="status" hidden></p>
 
 
 <script src="canvas-nest-colorful.js"></script>
 
 <script>
   const searchButton = document.querySelector('.form-button');
-  const searchInputs = document.querySelectorAll('.form-input');
+  const searchInputs = document.querySelectorAll('.search-area .form-input');
   const userList = document.getElementById('user-list');
   const prevPageButton = document.getElementById('prev-page');
   const nextPageButton = document.getElementById('next-page');
@@ -685,6 +997,9 @@ let venueFilterEventsBound = false;
   const resetPasswordPermission = fetch('/api/user/resetUserPassword.php', {
     credentials: 'same-origin', cache: 'no-store'
   }).then(r => r.json()).then(d => Number(d.code) === 0 && d.data?.can_reset === true).catch(() => false);
+  const blockUserPermission = fetch('/api/operat/get_current_user.php', {
+    credentials: 'same-origin', cache: 'no-store'
+  }).then(r => r.json()).then(d => d.code === 0 && [1, 2].includes(Number(d.data?.role_id))).catch(() => false);
   let canResetUserPassword = false;
 
   async function resetUserPassword(uid, button) {
@@ -710,6 +1025,7 @@ let venueFilterEventsBound = false;
   let venueList = [];
   let currentPage = 1;
   let totalPages = 1;
+  let userListRequestId = 0;
   let lastParams = {}; // ✅ 记住搜索条件，翻页时也带上
 
   function viewConsume(uid) {
@@ -790,18 +1106,20 @@ function fetchVenueList() {
     xhr.send('action=get_venues');
   });
 }
+function filterVenues(keyword, venues = venueList) {
+  const key = keyword.trim().toLowerCase();
+  return venues.filter(venue => `${venue.id} - ${venue.venue_name || ''}`.toLowerCase().includes(key));
+}
+
 function renderVenueFilterOptions(keyword = '') {
   if (!streamerVenueFilter) return;
 
   const oldValue = streamerVenueFilter.value || '';
-  const key = String(keyword || '').trim().toLowerCase();
+  const key = String(keyword || '').trim();
 
   streamerVenueFilter.innerHTML = '<option value="">全部场地</option>';
 
-  const matchedVenues = venueList.filter(venue => {
-    const text = `${venue.id} - ${venue.venue_name || ''}`.toLowerCase();
-    return key === '' || text.includes(key);
-  });
+  const matchedVenues = filterVenues(key);
 
   matchedVenues.forEach(venue => {
     const option = document.createElement('option');
@@ -869,6 +1187,351 @@ function getVenueName(id) {
   const venue = venueList.find(v => String(v.id) === String(id));
   return venue ? `${venue.id} - ${venue.venue_name}` : `场地ID:${id}`;
 }
+
+const blockDialog = document.getElementById('user-block-dialog');
+const blockTitle = document.getElementById('user-block-title');
+const blockForm = document.getElementById('user-block-form');
+const blockStatusLoading = document.getElementById('block-status-loading');
+const blockVenuePicker = document.getElementById('block-venue-picker');
+const blockVenueToggle = document.getElementById('block-venue-toggle');
+const blockVenueName = document.getElementById('block-venue-name');
+const blockVenueMenu = document.getElementById('block-venue-menu');
+const blockVenueSearch = document.getElementById('block-venue-search');
+const blockVenueOptions = document.getElementById('block-venue-options');
+const blockReasonField = document.getElementById('block-reason-field');
+const blockReason = document.getElementById('block-reason');
+const blockExistingVenues = document.getElementById('block-existing-venues');
+const blockExistingSummary = document.getElementById('block-existing-summary');
+const blockExistingList = document.getElementById('block-existing-list');
+const blockUnblockActions = document.getElementById('block-unblock-actions');
+const blockUnblockAll = document.getElementById('block-unblock-all');
+const blockCancel = document.getElementById('block-cancel');
+const blockSubmit = document.getElementById('block-submit');
+const blockAll = document.getElementById('block-all');
+const blockNotice = document.getElementById('block-notice');
+const blockError = document.getElementById('block-error');
+const blockToast = document.getElementById('block-toast');
+const isBlockUid = uid => /^[1-9]\d{0,19}$/.test(String(uid));
+const fullBlockLabel = '已全场地拉黑';
+let blockDialogState = null;
+let blockSubmitting = false;
+let blockToastTimer;
+
+async function fetchBlacklistStatus(uids) {
+  const query = new URLSearchParams({ uids: uids.join(',') });
+  const response = await fetch(`/api/operat/blacklist_status.php?${query}`, {
+    credentials: 'same-origin', cache: 'no-store'
+  });
+  const result = await response.json();
+  if (!response.ok || result.code !== 0 || !Array.isArray(result.data?.venues) || !Array.isArray(result.data?.users)) {
+    throw new Error(result.msg || '读取用户拉黑状态失败');
+  }
+  return result.data;
+}
+
+async function getFullyBlockedUids(users) {
+  const uids = users.map(user => String(user.id)).filter(isBlockUid);
+  if (!uids.length) return new Set();
+
+  try {
+    const status = await fetchBlacklistStatus(uids);
+    return new Set(status.users.filter(user => user.all_venues_blocked === true).map(user => String(user.uid)));
+  } catch (error) {
+    console.error('读取用户拉黑状态失败:', error);
+    return new Set();
+  }
+}
+
+function updateBlockButton(uid, full) {
+  const button = userList.querySelector(`button[data-block-uid="${uid}"]`);
+  if (!button) return;
+  button.classList.toggle('btn-blacklist-complete', full);
+  button.querySelector('.block-button-label').textContent = full ? fullBlockLabel : '拉黑';
+}
+
+function showBlockError(message = '') {
+  blockError.textContent = message;
+  blockError.hidden = !message;
+}
+
+function showBlockNotice(message = '') {
+  blockNotice.textContent = message;
+  blockNotice.hidden = !message;
+}
+
+function setBlockVenueMenuOpen(open) {
+  blockVenueMenu.hidden = !open;
+  blockVenueToggle.setAttribute('aria-expanded', String(open));
+}
+
+function formatBlockVenue(venue) {
+  return `${venue.id} - ${venue.venue_name || '未命名场地'}`;
+}
+
+function renderBlockVenueOptions() {
+  const { venues, blockedVenueIds } = blockDialogState;
+  const options = filterVenues(blockVenueSearch.value, venues).map(venue => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.venueId = String(venue.id);
+    button.textContent = formatBlockVenue(venue);
+    button.disabled = blockedVenueIds.has(button.dataset.venueId);
+    if (button.disabled) button.textContent += '（已拉黑）';
+    button.setAttribute('aria-pressed', String(button.dataset.venueId === blockVenueToggle.value));
+    return button;
+  });
+  blockVenueOptions.replaceChildren(...options);
+  if (!options.length) {
+    blockVenueOptions.textContent = venues.length ? '没有匹配的场地' : '暂无可选场地';
+  }
+}
+
+function renderBlockStatus(state) {
+  const items = state.venues.filter(venue => state.blockedVenueIds.has(String(venue.id))).map(venue => {
+    const item = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = formatBlockVenue(venue);
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'block-unblock';
+    button.textContent = '取消拉黑';
+    button.dataset.unblockVenueId = String(venue.id);
+    button.setAttribute('aria-label', `取消「${label.textContent}」的拉黑`);
+
+    item.appendChild(label);
+    item.appendChild(button);
+    return item;
+  });
+  blockExistingList.replaceChildren(...items);
+  blockExistingSummary.textContent = `已拉黑场地（${items.length}）`;
+  blockExistingVenues.hidden = items.length === 0;
+  if (!blockVenueToggle.value) {
+    blockVenueName.textContent = state.allVenuesBlocked ? '查看场地' : '请选择场地';
+  }
+  updateBlockButton(state.uid, state.allVenuesBlocked);
+}
+
+function syncBlockControls() {
+  const { blockedVenueIds, allVenuesBlocked: full, venues } = blockDialogState;
+  const ready = blockedVenueIds !== null;
+  const canSubmit = ready && !full && venues.length > 0 && !blockSubmitting;
+  blockTitle.textContent = full ? fullBlockLabel : '添加拉黑';
+  blockCancel.textContent = full ? '关闭' : '取消';
+  blockCancel.disabled = blockSubmitting;
+  blockUnblockActions.disabled = blockSubmitting;
+  blockVenueToggle.disabled = !ready || blockSubmitting;
+  blockReasonField.hidden = full;
+  blockReason.disabled = !canSubmit;
+  for (const button of [blockSubmit, blockAll]) {
+    button.hidden = full;
+    button.disabled = !canSubmit;
+  }
+}
+
+userList.addEventListener('click', async event => {
+  const button = event.target.closest('button[data-block-uid]');
+  if (!button || !isBlockUid(button.dataset.blockUid)) return;
+
+  const state = { uid: button.dataset.blockUid, venues: [], blockedVenueIds: null, allVenuesBlocked: false };
+  blockDialogState = state;
+  blockForm.reset();
+  blockVenueToggle.value = '';
+  blockVenueName.textContent = '请选择场地';
+  setBlockVenueMenuOpen(false);
+  blockExistingVenues.open = false;
+  blockExistingVenues.hidden = true;
+  blockStatusLoading.hidden = false;
+  showBlockError();
+  showBlockNotice();
+  syncBlockControls();
+  blockDialog.showModal();
+
+  try {
+    const result = await fetchBlacklistStatus([state.uid]);
+    if (blockDialogState !== state || !blockDialog.open) return;
+    const user = result.users.find(item => String(item.uid) === state.uid);
+    if (!user || !Array.isArray(user.blocked_venue_ids)) throw new Error('拉黑状态数据不完整');
+
+    state.venues = result.venues;
+    state.blockedVenueIds = new Set(user.blocked_venue_ids.map(String));
+    state.allVenuesBlocked = user.all_venues_blocked === true;
+    renderBlockStatus(state);
+  } catch {
+    if (blockDialogState === state && blockDialog.open) {
+      showBlockError('读取拉黑状态失败，请关闭弹窗后重试');
+    }
+  } finally {
+    if (blockDialogState === state && blockDialog.open) {
+      blockStatusLoading.hidden = true;
+      syncBlockControls();
+    }
+  }
+});
+
+blockVenueToggle.addEventListener('click', () => {
+  const open = blockVenueMenu.hidden;
+  setBlockVenueMenuOpen(open);
+  if (!open) return;
+
+  blockVenueSearch.value = '';
+  renderBlockVenueOptions();
+  blockVenueSearch.focus();
+});
+
+blockVenueSearch.addEventListener('input', renderBlockVenueOptions);
+blockVenueSearch.addEventListener('keydown', event => {
+  if (event.isComposing) return;
+  if (event.key === 'Enter') event.preventDefault();
+  if (event.key === 'ArrowDown') {
+    const firstOption = blockVenueOptions.querySelector('button:not(:disabled)');
+    if (firstOption) {
+      event.preventDefault();
+      firstOption.focus();
+    }
+  }
+});
+
+blockVenueOptions.addEventListener('click', event => {
+  const button = event.target.closest('button[data-venue-id]');
+  if (!button || button.disabled) return;
+  blockVenueToggle.value = button.dataset.venueId;
+  blockVenueName.textContent = button.textContent;
+  setBlockVenueMenuOpen(false);
+  showBlockError();
+  blockVenueToggle.focus();
+});
+
+blockDialog.addEventListener('click', event => {
+  if (!blockVenuePicker.contains(event.target)) setBlockVenueMenuOpen(false);
+});
+blockDialog.addEventListener('cancel', event => {
+  if (blockSubmitting) event.preventDefault();
+  if (!blockVenueMenu.hidden) {
+    event.preventDefault();
+    setBlockVenueMenuOpen(false);
+    blockVenueToggle.focus();
+  }
+});
+blockCancel.addEventListener('click', () => blockDialog.close());
+
+function setBlockSubmitting(busy) {
+  blockSubmitting = busy;
+  syncBlockControls();
+}
+
+async function cancelVenueBlocks(venueId = null) {
+  const state = blockDialogState;
+  if (blockSubmitting || !state?.blockedVenueIds?.size) return;
+
+  const allVenues = venueId === null;
+  const venue = allVenues ? null : state.venues.find(item => String(item.id) === venueId);
+  if (!allVenues && (!venue || !state.blockedVenueIds.has(venueId))) return;
+
+  const scope = allVenues ? '全部场地' : `「${formatBlockVenue(venue)}」`;
+  if (!confirm(`确认取消该用户在${scope}的拉黑？`)) return;
+
+  const payload = allVenues
+    ? { action: 'uid_all_venues', uid: state.uid }
+    : { action: 'batch_venue', venue_id: venueId, uids: [state.uid] };
+
+  showBlockError();
+  showBlockNotice();
+  setBlockVenueMenuOpen(false);
+  setBlockSubmitting(true);
+  let focusAfterSave;
+  try {
+    const response = await fetch('/api/operat/unblock_user.php', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const result = await response.json();
+    if (!response.ok || result.code !== 0) {
+      showBlockError(result.msg || '取消拉黑失败，请重试');
+      return;
+    }
+
+    if (allVenues) state.blockedVenueIds.clear();
+    else state.blockedVenueIds.delete(venueId);
+    state.allVenuesBlocked = false;
+    renderBlockStatus(state);
+    showBlockNotice(`已取消该用户在${scope}的拉黑`);
+    focusAfterSave = blockExistingVenues.hidden ? blockVenueToggle : blockExistingSummary;
+    loadTableData(lastParams);
+  } catch {
+    showBlockError('未能确认取消结果，请重新打开弹窗核对');
+  } finally {
+    setBlockSubmitting(false);
+    focusAfterSave?.focus();
+  }
+}
+
+blockExistingList.addEventListener('click', event => {
+  const button = event.target.closest('button[data-unblock-venue-id]');
+  if (button) return cancelVenueBlocks(button.dataset.unblockVenueId);
+});
+blockUnblockAll.addEventListener('click', () => cancelVenueBlocks());
+
+blockForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (blockSubmitting || blockSubmit.disabled) return;
+
+  const state = blockDialogState;
+  const allVenues = event.submitter === blockAll;
+  const venueId = blockVenueToggle.value;
+  const reason = blockReason.value.trim();
+  if (!reason) {
+    showBlockError('请输入拉黑原因');
+    blockReason.focus();
+    return;
+  }
+  if (!allVenues && !venueId) {
+    showBlockError('请选择场地');
+    blockVenueToggle.focus();
+    return;
+  }
+  if (!allVenues && state.blockedVenueIds.has(venueId)) {
+    showBlockError('该场地已拉黑，请选择其他场地');
+    blockVenueToggle.focus();
+    return;
+  }
+
+  const url = allVenues ? '/api/operat/block_user.php?type=all' : '/api/operat/block_user_for_venue.php';
+  const payload = { uid: state.uid, reason };
+  if (!allVenues) payload.venue_id = venueId;
+
+  showBlockError();
+  showBlockNotice();
+  setBlockVenueMenuOpen(false);
+  setBlockSubmitting(true);
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const result = await response.json();
+    if (!response.ok || result.code !== 0) {
+      showBlockError(result.msg || '拉黑失败，请重试');
+      return;
+    }
+    const full = allVenues ? Number(result.data?.venues) > 0 : state.blockedVenueIds.size + 1 === state.venues.length;
+    updateBlockButton(state.uid, full);
+    blockDialog.close();
+    blockToast.textContent = result.msg || (allVenues ? '已对所有场地拉黑' : '已拉黑');
+    blockToast.hidden = false;
+    clearTimeout(blockToastTimer);
+    blockToastTimer = setTimeout(() => { blockToast.hidden = true; }, 3000);
+    loadTableData(lastParams);
+  } catch {
+    showBlockError('未能确认拉黑结果，请到用户拉黑管理核对');
+  } finally {
+    setBlockSubmitting(false);
+  }
+});
 
 async function toggleUserStreamer(uid, type) {
   const tip = Number(type) === 0
@@ -965,12 +1628,16 @@ async function saveStreamerVenue(uid) {
 
   // 初始化表格数据
 async function loadTableData(params = {}) {
+  const requestId = ++userListRequestId;
+  const requestedPage = currentPage;
+  lastParams = params;
   canResetUserPassword = await resetPasswordPermission;
   await fetchVenueList();
-    lastParams = params;
+  const canBlockUsers = await blockUserPermission;
+  if (requestId !== userListRequestId) return;
 
     const p = { ...params };
-    p.page = currentPage;
+    p.page = requestedPage;
     p.limit = 20;
 
     const url = `/api/user/getUserList.php?${buildQuery(p)}`;
@@ -981,10 +1648,14 @@ async function loadTableData(params = {}) {
         if (!r.ok) throw new Error('网络响应异常');
         return r.json();
       })
-      .then(data => {
-        loading.style.display = 'none';
+      .then(async data => {
+        if (requestId !== userListRequestId) return;
 
         if (data.code === 0) {
+          const users = data.data || [];
+          const fullyBlockedUids = canBlockUsers ? await getFullyBlockedUids(users) : new Set();
+          if (requestId !== userListRequestId) return;
+          loading.style.display = 'none';
           userList.innerHTML = '';
 
           totalPages = Math.max(1, Math.ceil((Number(data.count) || 0) / p.limit));
@@ -993,8 +1664,9 @@ async function loadTableData(params = {}) {
           prevPageButton.disabled = currentPage === 1;
           nextPageButton.disabled = currentPage === totalPages;
 
-          (data.data || []).forEach(item => {
+          users.forEach(item => {
             const isDeleted = Number(item.deleted) === 1;
+            const allVenuesBlocked = fullyBlockedUids.has(String(item.id));
             const terraceMap = {
               mobile: '手机号',
               wx: '微信',
@@ -1096,6 +1768,11 @@ async function loadTableData(params = {}) {
     <i class="fas ${isDeleted ? 'fa-user-check' : 'fa-user-slash'}"></i>
     ${isDeleted ? '取消注销' : '注销'}
   </button>
+  ${canBlockUsers && isBlockUid(item.id) ? `
+    <button class="action-btn btn-blacklist${allVenuesBlocked ? ' btn-blacklist-complete' : ''}" type="button" data-block-uid="${item.id}">
+      <i class="fas fa-ban" aria-hidden="true"></i> <span class="block-button-label">${allVenuesBlocked ? fullBlockLabel : '拉黑'}</span>
+    </button>
+  ` : ''}
 </div>
 
               </div>
@@ -1104,10 +1781,12 @@ async function loadTableData(params = {}) {
           });
 
         } else {
+          loading.style.display = 'none';
           console.error('获取用户列表失败:', data.msg);
         }
       })
       .catch(err => {
+        if (requestId !== userListRequestId) return;
         loading.style.display = 'none';
         console.error('数据加载失败:', err);
       });

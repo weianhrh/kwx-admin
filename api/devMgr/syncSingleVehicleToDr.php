@@ -5,6 +5,7 @@
 header('Content-Type: application/json; charset=utf-8');
 
 require_once '../Database.php';
+require_once __DIR__ . '/../lib/vehicle_deletion.php';
 
 date_default_timezone_set('Asia/Shanghai');
 
@@ -216,6 +217,7 @@ try {
     // ================================
     // 3. 查询 RC vehicles 单设备
     // ================================
+    $activeVehicle = kwx_vehicle_active_sql();
     $vehicle = fetchOne(
         $conn,
         "SELECT
@@ -245,7 +247,7 @@ try {
             is_banned,
             image_transmission_type
         FROM vehicles
-        WHERE serial_number = ?
+        WHERE serial_number = ? AND {$activeVehicle}
         LIMIT 1",
         [$serialNumber]
     );

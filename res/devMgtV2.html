@@ -1253,6 +1253,166 @@ body.device-console-page.embedded-admin .device-tag.editable-tag::after {
     color: #687789;
 }
 
+.delete-device-btn {
+    grid-column: 1 / -1;
+    min-height: 34px;
+    padding: 7px 8px;
+    border: 1px solid #f3c5c7;
+    border-radius: 8px;
+    color: #ad3043;
+    background: #fff4f4;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.delete-device-btn i {
+    margin-right: 5px;
+}
+
+.delete-device-btn:hover {
+    background: #fee8e9;
+}
+
+.device-deletion-dialog {
+    width: min(460px, calc(100% - 32px));
+    max-height: calc(100% - 32px);
+    margin: auto;
+    padding: 18px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    color: #172126;
+    background: #fff;
+    box-shadow: 0 16px 50px rgba(15, 23, 42, .25);
+    overflow: auto;
+}
+
+.device-deletion-dialog::backdrop {
+    background: rgba(15, 23, 42, .48);
+}
+
+.device-deletion-dialog h2 {
+    margin-bottom: 14px;
+    font-size: 18px;
+}
+
+.device-deletion-dialog p {
+    margin: 10px 0;
+    color: #506068;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.device-deletion-target {
+    display: grid;
+    gap: 4px;
+    padding: 10px;
+    border-radius: 6px;
+    background: #f4f7f8;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.device-deletion-target span {
+    color: #506068;
+}
+
+.device-deletion-footer,
+.device-deletion-search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.device-deletion-footer {
+    justify-content: flex-end;
+}
+
+.device-deletion-search input {
+    flex: 1 1 180px;
+    min-width: 0;
+    min-height: 36px;
+    padding: 0 9px;
+    border: 1px solid #d2dee3;
+    border-radius: 6px;
+}
+
+.device-deletion-dialog button {
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid #d2dee3;
+    border-radius: 6px;
+    color: #32434b;
+    background: #fff;
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.device-deletion-dialog button.device-deletion-danger {
+    border-color: #c73449;
+    color: #fff;
+    background: #c73449;
+}
+
+#device-deletion-confirm {
+    order: -1;
+}
+
+.device-deletion-dialog button:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+.device-deletion-dialog p#device-deletion-error {
+    color: #ad3043;
+}
+
+#device-deletion-notice {
+    margin-top: 8px;
+    color: #08706e;
+    font-size: 13px;
+}
+
+#device-deletion-records-button[hidden] {
+    display: none;
+}
+
+.device-deletion-records-dialog {
+    width: min(820px, calc(100% - 32px));
+}
+
+.device-deletion-table-wrap {
+    overflow-x: auto;
+}
+
+.device-deletion-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 13px;
+}
+
+.device-deletion-table th,
+.device-deletion-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #e5ecef;
+}
+
+.device-deletion-table th {
+    background: #f5f8f9;
+    white-space: nowrap;
+}
+
+.device-deletion-table td {
+    overflow-wrap: anywhere;
+}
+
+.device-deletion-table td:last-child {
+    white-space: nowrap;
+}
+
 @media (max-width: 640px) {
     .device-image-pill {
         width: 100%;
@@ -1321,12 +1481,14 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
     <a href="latest_device_run.html" class="add-device-btn"><i class="fas fa-chart-line"></i><span>设备面板</span></a>
     <a href="vehicles_manage.html" class="add-device-btn"><i class="fas fa-layer-group"></i><span>批量绑定管理地</span></a>
     <a href="online-devices.html" class="add-device-btn"><i class="fas fa-signal"></i><span>全场地在线设备</span></a>
+    <button id="device-deletion-records-button" class="add-device-btn" type="button" hidden><i class="fas fa-history" aria-hidden="true"></i><span>删除记录</span></button>
   </div>
 </div>
 
 <div class="global-search-row">
   <input type="text" id="global-search" class="search-input" placeholder="全局搜索设备">
 </div>
+<p id="device-deletion-notice" role="status" hidden></p>
 </div>
 
 
@@ -1484,6 +1646,43 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
     </div>
 </div>
 
+<dialog id="device-deletion-dialog" class="device-deletion-dialog" aria-labelledby="device-deletion-title">
+    <h2 id="device-deletion-title">删除设备</h2>
+    <div class="device-deletion-target">
+        <strong id="device-deletion-name"></strong>
+        <span id="device-deletion-serial"></span>
+    </div>
+    <p id="device-deletion-description">删除后，设备将从在用列表移除。历史订单、故障和封禁记录会保留。</p>
+    <p id="device-deletion-error" role="alert" hidden></p>
+    <div class="device-deletion-footer">
+        <button id="device-deletion-cancel" type="button" autofocus>取消</button>
+        <button id="device-deletion-next" class="device-deletion-danger" type="button">继续</button>
+        <button id="device-deletion-confirm" class="device-deletion-danger" type="button" hidden>确认删除</button>
+    </div>
+</dialog>
+
+<dialog id="device-deletion-records" class="device-deletion-dialog device-deletion-records-dialog" aria-labelledby="device-deletion-records-heading">
+    <h2 id="device-deletion-records-heading">设备删除记录</h2>
+    <form id="device-deletion-search" class="device-deletion-search">
+        <input id="device-deletion-keyword" type="search" aria-label="搜索删除记录" placeholder="搜索设备序列号、名称或场地" autofocus>
+        <button type="submit">搜索</button>
+    </form>
+    <p id="device-deletion-records-status" role="status"></p>
+    <div id="device-deletion-table-wrap" class="device-deletion-table-wrap" hidden>
+        <table class="device-deletion-table">
+            <thead>
+                <tr><th scope="col">序列号</th><th scope="col">设备名称</th><th scope="col">原场地</th><th scope="col">操作人</th><th scope="col">删除时间</th></tr>
+            </thead>
+            <tbody id="device-deletion-rows"></tbody>
+        </table>
+    </div>
+    <div class="device-deletion-footer">
+        <button id="device-deletion-prev" type="button" disabled>上一页</button>
+        <button id="device-deletion-next-page" type="button" disabled>下一页</button>
+        <button id="device-deletion-records-close" type="button">关闭</button>
+    </div>
+</dialog>
+
  <script src="canvas-nest-colorful.js"></script>
     <script> 
     
@@ -1564,6 +1763,166 @@ function formatImageSerial(serial, roomId) {
         let allDevices = []; // 用于存储所有设备数据 
         let allVenues = [];  // 用于存储所有场地，给模糊搜索使用
         const banTimers = {};
+        let deviceListRequestId = 0;
+        let canDeleteDevices = false;
+
+const deviceDeletionsUrl = '/api/devMgr/device_deletions.php';
+const deletionDialog = document.getElementById('device-deletion-dialog');
+const deletionTitle = document.getElementById('device-deletion-title');
+const deletionDescription = document.getElementById('device-deletion-description');
+const deletionNotice = document.getElementById('device-deletion-notice');
+const deletionError = document.getElementById('device-deletion-error');
+const deletionCancel = document.getElementById('device-deletion-cancel');
+const deletionNext = document.getElementById('device-deletion-next');
+const deletionConfirm = document.getElementById('device-deletion-confirm');
+const deletionRecordsButton = document.getElementById('device-deletion-records-button');
+let pendingDeletion = null;
+let deletingDevice = false;
+
+function setDeviceDeletionAccess(data) {
+    canDeleteDevices = data.can_delete_devices === true;
+    deletionRecordsButton.hidden = !canDeleteDevices;
+}
+
+function showDeviceDeletionError(message = '') {
+    deletionError.textContent = message;
+    deletionError.hidden = !message;
+}
+
+function openDeviceDeletion(device) {
+    if (!canDeleteDevices || deletingDevice || !device.id || !device.serial_number) return;
+    pendingDeletion = { vehicle_id: Number(device.id), serial_number: String(device.serial_number) };
+    deletionNotice.hidden = true;
+    deletionTitle.textContent = '删除设备';
+    deletionDescription.textContent = '删除后，设备将从在用列表移除。历史订单、故障和封禁记录会保留。';
+    document.getElementById('device-deletion-name').textContent = device.name || '未命名设备';
+    document.getElementById('device-deletion-serial').textContent = `序列号 ${pendingDeletion.serial_number}`;
+    deletionNext.hidden = false;
+    deletionConfirm.hidden = true;
+    showDeviceDeletionError();
+    deletionDialog.showModal();
+}
+
+deletionNext.addEventListener('click', () => {
+    if (!pendingDeletion || deletingDevice) return;
+    deletionTitle.textContent = '再次确认删除设备';
+    deletionDescription.textContent = '请核对上方的设备序列号。确认后将下线设备并记录本次操作。';
+    deletionNext.hidden = true;
+    deletionConfirm.hidden = false;
+    deletionCancel.focus();
+});
+
+deletionCancel.addEventListener('click', () => deletionDialog.close());
+deletionDialog.addEventListener('cancel', event => {
+    if (deletingDevice) event.preventDefault();
+});
+deletionDialog.addEventListener('close', () => {
+    if (!deletionDialog.open) pendingDeletion = null;
+});
+
+deletionConfirm.addEventListener('click', async () => {
+    if (!pendingDeletion || deletionConfirm.hidden || deletingDevice) return;
+    const target = pendingDeletion;
+    deletingDevice = true;
+    deletionCancel.disabled = deletionConfirm.disabled = true;
+    showDeviceDeletionError();
+    try {
+        const response = await fetch(deviceDeletionsUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...target, confirmed: true })
+        });
+        const result = await response.json();
+        if (!response.ok || result.code !== 0) {
+            showDeviceDeletionError(result.msg || '删除设备失败');
+            return;
+        }
+
+        clearTimeout(banTimers[target.serial_number]);
+        delete banTimers[target.serial_number];
+        allDevices = allDevices.filter(device => Number(device.id) !== target.vehicle_id);
+        deletionDialog.close();
+        deletionNotice.textContent = `设备 ${target.serial_number} 已删除`;
+        deletionNotice.hidden = false;
+        renderDevices();
+        const keyword = document.getElementById('global-search').value.trim();
+        if (keyword) globalSearch(keyword);
+        else loadDeviceData(1);
+    } catch {
+        showDeviceDeletionError('未能确认删除结果，请查看删除记录后重试');
+    } finally {
+        deletingDevice = false;
+        deletionCancel.disabled = deletionConfirm.disabled = false;
+    }
+});
+
+const deletionRecords = document.getElementById('device-deletion-records');
+const deletionSearch = document.getElementById('device-deletion-search');
+const deletionKeyword = document.getElementById('device-deletion-keyword');
+const deletionRecordsStatus = document.getElementById('device-deletion-records-status');
+const deletionTable = document.getElementById('device-deletion-table-wrap');
+const deletionRows = document.getElementById('device-deletion-rows');
+const deletionPrevPage = document.getElementById('device-deletion-prev');
+const deletionNextPage = document.getElementById('device-deletion-next-page');
+let deletionLogPage = 1;
+let deletionLogKeyword = '';
+let deletionLogRequestId = 0;
+
+async function loadDeviceDeletionRecords(page) {
+    const requestId = ++deletionLogRequestId;
+    const query = new URLSearchParams({ page, keyword: deletionLogKeyword });
+    deletionRecordsStatus.textContent = '正在加载删除记录…';
+    deletionPrevPage.disabled = deletionNextPage.disabled = true;
+    deletionTable.hidden = true;
+    try {
+        const response = await fetch(`${deviceDeletionsUrl}?${query}`, { credentials: 'same-origin', cache: 'no-store' });
+        const result = await response.json();
+        if (requestId !== deletionLogRequestId || !deletionRecords.open) return;
+        if (!response.ok || result.code !== 0) {
+            deletionRecordsStatus.textContent = result.msg || '读取删除记录失败';
+            return;
+        }
+
+        const { rows, total, page_size } = result.data;
+        deletionLogPage = Number(result.data.page);
+        const pageCount = Math.max(1, Math.ceil(Number(total) / Number(page_size)));
+        deletionRows.replaceChildren();
+        for (const record of rows) {
+            const row = document.createElement('tr');
+            const venue = [record.bind_site, record.venue_name].filter(Boolean).join(' - ');
+            for (const value of [record.serial_number, record.device_name, venue, record.operator_name, record.deleted_at]) {
+                const cell = document.createElement('td');
+                cell.textContent = value || '-';
+                row.appendChild(cell);
+            }
+            deletionRows.appendChild(row);
+        }
+        deletionTable.hidden = rows.length === 0;
+        deletionRecordsStatus.textContent = rows.length ? `共 ${total} 条，第 ${deletionLogPage} / ${pageCount} 页` : '暂无删除记录';
+        deletionPrevPage.disabled = deletionLogPage <= 1;
+        deletionNextPage.disabled = deletionLogPage >= pageCount;
+    } catch {
+        if (requestId === deletionLogRequestId && deletionRecords.open) {
+            deletionRecordsStatus.textContent = '读取删除记录失败，请重试';
+        }
+    }
+}
+
+deletionRecordsButton.addEventListener('click', () => {
+    if (!canDeleteDevices) return;
+    deletionLogKeyword = deletionKeyword.value = '';
+    deletionRecords.showModal();
+    loadDeviceDeletionRecords(1);
+});
+document.getElementById('device-deletion-records-close').addEventListener('click', () => deletionRecords.close());
+deletionSearch.addEventListener('submit', event => {
+    event.preventDefault();
+    deletionLogKeyword = deletionKeyword.value.trim();
+    loadDeviceDeletionRecords(1);
+});
+deletionPrevPage.addEventListener('click', () => loadDeviceDeletionRecords(deletionLogPage - 1));
+deletionNextPage.addEventListener('click', () => loadDeviceDeletionRecords(deletionLogPage + 1));
         // 监听场地选择事件 
 document.getElementById('venue_id').addEventListener('change', function () {
     switchVenue(this.value);
@@ -1698,31 +2057,32 @@ document.getElementById('global-search').addEventListener('input', function () {
 });
 
     function globalSearch(keyword) {
-        const url = `/api/devMgr/devMgtV2.php?get_vehicles=1&global_search=${encodeURIComponent(keyword)}`;
-        document.getElementById('loading').style.display = 'block';
-
-        fetch(url)
-            .then(response => response.json())
-            .then(data => {
-                if (data.code === 0 && data.data.vehicles.length > 0) {
-                    allDevices = data.data.vehicles;
-                    renderDevices();
-
-                    // console.log("8C4F00AC4258",allDevices);
-                } else {
-                    document.getElementById('device-list').innerHTML = '<div class="loading">未找到匹配设备</div>';
-                }
-                document.getElementById('loading').style.display = 'none';
-            })
-            .catch(error => {
-                console.error('全局搜索失败:', error);
-                document.getElementById('loading').textContent = '搜索失败';
-                setTimeout(() => {
-                    document.getElementById('loading').style.display = 'none';
-                }, 2000);
-            });
+        return loadDeviceRows(`/api/devMgr/devMgtV2.php?get_vehicles=1&global_search=${encodeURIComponent(keyword)}`);
     }
-    
+
+    async function loadDeviceRows(url) {
+        const requestId = ++deviceListRequestId;
+        const loading = document.getElementById('loading');
+        loading.textContent = '正在加载...';
+        loading.style.display = 'block';
+        try {
+            const response = await fetch(url, { cache: 'no-store' });
+            const result = await response.json();
+            if (requestId !== deviceListRequestId) return;
+            if (!response.ok || result.code !== 0 || !Array.isArray(result.data?.vehicles)) {
+                throw new Error(result.msg || '读取设备列表失败');
+            }
+            setDeviceDeletionAccess(result.data);
+            allDevices = result.data.vehicles;
+            renderDevices();
+            loading.style.display = 'none';
+            return allDevices.length;
+        } catch (error) {
+            if (requestId !== deviceListRequestId) return;
+            loading.textContent = error.message || '加载失败，请重试';
+        }
+    }
+
     // 监听设备名称搜索框输入事件
     // document.getElementById('search-device-name').addEventListener('input', function () {
     //     searchByDeviceName();
@@ -1733,6 +2093,7 @@ document.getElementById('global-search').addEventListener('input', function () {
     fetch(url)
         .then(response => response.json())
         .then(data => {
+            if (data.code === 0) setDeviceDeletionAccess(data.data);
             if (data.code === 0 && data.data.venues.length > 0) {
                 const venueSelect = document.getElementById('venue_id');
                 const venueDatalist = document.getElementById('venue-fuzzy-list');
@@ -1785,33 +2146,12 @@ document.getElementById('global-search').addEventListener('input', function () {
 
  
         // 获取设备数据 
-        function loadDeviceData(page, venueId = selectedVenueId, search = '') { 
-            if (!venueId) return; // 确保 venueId 存在，防止请求错误 
+        async function loadDeviceData(page, venueId = selectedVenueId, search = '') {
+            if (!venueId) return;
             const url = `/api/devMgr/devMgtV2.php?get_vehicles=1&page=${page}&limit=${limit}&access_token=${accessToken}&venue_id=${venueId}&search=${encodeURIComponent(search)}&_t=${Date.now()}`;
-            // console.log("  请求 URL:", url); // 打印 URL 以调试 
-            document.getElementById('loading').textContent = '正在加载...';
-            document.getElementById('loading').style.display  = 'block'; 
- 
-            fetch(url) 
-              .then(response => response.json())  
-              .then(data => { 
-                    if (data.code  === 0 && data.data.vehicles.length  > 0) { 
-allDevices = data.data.vehicles;
-renderDevices();
-                        currentPage++; 
-                    } else { 
-                        document.getElementById('loading').textContent  = '没有更多数据了'; 
-                    } 
-                    document.getElementById('loading').style.display  = 'none'; 
-                }) 
-              .catch(error => { 
-                    console.error('  数据加载失败:', error); 
-                    document.getElementById('loading').textContent  = '加载失败，请重试'; 
-                    setTimeout(() => { 
-                        document.getElementById('loading').style.display  = 'none'; 
-                    }, 2000); 
-                }); 
-        } 
+            const count = await loadDeviceRows(url);
+            if (count > 0) currentPage = page + 1;
+        }
         /*预留一个已经封禁通知的api url接口，告诉他你已被封禁。这个写个模板，后期直接对接APIUrl了*/
         // 显示设备信息 
 function displayDevices(devices) {
@@ -1908,6 +2248,9 @@ function displayDevices(devices) {
                         data-playing-stream-id="${device.image_device_room_id || ''}">
                     <i class="fas fa-broadcast-tower"></i><span>检测流状态</span>
                 </button>
+                ${canDeleteDevices && device.id ? `
+                    <button type="button" class="delete-device-btn"><i class="fas fa-trash-alt" aria-hidden="true"></i><span>删除设备</span></button>
+                ` : ''}
             </div>
         `;
 
@@ -1939,6 +2282,7 @@ function displayDevices(devices) {
         card.querySelector('.check-stream-btn').addEventListener('click', function () {
             checkStreamSetSnStatus(this);
         });
+        card.querySelector('.delete-device-btn')?.addEventListener('click', () => openDeviceDeletion(device));
         if (device.is_banned) {
             getBanEndTime(device.serial_number);
         }

@@ -1,5 +1,6 @@
 <?php
 require_once '../Database.php';
+require_once __DIR__ . '/../lib/vehicle_deletion.php';
 header('Content-Type: application/json');
 
 // 创建数据库连接
@@ -23,7 +24,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
         if (!empty($venueIdArr)) {
             $placeholders = implode(',', array_fill(0, count($venueIdArr), '?'));
-            $vehicleCount = $database->query("SELECT COUNT(*) as cnt FROM vehicles WHERE bind_site IN ($placeholders)", $venueIdArr)[0]['cnt'];
+            $activeVehicle = kwx_vehicle_active_sql();
+            $vehicleCount = $database->query("SELECT COUNT(*) as cnt FROM vehicles WHERE bind_site IN ($placeholders) AND {$activeVehicle}", $venueIdArr)[0]['cnt'];
         } else {
             $vehicleCount = 0;
         }

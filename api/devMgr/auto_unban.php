@@ -2,6 +2,7 @@
 // open.kwxapp.cn/api/devMgr/auto_unban.php
 require_once '../Database.php';
 require_once '../RedisHelper.php';
+require_once __DIR__ . '/../lib/vehicle_deletion.php';
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
@@ -140,6 +141,7 @@ function unbanDeviceBySerial($conn, $redisHelper, $serialNumber, $source, $event
     $includePeers = !in_array(strtolower($imageSerial), ['', '0', '-', 'null', 'undefined', '无', '未绑定'], true);
     $redisKey = 'device_ban:' . $serialNumber;
     $restored = [];
+    $activeVehicle = kwx_vehicle_active_sql();
 
     $conn->begin_transaction();
     try {
@@ -213,7 +215,7 @@ function unbanDeviceBySerial($conn, $redisHelper, $serialNumber, $source, $event
 
             $updated = executeSql($conn,
                 "UPDATE vehicles SET is_banned = 0, sharing_status = '正在共享', start_status = 'true'
-                 WHERE serial_number = ? AND is_banned = 1", "s", [$sn]);
+                 WHERE serial_number = ? AND is_banned = 1 AND {$activeVehicle}", "s", [$sn]);
             if ($updated > 0) {
                 $restored[] = $sn;
             }

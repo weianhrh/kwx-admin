@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../auth/_common.php';
+require_once __DIR__ . '/../lib/vehicle_deletion.php';
 
 auth_json_headers();
 auth_handle_options();
@@ -20,7 +21,7 @@ if (!$user || empty($user['role_id'])) {
 
 $roleId = (int)$user['role_id'];
 $venueId = (int)($user['venue_id'] ?? 0);
-$where = [];
+$where = [kwx_vehicle_active_sql('v')];
 $params = [];
 if (!in_array($roleId, [1, 2], true) && $venueId > 0) {
     $where[] = 'v.bind_site = ?';

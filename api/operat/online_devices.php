@@ -40,15 +40,17 @@ function fetchVehiclesBySerials(Database $db, array $serials) {
     $placeholders = implode(',', array_fill(0, count($chunk), '?'));
 
     // ⚠️ 按你 vehicles 表字段改：name/photo_url/bind_site/image_device_serial/bk_image_device_serial/uid
-    $sql = "SELECT serial_number, name, photo_url, bind_site, image_device_serial, bk_image_device_serial, uid
-            FROM vehicles
-            WHERE serial_number IN ($placeholders)";
+    $sql = "SELECT v.serial_number, v.name, v.photo_url, v.bind_site, v.image_device_serial,
+                   v.bk_image_device_serial, v.uid, d.id AS deletion_id
+            FROM vehicles v
+            LEFT JOIN vehicle_deletion_logs d ON d.vehicle_id = v.id
+            WHERE v.serial_number IN ($placeholders)";
 
     $rows = $db->query($sql, $chunk);
-    if ($rows === false) continue;
+    if ($rows === false) throw new RuntimeException('读取在线设备资料失败');
 
     foreach ($rows as $r) {
-      $resultMap[$r['serial_number']] = $r;
+      $resultMap[strtolower((string)$r['serial_number'])] = $r;
     }
   }
 
@@ -95,7 +97,8 @@ try {
 
   $devices = [];
   foreach ($onlineSerials as $sn) {
-    $v = $vehicleMap[$sn] ?? null;
+    $v = $vehicleMap[strtolower((string)$sn)] ?? null;
+    if (isset($v['deletion_id'])) continue;
     $ri = $redisInfoMap[$sn] ?? null;
 
     $devices[] = [

@@ -2,6 +2,7 @@
 require_once '../Database.php'; // 确保正确的路径
 require_once '../lib/venue_scope.php';
 require_once '../lib/device_wifi_whitelist.php';
+require_once __DIR__ . '/../lib/vehicle_deletion.php';
 // /api/vehicle/getVehicleList.php
 // 创建数据库连接
 $database = new Database();
@@ -26,6 +27,7 @@ if (!$user || !$user['role_id']) {
 $role_id = $user['role_id'];
 $requestedVenueId = venue_scope_requested_id($_GET);
 $wifiAllowedVenueIds = device_wifi_whitelist_ids();
+$activeVehicle = kwx_vehicle_active_sql('v');
 
 // 构建查询语句，根据用户角色和站点进行数据过滤
 $sql = "SELECT
@@ -56,7 +58,7 @@ $sql = "SELECT
         FROM vehicles v
         LEFT JOIN device_information di
             ON CAST(di.id AS CHAR) = v.image_device_serial
-        WHERE 1=1";
+        WHERE {$activeVehicle}";
 
 $params = [];
 $sql .= venue_scope_apply_filter($database, $user, 'v.bind_site', $params, $requestedVenueId);

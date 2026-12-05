@@ -3,6 +3,7 @@
 require_once '../Database.php';
 require_once '../RedisHelper.php';
 require_once '../lib/venue_scope.php';
+require_once __DIR__ . '/../lib/vehicle_deletion.php';
 
 $database = new Database();
 $redis = new RedisHelper();
@@ -35,13 +36,14 @@ $image_device_serial = $data['image_device_serial'];
 $bk_image_device_serial = $data['bk_image_device_serial'] ?? '';
 $sharing_status = $data['sharing_status'];
 $incoming_status = trim((string)($data['status'] ?? ''));
+$activeVehicle = kwx_vehicle_active_sql();
 // $photo_url = $data['photo_url'] ?? '';
 // $status = $data['status'];
 // 获取旧值
-$deviceInfo = $database->query("SELECT name,share_name,photo_url,image_device_serial,bk_image_device_serial,is_banned,status,bind_site FROM vehicles WHERE serial_number = ?", [$device_id]);
+$deviceInfo = $database->query("SELECT name,share_name,photo_url,image_device_serial,bk_image_device_serial,is_banned,status,bind_site FROM vehicles WHERE serial_number = ? AND {$activeVehicle}", [$device_id]);
 
 if (!$deviceInfo) {
-    echo json_encode(['code' => 1007, 'msg' => '未找到设备信息', 'data' => []]);
+    echo json_encode(['code' => 1007, 'msg' => '设备不存在或已删除', 'data' => []]);
     exit;
 }
 
@@ -276,7 +278,7 @@ if ($share_name !== $old_share_name) {
 }
 
 // 直接更新允许的字段
-$updateSql = "UPDATE vehicles SET name = ?, share_name = ?, photo_url = ?, image_device_serial = ?, bk_image_device_serial = ?, sharing_status = ?, status = ? WHERE serial_number = ?";
+$updateSql = "UPDATE vehicles SET name = ?, share_name = ?, photo_url = ?, image_device_serial = ?, bk_image_device_serial = ?, sharing_status = ?, status = ? WHERE serial_number = ? AND {$activeVehicle}";
 $updateResult = $database->query(
     $updateSql,
     [$name, $share_name, $photo_url, $image_device_serial, $bk_image_device_serial, $sharing_status, $status, $device_id],
@@ -290,7 +292,7 @@ $needSyncStatusRedis = in_array((int)$role_id, [1, 2], true)
     && in_array($incoming_status, ['在线', '离线'], true)
     && $status !== $old_status;
 
-if ($updateResult !== false && $needSyncStatusRedis) {
+if ($updateResult > 0 && $needSyncStatusRedis) {
     try {
         $statusRedis = new RedisHelper();
         $statusRedis->connect();

@@ -1,5 +1,6 @@
 <?php
 require_once '../Database.php';
+require_once __DIR__ . '/../lib/vehicle_deletion.php';
 
 
 $database = new Database();
@@ -20,7 +21,8 @@ $response = [
 
 
 // 新增：根据uid获取对应的device_id
-$deviceQuery = "SELECT serial_number FROM vehicles WHERE driver_id = ?";
+$activeVehicle = kwx_vehicle_active_sql();
+$deviceQuery = "SELECT serial_number FROM vehicles WHERE driver_id = ? AND {$activeVehicle}";
 $deviceResult = $db->query($deviceQuery, [$uid]);
 
 if (empty($deviceResult)) {
@@ -32,7 +34,7 @@ if (empty($deviceResult)) {
 $device_id = $deviceResult[0]['serial_number'];
 
 
-$bindSiteQuery = "SELECT bind_site FROM vehicles WHERE serial_number = ?";
+$bindSiteQuery = "SELECT bind_site FROM vehicles WHERE serial_number = ? AND {$activeVehicle}";
 $bindSiteResult = $db->query($bindSiteQuery, [$device_id]);
 
 if (empty($bindSiteResult)) {

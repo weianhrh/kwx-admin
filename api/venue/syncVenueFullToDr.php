@@ -5,6 +5,7 @@
 header('Content-Type: application/json; charset=utf-8');
 
 require_once '../Database.php';
+require_once __DIR__ . '/../lib/vehicle_deletion.php';
 
 date_default_timezone_set('Asia/Shanghai');
 
@@ -284,6 +285,7 @@ try {
     // 5. 查询 RC 车辆
     // bind_site 有些项目存ID，有些项目可能存场地名，这里兼容两种
     // ================================
+    $activeVehicle = kwx_vehicle_active_sql();
     $vehicles = fetchAll(
         $conn,
         "SELECT
@@ -313,7 +315,7 @@ try {
             is_banned,
             image_transmission_type
         FROM vehicles
-        WHERE bind_site = ? OR bind_site = ?",
+        WHERE (bind_site = ? OR bind_site = ?) AND {$activeVehicle}",
         [(string)$rcVenueId, (string)$venue['venue_name']]
     );
 

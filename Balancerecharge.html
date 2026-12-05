@@ -1,0 +1,1904 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>用户管理</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+
+  <style>
+:root {
+  --bg: #f4f7f8;
+  --panel: #ffffff;
+  --text: #172126;
+  --muted: #6b7d84;
+  --subtle: #8aa0a8;
+  --line: #dfe8eb;
+  --line-strong: #c9d8dd;
+  --primary: #0f8f8c;
+  --primary-dark: #08706e;
+  --primary-soft: #e6f6f5;
+  --warning: #ffb84d;
+  --warning-soft: #fff5df;
+  --success: #20a876;
+  --success-soft: #e8f7f1;
+  --danger: #df5b57;
+  --danger-soft: #ffefef;
+  --blue: #2f7df6;
+  --blue-soft: #eef5ff;
+  --shadow: 0 12px 34px rgba(30, 55, 66, .08);
+  --shadow-sm: 0 8px 22px rgba(30, 55, 66, .07);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", Arial, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  width: 100%;
+  min-height: 100%;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  padding: 26px 28px 34px;
+  color: var(--text);
+  background: var(--bg);
+  overflow-x: hidden;
+}
+
+body.embedded-admin {
+  min-height: auto;
+  padding: 0;
+  background: transparent;
+}
+
+body.embedded-admin .card {
+  border: 0;
+  box-shadow: none;
+}
+
+/* 旧页面的 canvas 背景动画保留脚本，不改 JS，只用样式隐藏，避免和新模板风格冲突 */
+body > canvas {
+  display: none !important;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  user-select: none;
+}
+
+input,
+select {
+  outline: none;
+}
+
+.container {
+  width: 100%;
+  max-width: none;
+  margin: 0 auto;
+}
+
+.card {
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.card-title {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  background: var(--panel);
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 800;
+}
+
+.form-container {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border-bottom: 1px solid var(--line);
+  background: #fbfcfd;
+}
+
+.search-area {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(135px, 1fr));
+  gap: 12px;
+  align-items: end;
+  width: 100%;
+}
+
+.form-item {
+  min-width: 0;
+  width: auto;
+}
+
+.venue-filter-item {
+  width: auto;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.form-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  background: #fff;
+  font-size: 13px;
+  transition: border .16s ease, box-shadow .16s ease, background .16s ease;
+}
+
+.form-input::placeholder {
+  color: #9aabb2;
+}
+
+.form-input:focus {
+  border-color: rgba(15, 143, 140, .48);
+  box-shadow: 0 0 0 4px rgba(15, 143, 140, .10);
+}
+
+select.form-input {
+  cursor: pointer;
+}
+
+#streamer_venue_filter {
+  cursor: pointer;
+}
+
+.button-group {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-left: 0;
+  flex-wrap: wrap;
+}
+
+.form-button,
+.czcx-btn {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background .16s ease, border .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.form-button {
+  border: 1px solid var(--primary);
+  color: #fff;
+  background: var(--primary);
+}
+
+.form-button:hover {
+  background: var(--primary-dark);
+  box-shadow: 0 10px 24px rgba(15, 143, 140, .18);
+  transform: translateY(-1px);
+}
+
+.czcx-btn {
+  border: 1px solid var(--line);
+  color: #486169;
+  background: #fff;
+}
+
+.czcx-btn:hover,
+.filter-active {
+  border-color: rgba(15, 143, 140, .28) !important;
+  color: var(--primary) !important;
+  background: var(--primary-soft) !important;
+}
+
+#user-list {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+}
+
+.user-card {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 390px;
+  align-items: center;
+  gap: 14px;
+  min-height: 88px;
+  margin-top: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  transition: border .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.user-card:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+.user-img {
+  width: 46px;
+  height: 46px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--primary-soft);
+  flex-shrink: 0;
+}
+
+.user-info {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px 14px;
+  align-items: center;
+}
+
+.user-info span {
+  min-width: 0;
+  color: #34464e;
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.user-info .user-name {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.badge-deleted,
+.badge-streamer {
+  flex: 0 0 auto;
+  min-height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.badge-streamer {
+  color: #a16d13;
+  border: 1px solid rgba(255, 184, 77, .34);
+  background: var(--warning-soft);
+}
+
+.badge-deleted {
+  color: var(--danger);
+  border: 1px solid rgba(223, 91, 87, .28);
+  background: var(--danger-soft);
+}
+
+.user-actions {
+  width: 390px !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  align-items: center !important;
+}
+
+.user-actions .action-row,
+.user-actions .action-row-full {
+  display: contents !important;
+}
+
+.user-actions .action-row > .action-row-full {
+  grid-column: auto !important;
+}
+
+.action-btn,
+.streamer-select {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  color: #fff;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background .16s ease, border .16s ease, color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.action-btn:hover {
+  box-shadow: 0 8px 20px rgba(30, 55, 66, .10);
+  transform: translateY(-1px);
+  filter: none;
+}
+
+.action-btn i {
+  flex: 0 0 auto;
+}
+
+.streamer-select {
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  color: #34464e;
+  background: #fff;
+  outline: none;
+  cursor: pointer;
+}
+
+.streamer-select:focus {
+  border-color: rgba(15, 143, 140, .48);
+  box-shadow: 0 0 0 4px rgba(15, 143, 140, .10);
+}
+
+.btn-recharge,
+.btn-streamer,
+.btn-assign,
+.btn-nickname {
+  background: var(--primary);
+}
+
+.btn-recharge:hover,
+.btn-streamer:hover,
+.btn-assign:hover,
+.btn-nickname:hover {
+  background: var(--primary-dark);
+}
+
+.btn-consume {
+  color: #486169;
+  border-color: var(--line);
+  background: #fff;
+}
+
+.btn-delete,
+.btn-undelete {
+  color: var(--success);
+  border-color: rgba(32, 168, 118, .30);
+  background: var(--success-soft);
+}
+
+.btn-blacklist {
+  color: #b52d45;
+  border-color: rgba(210, 63, 87, .26);
+  background: #fff1f3;
+}
+
+.btn-blacklist-complete {
+  color: #52646b;
+  border-color: var(--line);
+  background: var(--bg);
+}
+
+.block-dialog {
+  width: min(540px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  margin: auto;
+  padding: 18px;
+  border: 1px solid #d9e1ec;
+  border-radius: 8px;
+  color: #111827;
+  background: #fff;
+  box-shadow: 0 20px 60px rgba(15, 23, 42, .24);
+}
+
+.block-dialog::backdrop {
+  background: rgba(15, 23, 42, .48);
+}
+
+.block-dialog h2 {
+  margin-bottom: 17px;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.block-dialog form {
+  display: grid;
+  gap: 13px;
+}
+
+.block-dialog [hidden] {
+  display: none;
+}
+
+.block-field {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.block-field > label {
+  padding-top: 9px;
+  color: #4b5563;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.block-field textarea {
+  height: auto;
+  min-height: 116px;
+  padding: 10px 12px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.block-required,
+.block-error {
+  color: #b52d45;
+}
+
+.block-venue-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.block-venue-toggle span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.block-venue-toggle::after {
+  content: '▾';
+  color: var(--muted);
+}
+
+.block-venue-menu {
+  margin-top: 5px;
+  padding: 7px;
+  border: 1px solid #d9e1ec;
+  border-radius: 8px;
+}
+
+.block-venue-options {
+  max-height: 150px;
+  margin-top: 5px;
+  overflow-y: auto;
+  color: #4b5563;
+  font-size: 13px;
+}
+
+.block-venue-options button {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--text);
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.block-venue-options button:not(:disabled):hover,
+.block-venue-options button:focus-visible,
+.block-venue-options button[aria-pressed="true"] {
+  color: var(--primary-dark);
+  background: var(--primary-soft);
+}
+
+.block-venue-options button:disabled {
+  color: #68777e;
+  background: var(--bg);
+  cursor: not-allowed;
+}
+
+.block-status-loading,
+.block-existing-venues {
+  color: #4b5563;
+  font-size: 13px;
+}
+
+.block-existing-venues {
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfcfd;
+}
+
+.block-existing-venues summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.block-unblock-actions {
+  min-width: 0;
+  border: 0;
+}
+
+.block-existing-venues ul {
+  max-height: 160px;
+  margin-top: 7px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.block-existing-venues li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+}
+
+.block-existing-venues li + li {
+  border-top: 1px solid var(--line);
+}
+
+.block-existing-venues li span {
+  overflow-wrap: anywhere;
+}
+
+.block-unblock {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid #badbd8;
+  border-radius: 6px;
+  color: var(--primary-dark);
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.block-unblock:enabled:hover {
+  background: var(--primary-soft);
+}
+
+.block-unblock:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.block-unblock-all {
+  display: block;
+  margin: 8px 0 0 auto;
+}
+
+.block-notice {
+  color: var(--primary-dark);
+  font-size: 13px;
+}
+
+.block-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.block-buttons button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #fff;
+  background: #0f9f8f;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.block-buttons .block-cancel {
+  border-color: rgba(64, 86, 161, .18);
+  color: #4056a1;
+  background: rgba(64, 86, 161, .08);
+}
+
+.block-buttons .block-all {
+  background: #d23f57;
+}
+
+.block-buttons button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.block-error {
+  font-size: 13px;
+}
+
+.block-toast {
+  position: fixed;
+  z-index: 1000;
+  right: 18px;
+  bottom: 18px;
+  max-width: calc(100% - 36px);
+  padding: 10px 14px;
+  border-radius: 8px;
+  color: #fff;
+  background: #111827;
+  font-size: 14px;
+  pointer-events: none;
+}
+
+@media (max-width: 480px) {
+  .block-field {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .block-field > label {
+    padding-top: 0;
+  }
+}
+
+.loading {
+  margin: 0 18px 18px;
+  padding: 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+  color: var(--primary);
+  background: #fbfcfd;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.pagination {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 18px 18px;
+}
+
+.pagination button {
+  min-width: 82px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: #486169;
+  background: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  transition: background .16s ease, border .16s ease, color .16s ease, box-shadow .16s ease;
+}
+
+.pagination button:not(:disabled):hover {
+  border-color: rgba(15, 143, 140, .28);
+  color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: var(--shadow-sm);
+}
+
+.pagination button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+#page-info {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 1180px) {
+  .search-area {
+    grid-template-columns: repeat(3, minmax(160px, 1fr));
+  }
+
+  .user-card {
+    grid-template-columns: 52px minmax(0, 1fr);
+  }
+
+  .user-actions {
+    grid-column: 1 / -1;
+    width: 100% !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+
+}
+
+@media (max-width: 768px) {
+  body {
+    padding: 12px;
+  }
+
+  .card {
+    box-shadow: none;
+  }
+
+  .card-title {
+    min-height: 54px;
+    padding: 0 14px;
+    font-size: 18px;
+  }
+
+  .form-container,
+  #user-list {
+    padding: 14px;
+  }
+
+  .search-area {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .button-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .form-button,
+  .czcx-btn {
+    width: 100%;
+    min-height: 40px;
+    padding: 0 10px;
+  }
+
+  .user-card {
+    grid-template-columns: 42px minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .user-img {
+    width: 42px;
+    height: 42px;
+  }
+
+  .user-info {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .user-info .user-name {
+    flex-wrap: wrap;
+    font-size: 14px;
+  }
+
+  .user-info span {
+    font-size: 12px;
+  }
+
+  .user-actions {
+    grid-column: 1 / -1;
+    width: 100% !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .action-btn,
+  .streamer-select {
+    height: 40px;
+    font-size: 12px;
+  }
+
+  .streamer-select {
+    grid-column: 1 / -1;
+  }
+
+  .pagination {
+    padding: 0 14px 14px;
+    gap: 8px;
+  }
+
+  .pagination button {
+    min-width: 72px;
+    height: 38px;
+    padding: 0 10px;
+  }
+}
+
+@media (max-width: 420px) {
+  body {
+    padding: 8px;
+  }
+
+  .form-container,
+  #user-list {
+    padding: 12px;
+  }
+
+  .button-group {
+    grid-template-columns: 1fr;
+  }
+
+  .user-actions {
+    grid-template-columns: 1fr !important;
+  }
+
+  .action-btn,
+  .streamer-select {
+    grid-column: 1 / -1;
+  }
+}
+
+  </style>
+</head>
+
+<body>
+<script>
+  if (window.self !== window.top || new URLSearchParams(window.location.search).get('embed') === 'dashboard') {
+    document.body.classList.add('embedded-admin');
+  }
+</script>
+<div class="container">
+  <div class="card">
+    <div class="card-title">用户管理</div>
+
+    <div class="form-container">
+      <div class="search-area">
+        <div class="form-item">
+          <label class="form-label">ID</label>
+          <input type="text" name="id" placeholder="请输入" autocomplete="off" class="form-input">
+        </div>
+        <div class="form-item">
+          <label class="form-label">用户名</label>
+          <input type="text" name="username" placeholder="请输入" autocomplete="off" class="form-input">
+        </div>
+        <div class="form-item">
+          <label class="form-label">手机号</label>
+          <input type="text" name="phone" placeholder="请输入" autocomplete="off" class="form-input">
+        </div>
+        <div class="form-item">
+          <label class="form-label">邀请码</label>
+          <input type="text" name="invitation_code" placeholder="请输入邀请码" autocomplete="off" class="form-input">
+        </div>
+        <div class="form-item venue-filter-item">
+          <label class="form-label">场地搜索</label>
+          <input type="text"
+                 id="venue_search_filter"
+                 placeholder="输入场地ID/名称"
+                 autocomplete="off"
+                 class="form-input">
+        </div>
+        
+        <div class="form-item venue-filter-item">
+          <label class="form-label">场地</label>
+          <select id="streamer_venue_filter"
+                  name="streamer_venue"
+                  class="form-input">
+            <option value="">全部场地</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="button-group">
+        <button class="form-button" type="submit">
+          <i class="fas fa-search"></i> 搜索
+        </button>
+        <a href="Rechargeinquiry.html" class="czcx-btn">充值查询</a>
+        <a href="rankings.html" class="czcx-btn">排行榜</a>
+      </div>
+    </div>
+
+    <div id="user-list"></div>
+    <div id="loading" class="loading" style="display:none;">正在加载...</div>
+
+    <div class="pagination">
+      <button id="prev-page" disabled>上一页</button>
+      <span id="page-info">第 1 页，共 1 页</span>
+      <button id="next-page">下一页</button>
+    </div>
+  </div>
+</div>
+
+<dialog id="user-block-dialog" class="block-dialog" aria-labelledby="user-block-title">
+  <h2 id="user-block-title">添加拉黑</h2>
+  <form id="user-block-form">
+    <p id="block-status-loading" class="block-status-loading" role="status" hidden>正在读取拉黑状态…</p>
+    <div class="block-field">
+      <label for="block-venue-toggle">场地</label>
+      <div id="block-venue-picker">
+        <button id="block-venue-toggle" class="form-input block-venue-toggle" type="button"
+                aria-controls="block-venue-menu" aria-expanded="false" autofocus>
+          <span id="block-venue-name">请选择场地</span>
+        </button>
+        <div id="block-venue-menu" class="block-venue-menu" hidden>
+          <input id="block-venue-search" class="form-input" type="search" autocomplete="off"
+                 placeholder="搜索场地名称或 ID" aria-label="搜索场地名称或 ID">
+          <div id="block-venue-options" class="block-venue-options" role="group" aria-label="匹配场地"></div>
+        </div>
+      </div>
+    </div>
+    <div id="block-reason-field" class="block-field">
+      <label for="block-reason">拉黑原因 <span class="block-required" aria-hidden="true">*</span></label>
+      <textarea id="block-reason" class="form-input" rows="4" maxlength="255" required
+                placeholder="请输入拉黑原因（必填）"></textarea>
+    </div>
+    <details id="block-existing-venues" class="block-existing-venues" hidden>
+      <summary id="block-existing-summary">已拉黑场地</summary>
+      <fieldset id="block-unblock-actions" class="block-unblock-actions" aria-label="取消拉黑操作">
+        <ul id="block-existing-list"></ul>
+        <button id="block-unblock-all" class="block-unblock block-unblock-all" type="button">取消全部场地拉黑</button>
+      </fieldset>
+    </details>
+    <p id="block-notice" class="block-notice" role="status" hidden></p>
+    <p id="block-error" class="block-error" role="alert" hidden></p>
+    <div class="block-buttons">
+      <button id="block-cancel" class="block-cancel" type="button">取消</button>
+      <button id="block-submit" type="submit">确定</button>
+      <button id="block-all" class="block-all" type="submit">一键全场地拉黑</button>
+    </div>
+  </form>
+</dialog>
+<p id="block-toast" class="block-toast" role="status" hidden></p>
+
+
+<script src="canvas-nest-colorful.js"></script>
+
+<script>
+  const searchButton = document.querySelector('.form-button');
+  const searchInputs = document.querySelectorAll('.search-area .form-input');
+  const userList = document.getElementById('user-list');
+  const prevPageButton = document.getElementById('prev-page');
+  const nextPageButton = document.getElementById('next-page');
+  const pageInfo = document.getElementById('page-info');
+  const loading = document.getElementById('loading');
+const venueSearchFilter = document.getElementById('venue_search_filter');
+const streamerVenueFilter = document.getElementById('streamer_venue_filter');
+
+let venueFilterEventsBound = false;
+
+  const resetPasswordPermission = fetch('/api/user/resetUserPassword.php', {
+    credentials: 'same-origin', cache: 'no-store'
+  }).then(r => r.json()).then(d => Number(d.code) === 0 && d.data?.can_reset === true).catch(() => false);
+  const blockUserPermission = fetch('/api/operat/get_current_user.php', {
+    credentials: 'same-origin', cache: 'no-store'
+  }).then(r => r.json()).then(d => d.code === 0 && [1, 2].includes(Number(d.data?.role_id))).catch(() => false);
+  let canResetUserPassword = false;
+
+  async function resetUserPassword(uid, button) {
+    if (!canResetUserPassword || button.disabled) return;
+    if (!confirm(`确认将用户 UID ${uid} 的密码恢复为默认密码 123456 吗？`)) return;
+    if (!confirm(`慎重操作！这是第二次确认。\n用户 UID：${uid}\n原密码将失效，新密码为：123456。\n仅unionid为NULL的用户可恢复。\n请确认用户身份，并提醒用户及时修改密码。\n确定继续恢复吗？`)) return;
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/user/resetUserPassword.php', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid: String(uid), confirmed: true })
+      });
+      const data = await response.json();
+      alert(data.msg || '操作失败，请稍后重试');
+    } catch (e) {
+      alert('请求异常，未能确认重置结果，请核实后再试');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  let venueList = [];
+  let currentPage = 1;
+  let totalPages = 1;
+  let userListRequestId = 0;
+  let lastParams = {}; // ✅ 记住搜索条件，翻页时也带上
+
+  function viewConsume(uid) {
+    // 你原页面没有消费查询，这里沿用第一个页面的跳转（需要就保留，不需要就删）
+    const url = `ComsumQuery.html?user_id=${uid}`;
+    window.location.href = url;
+  }
+function goRechargeQuery(uid){
+  // 你按你实际页面改这里的路径即可
+  window.location.href = `Rechargeinquiry.html?user_id=${encodeURIComponent(uid)}`;
+}
+
+function goDriveRecord(uid){
+  // 你按你实际页面改这里的路径即可
+  window.location.href = `/res/AdminDrivingOrders.html?user_id=${encodeURIComponent(uid)}`;
+}
+  function buildQuery(params) {
+    return Object.entries(params)
+      .filter(([_, v]) => v !== undefined && v !== null && String(v).trim() !== '')
+      .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+      .join('&');
+  }
+function collectSearchParams() {
+  const params = {};
+
+  searchInputs.forEach(input => {
+    const name = input.getAttribute('name');
+    const v = (input.value || '').trim();
+
+    // 没有 name 的输入框，例如场地搜索框，不直接传给接口
+    if (name && v) {
+      params[name] = v;
+    }
+  });
+
+  return params;
+}
+function fetchVenueList() {
+  if (venueList.length > 0) {
+    renderVenueFilterOptions(venueSearchFilter ? venueSearchFilter.value : '');
+    bindTopVenueFilterEvents();
+    return Promise.resolve(venueList);
+  }
+
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/operat/EnergyGift.php', true);
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+
+    xhr.onreadystatechange = function () {
+      if (xhr.readyState === 4) {
+        try {
+          if (xhr.status === 200) {
+            const response = JSON.parse(xhr.responseText || '{}');
+
+            if (response.code === 0 && Array.isArray(response.data)) {
+              venueList = response.data;
+
+              venueList.sort((a, b) => Number(a.id || 0) - Number(b.id || 0));
+
+              renderVenueFilterOptions('');
+              bindTopVenueFilterEvents();
+            }
+          }
+        } catch (e) {
+          console.error('场地列表解析失败:', e);
+        }
+
+        resolve(venueList);
+      }
+    };
+
+    xhr.onerror = function () {
+      console.error('场地列表加载失败');
+      resolve(venueList);
+    };
+
+    xhr.send('action=get_venues');
+  });
+}
+function filterVenues(keyword, venues = venueList) {
+  const key = keyword.trim().toLowerCase();
+  return venues.filter(venue => `${venue.id} - ${venue.venue_name || ''}`.toLowerCase().includes(key));
+}
+
+function renderVenueFilterOptions(keyword = '') {
+  if (!streamerVenueFilter) return;
+
+  const oldValue = streamerVenueFilter.value || '';
+  const key = String(keyword || '').trim();
+
+  streamerVenueFilter.innerHTML = '<option value="">全部场地</option>';
+
+  const matchedVenues = filterVenues(key);
+
+  matchedVenues.forEach(venue => {
+    const option = document.createElement('option');
+    option.value = String(venue.id);
+    option.textContent = `${venue.id} - ${venue.venue_name}`;
+    streamerVenueFilter.appendChild(option);
+  });
+
+  // 如果原来选中的场地还在搜索结果里，保留选中
+  if (oldValue && matchedVenues.some(v => String(v.id) === String(oldValue))) {
+    streamerVenueFilter.value = oldValue;
+    return;
+  }
+
+  // 输入搜索时，自动选中第一个匹配场地
+  if (key && matchedVenues.length > 0) {
+    streamerVenueFilter.value = String(matchedVenues[0].id);
+  }
+}
+
+function bindTopVenueFilterEvents() {
+  if (venueFilterEventsBound) return;
+  venueFilterEventsBound = true;
+
+  // 下拉框变化后，自动刷新列表
+  if (streamerVenueFilter) {
+    streamerVenueFilter.addEventListener('change', function () {
+      currentPage = 1;
+      const params = collectSearchParams();
+      lastParams = params;
+      loadTableData(params);
+    });
+  }
+
+  // 输入场地名称/ID，只过滤下拉框，不立刻请求接口
+  if (venueSearchFilter) {
+    venueSearchFilter.addEventListener('input', function () {
+      renderVenueFilterOptions(this.value);
+    });
+
+    // 输入后按回车，直接搜索
+    venueSearchFilter.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        currentPage = 1;
+        const params = collectSearchParams();
+        lastParams = params;
+        loadTableData(params);
+      }
+    });
+  }
+}
+
+function buildVenueOptions(selectedId = '') {
+  let html = '<option value="">请选择场地</option>';
+  venueList.forEach(venue => {
+    const selected = String(venue.id) === String(selectedId) ? 'selected' : '';
+    html += `<option value="${venue.id}" ${selected}>${venue.id} - ${venue.venue_name}</option>`;
+  });
+  return html;
+}
+
+function getVenueName(id) {
+  if (!id) return '未分配';
+  const venue = venueList.find(v => String(v.id) === String(id));
+  return venue ? `${venue.id} - ${venue.venue_name}` : `场地ID:${id}`;
+}
+
+const blockDialog = document.getElementById('user-block-dialog');
+const blockTitle = document.getElementById('user-block-title');
+const blockForm = document.getElementById('user-block-form');
+const blockStatusLoading = document.getElementById('block-status-loading');
+const blockVenuePicker = document.getElementById('block-venue-picker');
+const blockVenueToggle = document.getElementById('block-venue-toggle');
+const blockVenueName = document.getElementById('block-venue-name');
+const blockVenueMenu = document.getElementById('block-venue-menu');
+const blockVenueSearch = document.getElementById('block-venue-search');
+const blockVenueOptions = document.getElementById('block-venue-options');
+const blockReasonField = document.getElementById('block-reason-field');
+const blockReason = document.getElementById('block-reason');
+const blockExistingVenues = document.getElementById('block-existing-venues');
+const blockExistingSummary = document.getElementById('block-existing-summary');
+const blockExistingList = document.getElementById('block-existing-list');
+const blockUnblockActions = document.getElementById('block-unblock-actions');
+const blockUnblockAll = document.getElementById('block-unblock-all');
+const blockCancel = document.getElementById('block-cancel');
+const blockSubmit = document.getElementById('block-submit');
+const blockAll = document.getElementById('block-all');
+const blockNotice = document.getElementById('block-notice');
+const blockError = document.getElementById('block-error');
+const blockToast = document.getElementById('block-toast');
+const isBlockUid = uid => /^[1-9]\d{0,19}$/.test(String(uid));
+const fullBlockLabel = '已全场地拉黑';
+let blockDialogState = null;
+let blockSubmitting = false;
+let blockToastTimer;
+
+async function fetchBlacklistStatus(uids) {
+  const query = new URLSearchParams({ uids: uids.join(',') });
+  const response = await fetch(`/api/operat/blacklist_status.php?${query}`, {
+    credentials: 'same-origin', cache: 'no-store'
+  });
+  const result = await response.json();
+  if (!response.ok || result.code !== 0 || !Array.isArray(result.data?.venues) || !Array.isArray(result.data?.users)) {
+    throw new Error(result.msg || '读取用户拉黑状态失败');
+  }
+  return result.data;
+}
+
+async function getFullyBlockedUids(users) {
+  const uids = users.map(user => String(user.id)).filter(isBlockUid);
+  if (!uids.length) return new Set();
+
+  try {
+    const status = await fetchBlacklistStatus(uids);
+    return new Set(status.users.filter(user => user.all_venues_blocked === true).map(user => String(user.uid)));
+  } catch (error) {
+    console.error('读取用户拉黑状态失败:', error);
+    return new Set();
+  }
+}
+
+function updateBlockButton(uid, full) {
+  const button = userList.querySelector(`button[data-block-uid="${uid}"]`);
+  if (!button) return;
+  button.classList.toggle('btn-blacklist-complete', full);
+  button.querySelector('.block-button-label').textContent = full ? fullBlockLabel : '拉黑';
+}
+
+function showBlockError(message = '') {
+  blockError.textContent = message;
+  blockError.hidden = !message;
+}
+
+function showBlockNotice(message = '') {
+  blockNotice.textContent = message;
+  blockNotice.hidden = !message;
+}
+
+function setBlockVenueMenuOpen(open) {
+  blockVenueMenu.hidden = !open;
+  blockVenueToggle.setAttribute('aria-expanded', String(open));
+}
+
+function formatBlockVenue(venue) {
+  return `${venue.id} - ${venue.venue_name || '未命名场地'}`;
+}
+
+function renderBlockVenueOptions() {
+  const { venues, blockedVenueIds } = blockDialogState;
+  const options = filterVenues(blockVenueSearch.value, venues).map(venue => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.venueId = String(venue.id);
+    button.textContent = formatBlockVenue(venue);
+    button.disabled = blockedVenueIds.has(button.dataset.venueId);
+    if (button.disabled) button.textContent += '（已拉黑）';
+    button.setAttribute('aria-pressed', String(button.dataset.venueId === blockVenueToggle.value));
+    return button;
+  });
+  blockVenueOptions.replaceChildren(...options);
+  if (!options.length) {
+    blockVenueOptions.textContent = venues.length ? '没有匹配的场地' : '暂无可选场地';
+  }
+}
+
+function renderBlockStatus(state) {
+  const items = state.venues.filter(venue => state.blockedVenueIds.has(String(venue.id))).map(venue => {
+    const item = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = formatBlockVenue(venue);
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'block-unblock';
+    button.textContent = '取消拉黑';
+    button.dataset.unblockVenueId = String(venue.id);
+    button.setAttribute('aria-label', `取消「${label.textContent}」的拉黑`);
+
+    item.appendChild(label);
+    item.appendChild(button);
+    return item;
+  });
+  blockExistingList.replaceChildren(...items);
+  blockExistingSummary.textContent = `已拉黑场地（${items.length}）`;
+  blockExistingVenues.hidden = items.length === 0;
+  if (!blockVenueToggle.value) {
+    blockVenueName.textContent = state.allVenuesBlocked ? '查看场地' : '请选择场地';
+  }
+  updateBlockButton(state.uid, state.allVenuesBlocked);
+}
+
+function syncBlockControls() {
+  const { blockedVenueIds, allVenuesBlocked: full, venues } = blockDialogState;
+  const ready = blockedVenueIds !== null;
+  const canSubmit = ready && !full && venues.length > 0 && !blockSubmitting;
+  blockTitle.textContent = full ? fullBlockLabel : '添加拉黑';
+  blockCancel.textContent = full ? '关闭' : '取消';
+  blockCancel.disabled = blockSubmitting;
+  blockUnblockActions.disabled = blockSubmitting;
+  blockVenueToggle.disabled = !ready || blockSubmitting;
+  blockReasonField.hidden = full;
+  blockReason.disabled = !canSubmit;
+  for (const button of [blockSubmit, blockAll]) {
+    button.hidden = full;
+    button.disabled = !canSubmit;
+  }
+}
+
+userList.addEventListener('click', async event => {
+  const button = event.target.closest('button[data-block-uid]');
+  if (!button || !isBlockUid(button.dataset.blockUid)) return;
+
+  const state = { uid: button.dataset.blockUid, venues: [], blockedVenueIds: null, allVenuesBlocked: false };
+  blockDialogState = state;
+  blockForm.reset();
+  blockVenueToggle.value = '';
+  blockVenueName.textContent = '请选择场地';
+  setBlockVenueMenuOpen(false);
+  blockExistingVenues.open = false;
+  blockExistingVenues.hidden = true;
+  blockStatusLoading.hidden = false;
+  showBlockError();
+  showBlockNotice();
+  syncBlockControls();
+  blockDialog.showModal();
+
+  try {
+    const result = await fetchBlacklistStatus([state.uid]);
+    if (blockDialogState !== state || !blockDialog.open) return;
+    const user = result.users.find(item => String(item.uid) === state.uid);
+    if (!user || !Array.isArray(user.blocked_venue_ids)) throw new Error('拉黑状态数据不完整');
+
+    state.venues = result.venues;
+    state.blockedVenueIds = new Set(user.blocked_venue_ids.map(String));
+    state.allVenuesBlocked = user.all_venues_blocked === true;
+    renderBlockStatus(state);
+  } catch {
+    if (blockDialogState === state && blockDialog.open) {
+      showBlockError('读取拉黑状态失败，请关闭弹窗后重试');
+    }
+  } finally {
+    if (blockDialogState === state && blockDialog.open) {
+      blockStatusLoading.hidden = true;
+      syncBlockControls();
+    }
+  }
+});
+
+blockVenueToggle.addEventListener('click', () => {
+  const open = blockVenueMenu.hidden;
+  setBlockVenueMenuOpen(open);
+  if (!open) return;
+
+  blockVenueSearch.value = '';
+  renderBlockVenueOptions();
+  blockVenueSearch.focus();
+});
+
+blockVenueSearch.addEventListener('input', renderBlockVenueOptions);
+blockVenueSearch.addEventListener('keydown', event => {
+  if (event.isComposing) return;
+  if (event.key === 'Enter') event.preventDefault();
+  if (event.key === 'ArrowDown') {
+    const firstOption = blockVenueOptions.querySelector('button:not(:disabled)');
+    if (firstOption) {
+      event.preventDefault();
+      firstOption.focus();
+    }
+  }
+});
+
+blockVenueOptions.addEventListener('click', event => {
+  const button = event.target.closest('button[data-venue-id]');
+  if (!button || button.disabled) return;
+  blockVenueToggle.value = button.dataset.venueId;
+  blockVenueName.textContent = button.textContent;
+  setBlockVenueMenuOpen(false);
+  showBlockError();
+  blockVenueToggle.focus();
+});
+
+blockDialog.addEventListener('click', event => {
+  if (!blockVenuePicker.contains(event.target)) setBlockVenueMenuOpen(false);
+});
+blockDialog.addEventListener('cancel', event => {
+  if (blockSubmitting) event.preventDefault();
+  if (!blockVenueMenu.hidden) {
+    event.preventDefault();
+    setBlockVenueMenuOpen(false);
+    blockVenueToggle.focus();
+  }
+});
+blockCancel.addEventListener('click', () => blockDialog.close());
+
+function setBlockSubmitting(busy) {
+  blockSubmitting = busy;
+  syncBlockControls();
+}
+
+async function cancelVenueBlocks(venueId = null) {
+  const state = blockDialogState;
+  if (blockSubmitting || !state?.blockedVenueIds?.size) return;
+
+  const allVenues = venueId === null;
+  const venue = allVenues ? null : state.venues.find(item => String(item.id) === venueId);
+  if (!allVenues && (!venue || !state.blockedVenueIds.has(venueId))) return;
+
+  const scope = allVenues ? '全部场地' : `「${formatBlockVenue(venue)}」`;
+  if (!confirm(`确认取消该用户在${scope}的拉黑？`)) return;
+
+  const payload = allVenues
+    ? { action: 'uid_all_venues', uid: state.uid }
+    : { action: 'batch_venue', venue_id: venueId, uids: [state.uid] };
+
+  showBlockError();
+  showBlockNotice();
+  setBlockVenueMenuOpen(false);
+  setBlockSubmitting(true);
+  let focusAfterSave;
+  try {
+    const response = await fetch('/api/operat/unblock_user.php', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const result = await response.json();
+    if (!response.ok || result.code !== 0) {
+      showBlockError(result.msg || '取消拉黑失败，请重试');
+      return;
+    }
+
+    if (allVenues) state.blockedVenueIds.clear();
+    else state.blockedVenueIds.delete(venueId);
+    state.allVenuesBlocked = false;
+    renderBlockStatus(state);
+    showBlockNotice(`已取消该用户在${scope}的拉黑`);
+    focusAfterSave = blockExistingVenues.hidden ? blockVenueToggle : blockExistingSummary;
+    loadTableData(lastParams);
+  } catch {
+    showBlockError('未能确认取消结果，请重新打开弹窗核对');
+  } finally {
+    setBlockSubmitting(false);
+    focusAfterSave?.focus();
+  }
+}
+
+blockExistingList.addEventListener('click', event => {
+  const button = event.target.closest('button[data-unblock-venue-id]');
+  if (button) return cancelVenueBlocks(button.dataset.unblockVenueId);
+});
+blockUnblockAll.addEventListener('click', () => cancelVenueBlocks());
+
+blockForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (blockSubmitting || blockSubmit.disabled) return;
+
+  const state = blockDialogState;
+  const allVenues = event.submitter === blockAll;
+  const venueId = blockVenueToggle.value;
+  const reason = blockReason.value.trim();
+  if (!reason) {
+    showBlockError('请输入拉黑原因');
+    blockReason.focus();
+    return;
+  }
+  if (!allVenues && !venueId) {
+    showBlockError('请选择场地');
+    blockVenueToggle.focus();
+    return;
+  }
+  if (!allVenues && state.blockedVenueIds.has(venueId)) {
+    showBlockError('该场地已拉黑，请选择其他场地');
+    blockVenueToggle.focus();
+    return;
+  }
+
+  const url = allVenues ? '/api/operat/block_user.php?type=all' : '/api/operat/block_user_for_venue.php';
+  const payload = { uid: state.uid, reason };
+  if (!allVenues) payload.venue_id = venueId;
+
+  showBlockError();
+  showBlockNotice();
+  setBlockVenueMenuOpen(false);
+  setBlockSubmitting(true);
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const result = await response.json();
+    if (!response.ok || result.code !== 0) {
+      showBlockError(result.msg || '拉黑失败，请重试');
+      return;
+    }
+    const full = allVenues ? Number(result.data?.venues) > 0 : state.blockedVenueIds.size + 1 === state.venues.length;
+    updateBlockButton(state.uid, full);
+    blockDialog.close();
+    blockToast.textContent = result.msg || (allVenues ? '已对所有场地拉黑' : '已拉黑');
+    blockToast.hidden = false;
+    clearTimeout(blockToastTimer);
+    blockToastTimer = setTimeout(() => { blockToast.hidden = true; }, 3000);
+    loadTableData(lastParams);
+  } catch {
+    showBlockError('未能确认拉黑结果，请到用户拉黑管理核对');
+  } finally {
+    setBlockSubmitting(false);
+  }
+});
+
+async function toggleUserStreamer(uid, type) {
+  const tip = Number(type) === 0
+    ? '确认要隐藏该用户APP后台选项吗？'
+    : '确认要显示该用户APP后台选项吗？';
+  if (!confirm(tip)) return;
+
+  try {
+    const r = await fetch(`/api/user/setUserStreamer.php?uid=${encodeURIComponent(uid)}&type=${encodeURIComponent(type)}`, {
+      method: 'GET',
+      credentials: 'include'
+    });
+
+    const d = await r.json();
+    alert(d.msg || '操作完成');
+
+    if (Number(d.code) === 0) {
+      loadTableData(lastParams);
+    }
+  } catch (e) {
+    console.error(e);
+    alert('APP后台选项设置失败，请稍后再试');
+  }
+}
+
+async function saveStreamerVenue(uid) {
+  const select = document.getElementById(`streamer_venue_${uid}`);
+  if (!select) {
+    alert('未找到场地下拉框');
+    return;
+  }
+
+  const streamerVenue = (select.value || '').trim();
+  if (!streamerVenue) {
+    alert('请先选择场地');
+    return;
+  }
+
+  const form = new FormData();
+  form.append('uid', String(uid));
+  form.append('streamer_venue', String(streamerVenue));
+
+  try {
+    const r = await fetch('/api/user/updateStreamerVenue.php', {
+      method: 'POST',
+      body: form,
+      credentials: 'include'
+    });
+
+    const d = await r.json();
+    alert(d.msg || '操作完成');
+
+    if (Number(d.code) === 0) {
+      loadTableData(lastParams);
+    }
+  } catch (e) {
+    console.error(e);
+    alert('分配场地失败，请稍后再试');
+  }
+}
+  // ✅ 读取 URL 参数
+  function getQueryParam(name) {
+    const url = new URL(window.location.href);
+    return (url.searchParams.get(name) || '').trim();
+  }
+
+  // 从订单查询等页面跳转过来时，自动按用户 ID 查询
+  function applyUserIdFromUrl() {
+    const uid = getQueryParam('user_id') || getQueryParam('uid');
+    if (!uid) return false;
+
+    const idInput = document.querySelector('input[name="id"]');
+    if (idInput) idInput.value = uid;
+
+    currentPage = 1;
+    lastParams = { id: uid };
+    loadTableData(lastParams);
+    return true;
+  }
+
+  // ✅ 自动把 URL 里的 invitation_code 填到输入框并搜索
+  function applyInvitationFromUrl() {
+    const inv = getQueryParam('invitation_code');
+    if (!inv) return false;
+
+    const invInput = document.querySelector('input[name="invitation_code"]');
+    if (invInput) invInput.value = inv;
+
+    currentPage = 1;
+    lastParams = { invitation_code: inv };
+    loadTableData(lastParams);
+    return true;
+  }
+
+  // 初始化表格数据
+async function loadTableData(params = {}) {
+  const requestId = ++userListRequestId;
+  const requestedPage = currentPage;
+  lastParams = params;
+  canResetUserPassword = await resetPasswordPermission;
+  await fetchVenueList();
+  const canBlockUsers = await blockUserPermission;
+  if (requestId !== userListRequestId) return;
+
+    const p = { ...params };
+    p.page = requestedPage;
+    p.limit = 20;
+
+    const url = `/api/user/getUserList.php?${buildQuery(p)}`;
+
+    loading.style.display = 'block';
+    fetch(url)
+      .then(r => {
+        if (!r.ok) throw new Error('网络响应异常');
+        return r.json();
+      })
+      .then(async data => {
+        if (requestId !== userListRequestId) return;
+
+        if (data.code === 0) {
+          const users = data.data || [];
+          const fullyBlockedUids = canBlockUsers ? await getFullyBlockedUids(users) : new Set();
+          if (requestId !== userListRequestId) return;
+          loading.style.display = 'none';
+          userList.innerHTML = '';
+
+          totalPages = Math.max(1, Math.ceil((Number(data.count) || 0) / p.limit));
+          pageInfo.textContent = `第 ${currentPage} 页，共 ${totalPages} 页`;
+
+          prevPageButton.disabled = currentPage === 1;
+          nextPageButton.disabled = currentPage === totalPages;
+
+          users.forEach(item => {
+            const isDeleted = Number(item.deleted) === 1;
+            const allVenuesBlocked = fullyBlockedUids.has(String(item.id));
+            const terraceMap = {
+              mobile: '手机号',
+              wx: '微信',
+              google: 'Google',
+              apple: 'Apple',
+              line: 'LINE',
+              Facebook: 'Facebook',
+              dy: '抖音',
+              ks: '快手'
+            };
+            const registerWay = terraceMap[item.terrace] || (item.terrace || '未知');
+
+            const invitation = item.invitation_code || '未设置';
+
+            const safeUsername = (item.username || '').replace(/'/g, "\\'");
+
+            const userHTML = `
+              <div class="user-card">
+                <img class="user-img" src="${item.avatar}" onerror="this.src='default-avatar.png'">
+
+                <div class="user-info">
+                    <span class="user-name">
+                        ${
+                          Number(item.is_streamer) === 1
+                            ? '<span class="badge-streamer">APP后台已显示</span>'
+                            : (Number(item.is_streamer) === 2 ? '<span class="badge-streamer">管理员</span>' : '')
+                        }
+                      ${item.username || '-'}
+                      ${isDeleted ? '<span class="badge-deleted">已注销</span>' : ''}
+                    </span>
+                  <span>ID: ${item.id}</span>
+                  <span>手机号: ${item.phone || '未设置'}</span>
+                  <span>邀请码: ${invitation}</span>
+                  <span>分配场地: ${getVenueName(item.streamer_venue)}</span>
+                  <span>注册方式: ${registerWay}</span>
+                  <span>用户余额: ¥${item.wallet || '0.00'}</span>
+                  <span>加入时间: ${item.jointime || '-'}</span>
+                </div>
+
+<div class="user-actions">
+
+  ${
+    Number(item.is_streamer) > 0
+      ? `
+      <div class="action-row">
+        <button class="action-btn btn-streamer" onclick="toggleUserStreamer(${item.id}, 0)">
+          <i class="fas fa-eye-slash"></i> 隐藏APP后台选项
+        </button>
+
+        <button class="action-btn btn-assign" onclick="saveStreamerVenue(${item.id})">
+          <i class="fas fa-map-marker-alt"></i> 分配场地
+        </button>
+      </div>
+
+      <select class="streamer-select" id="streamer_venue_${item.id}">
+        ${buildVenueOptions(item.streamer_venue)}
+      </select>
+      `
+      : `
+      <div class="action-row">
+        <button class="action-btn btn-streamer" onclick="toggleUserStreamer(${item.id}, 1)">
+          <i class="fas fa-eye"></i> 显示APP后台选项
+        </button>
+
+        <button class="action-btn btn-nickname" onclick="changeNicknameByAdmin(${item.id}, '${safeUsername}')">
+          <i class="fas fa-user-edit"></i> 改昵称
+        </button>
+      </div>
+      `
+  }
+
+<div class="action-row">
+  <button class="action-btn btn-recharge" onclick="rechargeUser(${item.id})">
+    <i class="fas fa-battery-half"></i> 电池充值
+  </button>
+</div>
+
+<div class="action-row">
+  ${
+    Number(item.is_streamer) > 0
+      ? `
+      <button class="action-btn btn-consume" onclick="goRechargeQuery(${item.id})">
+        <i class="fas fa-file-invoice-dollar"></i> 充值查询
+      </button>
+      `
+      : `
+      <button class="action-btn btn-consume" onclick="goDriveRecord(${item.id})">
+        <i class="fas fa-route"></i> 驾驶记录
+      </button>
+      `
+  }
+
+  ${canResetUserPassword && Number(item.can_reset_password) === 1 ? `<button class="action-btn btn-delete" onclick="resetUserPassword(${item.id}, this)">
+    <i class="fas fa-key"></i> 恢复默认密码
+  </button>` : ''}
+
+  <button class="action-btn ${isDeleted ? 'btn-undelete' : 'btn-delete'}"
+          onclick="toggleUserDeleted(${item.id}, ${isDeleted})">
+    <i class="fas ${isDeleted ? 'fa-user-check' : 'fa-user-slash'}"></i>
+    ${isDeleted ? '取消注销' : '注销'}
+  </button>
+  ${canBlockUsers && isBlockUid(item.id) ? `
+    <button class="action-btn btn-blacklist${allVenuesBlocked ? ' btn-blacklist-complete' : ''}" type="button" data-block-uid="${item.id}">
+      <i class="fas fa-ban" aria-hidden="true"></i> <span class="block-button-label">${allVenuesBlocked ? fullBlockLabel : '拉黑'}</span>
+    </button>
+  ` : ''}
+</div>
+
+              </div>
+            `;
+            userList.insertAdjacentHTML('beforeend', userHTML);
+          });
+
+        } else {
+          loading.style.display = 'none';
+          console.error('获取用户列表失败:', data.msg);
+        }
+      })
+      .catch(err => {
+        if (requestId !== userListRequestId) return;
+        loading.style.display = 'none';
+        console.error('数据加载失败:', err);
+      });
+  }
+
+  // 搜索
+searchButton.addEventListener('click', function (event) {
+  event.preventDefault();
+  currentPage = 1;
+  const params = collectSearchParams();
+  lastParams = params;
+  loadTableData(params);
+});
+
+  // 翻页保留条件
+  prevPageButton.addEventListener('click', function () {
+    if (currentPage > 1) {
+      currentPage--;
+      loadTableData(lastParams);
+    }
+  });
+
+  nextPageButton.addEventListener('click', function () {
+    if (currentPage < totalPages) {
+      currentPage++;
+      loadTableData(lastParams);
+    }
+  });
+
+  // 充值（保持你原接口）
+    function rechargeUser(uid) {
+  const amount = prompt('请输入电池充值金额（输入 -100 表示扣减 100）');
+  if (amount === null) return;
+
+  const value = String(amount).trim();
+  if (value === '' || isNaN(value)) {
+    alert('无效的电池充值金额');
+    return;
+  }
+
+  const url = '/api/user/recharge.php';
+  const formData = new FormData();
+  formData.append('uid', uid);
+  formData.append('amount', value);
+
+  fetch(url, { method: 'POST', body: formData })
+    .then(r => {
+      if (!r.ok) throw new Error('网络响应异常');
+      return r.json();
+    })
+    .then(res => {
+      if (res.success) {
+        alert('电池余额变动成功');
+        loadTableData(lastParams);
+      } else {
+        alert('电池余额变动失败: ' + (res.message || '未知错误'));
+      }
+    })
+    .catch(e => {
+      console.error(e);
+      alert('请求失败，请稍后重试');
+    });
+}
+  // ✅ 移植：注销 / 取消注销逻辑（按你第一个页面的写法）
+  async function toggleUserDeleted(uid, isDeleted) {
+    const actionText = isDeleted ? '取消注销' : '注销';
+    if (!confirm(`确认要${actionText}该用户吗？`)) return;
+
+    const form = new FormData();
+    form.append('uid', String(uid));
+
+    try {
+      const r = await fetch('/api/user/toggleUserDeleted.php', {
+        method: 'POST',
+        body: form,
+        credentials: 'include'
+      });
+
+      const d = await r.json();
+      alert(d.message || '操作完成');
+
+      if (d.success) {
+        loadTableData(lastParams);
+      }
+    } catch (e) {
+      console.error(e);
+      alert('操作失败，请稍后再试');
+    }
+  }
+  // 改昵称（保持你原逻辑）
+  async function changeNicknameByAdmin(uid, current='') {
+    const n = prompt('新昵称（≤25个字符）', current || '')?.trim();
+    if (!n) return;
+
+    const form = new FormData();
+    form.append('uid', String(uid));
+    form.append('nickname', n);
+
+    const r = await fetch('/api/operat/updateNickname.php', {
+      method: 'POST',
+      body: form,
+      credentials: 'include'
+    });
+
+    const d = await r.json();
+    alert(d.message || (d.success ? '成功' : '失败'));
+    if (d.success) loadTableData(lastParams);
+  }
+
+  // 初始化：优先读取从其他页面带来的用户 ID，其次读取邀请码
+  const used = applyUserIdFromUrl() || applyInvitationFromUrl();
+  if (!used) loadTableData();
+</script>
+</body>
+</html>

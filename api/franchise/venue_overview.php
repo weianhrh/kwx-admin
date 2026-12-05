@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../auth/_common.php';
 require_once __DIR__ . '/../lib/venue_scope.php';
+require_once __DIR__ . '/../lib/vehicle_deletion.php';
 
 auth_json_headers();
 auth_handle_options();
@@ -67,6 +68,7 @@ if (!$venueIds) {
 $todayStart = date('Y-m-d 00:00:00');
 $tomorrowStart = date('Y-m-d 00:00:00', strtotime('+1 day'));
 $ph = franchise_placeholders($venueIds);
+$activeVehicle = kwx_vehicle_active_sql();
 
 $params = array_merge(
     array_map('strval', $venueIds),
@@ -94,7 +96,7 @@ $rows = $db->query("
             SUM(CASE WHEN status = '在线' THEN 1 ELSE 0 END) AS online_devices,
             SUM(CASE WHEN status <> '在线' OR status IS NULL THEN 1 ELSE 0 END) AS offline_devices
         FROM vehicles
-        WHERE bind_site IN ($ph)
+        WHERE bind_site IN ($ph) AND {$activeVehicle}
         GROUP BY CAST(bind_site AS UNSIGNED)
     ) d ON d.venue_id = v.id
     LEFT JOIN (

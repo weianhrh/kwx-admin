@@ -1,8 +1,10 @@
 <?php
 require_once '../Database.php';  
+require_once __DIR__ . '/../lib/vehicle_deletion.php';
 
 // 创建数据库连接 
 $database = new Database(); 
+$activeVehicle = kwx_vehicle_active_sql();
 
 $session_token = $_COOKIE['session_token'] ?? null; 
 if (!$session_token) { 
@@ -43,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (count($fields) === 0) continue;
 
         $params[] = $item['serial_number'];
-        $sql = "UPDATE vehicles SET " . implode(", ", $fields) . " WHERE serial_number = ?";
+        $sql = "UPDATE vehicles SET " . implode(", ", $fields) . " WHERE serial_number = ? AND {$activeVehicle}";
 
         try {
             $affected = $database->query($sql, $params, true);
@@ -64,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // 默认 GET 请求，返回车辆信息
 try {
-    $sql = "SELECT serial_number, photo_url, name, status, uid, bind_site FROM vehicles";
+    $sql = "SELECT serial_number, photo_url, name, status, uid, bind_site FROM vehicles WHERE {$activeVehicle}";
     $vehicles = $database->query($sql);
 
     echo json_encode([
