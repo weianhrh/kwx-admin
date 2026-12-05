@@ -148,8 +148,9 @@ try {
         }
     }
     $cents = 0;
+    $oldRanges = kwxVoiceRoomOldRangesByVenue($database, $ids);
     foreach ($ids as $id) {
-        $fee = kwxVoiceRoomCents($through[$id]) - kwxVoiceRoomCents($before[$id]);
+        $fee = kwxVoiceRoomCents($through[$id], $oldRanges[$id]) - kwxVoiceRoomCents($before[$id], $oldRanges[$id]);
         $totals[$id]['total_fee'] = $fee / 100;
         $cents += $fee;
     }

@@ -1392,7 +1392,7 @@ const feeHelp = `
       `;
       document.getElementById('voice-fee-explanation').onclick = () => showCustomModal(
         '本场地语音房费',
-        `自 2026 年 11 月 1 日起，累计 ${money(data.voice_room_total_fee)} 元，当前未结算 ${money(data.unsettled_voice_room_fee)} 元。\n\n按实际开播秒数折算，每分钟 0.03 元。普通提现时扣除本场地尚未结算的费用。`
+        `自 2026 年 11 月 1 日起，累计 ${money(data.voice_room_total_fee)} 元，当前未结算 ${money(data.unsettled_voice_room_fee)} 元。\n\n未扣费时长按每 1000 分钟 7 元（每分钟 0.007 元）计费。按本场地累计开播秒数折算，四舍五入到分。已扣费用按原金额计入累计，普通提现时只扣未结算部分。`
       );
     }
 

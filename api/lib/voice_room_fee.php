@@ -1,6 +1,7 @@
 <?php
 // All log DATETIMEs and ledger cutoffs are interpreted as Beijing local time.
 const KWX_VOICE_FEE_START = '2026-11-01 00:00:00';
+const KWX_VOICE_YUAN_PER_1000_MINUTES = 7;
 
 function kwxVoiceRoomTime($value)
 {
@@ -34,11 +35,93 @@ function kwxVoiceRoomQuery($database, $sql, $params)
     return $rows;
 }
 
-// At 3 cents per minute, a cent accrues every 20 seconds. Round the lifetime
-// amount once, so neither frequent withdrawals nor the number of sessions alters the fee.
-function kwxVoiceRoomCents($seconds)
+function kwxVoiceRoomOldCents($seconds)
 {
     return intdiv($seconds + 10, 20);
+}
+
+// 旧单每次扣清当时全部未结算费用。区间的起止位置是本场地累计开播秒数。
+function kwxVoiceRoomOldRanges(array $charges)
+{
+    $paid = 0;
+    $lastPaidSecond = 0;
+    foreach ($charges as $charge) {
+        if ($charge['released_at'] === null) {
+            $paid += (int)$charge['cents'];
+            $lastPaidSecond = max($lastPaidSecond, (int)$charge['cumulative_seconds']);
+        }
+    }
+    if (!$paid) {
+        return [];
+    }
+    if ($paid === kwxVoiceRoomOldCents($lastPaidSecond)) {
+        return [[0, $lastPaidSecond]];
+    }
+
+    // 较早的旧单被撤回、较晚的旧单还有效时，已扣时长可能不连续。
+    // 每笔旧单超出新增时长的扣款，是对先前已释放区间的补扣。
+    $ranges = [];
+    $start = 0;
+    foreach ($charges as $charge) {
+        $end = (int)$charge['cumulative_seconds'];
+        $increment = kwxVoiceRoomOldCents($end) - kwxVoiceRoomOldCents($start);
+        $recharged = (int)$charge['cents'] - $increment;
+        if ($recharged > 0) {
+            foreach ($ranges as $index => $range) {
+                if ($range['released_at'] !== null && $range['released_at'] <= $charge['calculated_through']
+                    && $range['cents'] <= $recharged) {
+                    $ranges[$index]['released_at'] = $charge['released_at'];
+                    $recharged -= $range['cents'];
+                }
+            }
+        }
+        if ($end < $start || $recharged !== 0) {
+            throw new RuntimeException('旧语音房扣款与时长无法核对，提现编号 ' . $charge['withdrawal_request_id']);
+        }
+        $ranges[] = ['start' => $start, 'end' => $end, 'cents' => $increment, 'released_at' => $charge['released_at']];
+        $start = $end;
+    }
+    $active = [];
+    foreach ($ranges as $range) {
+        if ($range['released_at'] === null) {
+            $active[] = [$range['start'], $range['end']];
+        }
+    }
+    return $active;
+}
+
+function kwxVoiceRoomOldRangesByVenue($database, array $ids)
+{
+    $byVenue = array_fill_keys($ids, []);
+    if ($ids) {
+        $marks = implode(',', array_fill(0, count($ids), '?'));
+        $charges = kwxVoiceRoomQuery($database,
+            "SELECT venue_id, withdrawal_request_id, cumulative_seconds, calculated_through, released_at,
+                    CAST(ROUND(fee_amount * 100) AS SIGNED) AS cents
+             FROM kwx_voice_room_fee_charges
+             WHERE venue_id IN ($marks) AND rate_per_1000 = 30 AND fee_amount > 0
+             ORDER BY withdrawal_request_id", $ids);
+        foreach ($charges as $charge) {
+            $byVenue[(int)$charge['venue_id']][] = $charge;
+        }
+    }
+    return array_map('kwxVoiceRoomOldRanges', $byVenue);
+}
+
+// 只对旧单实际覆盖的时长使用原价。其余时长累计按每 600 秒 7 分计算。
+function kwxVoiceRoomCents($seconds, array $oldRanges = [])
+{
+    $newSeconds = $seconds;
+    $oldCents = 0;
+    foreach ($oldRanges as [$start, $end]) {
+        if ($start >= $seconds) {
+            break;
+        }
+        $end = min($seconds, $end);
+        $newSeconds -= $end - $start;
+        $oldCents += kwxVoiceRoomOldCents($end) - kwxVoiceRoomOldCents($start);
+    }
+    return $oldCents + intdiv($newSeconds * KWX_VOICE_YUAN_PER_1000_MINUTES + 300, 600);
 }
 
 // Internal SQL aliases only. Use the resulting state rather than the permission switch
@@ -146,15 +229,16 @@ function kwxVoiceRoomFees($database, array $venueIds, $asOf = null)
         return [];
     }
     $ids = array_keys($usage);
+    $oldRanges = kwxVoiceRoomOldRangesByVenue($database, $ids);
     $marks = implode(',', array_fill(0, count($ids), '?'));
     $rows = kwxVoiceRoomQuery($database,
-        "SELECT venue_id, CAST(SUM(fee_amount) * 100 AS SIGNED) AS cents
+        "SELECT venue_id, CAST(ROUND(SUM(fee_amount) * 100) AS SIGNED) AS cents
          FROM kwx_voice_room_fee_charges WHERE released_at IS NULL AND venue_id IN ($marks)
          GROUP BY venue_id", $ids);
     $paidCents = array_column($rows, 'cents', 'venue_id');
     $quotes = [];
     foreach ($usage as $id => $times) {
-        $earned = kwxVoiceRoomCents($times['total_seconds']);
+        $earned = kwxVoiceRoomCents($times['total_seconds'], $oldRanges[$id]);
         $paid = (int)($paidCents[$id] ?? 0);
         $quotes[$id] = [
             'total_seconds' => $times['total_seconds'],
@@ -177,9 +261,11 @@ function kwxVoiceRoomRangeFees($database, array $venueIds, $start, $endExclusive
         return array_fill_keys($venueIds, 0.0);
     }
     $usage = kwxVoiceRoomAccrual($database, $venueIds, $end, $start);
+    $oldRanges = kwxVoiceRoomOldRangesByVenue($database, array_keys($usage));
     $fees = [];
     foreach ($usage as $id => $times) {
-        $fees[$id] = (kwxVoiceRoomCents($times['total_seconds']) - kwxVoiceRoomCents($times['before_seconds'])) / 100;
+        $fees[$id] = (kwxVoiceRoomCents($times['total_seconds'], $oldRanges[$id])
+            - kwxVoiceRoomCents($times['before_seconds'], $oldRanges[$id])) / 100;
     }
     return $fees;
 }
@@ -189,9 +275,10 @@ function kwxVoiceRoomRecordCharge($database, $venueId, $requestId, array $quote)
 {
     $affected = $database->query(
         'INSERT INTO kwx_voice_room_fee_charges
-         (withdrawal_request_id, venue_id, calculated_through, cumulative_seconds, fee_amount)
-         VALUES (?, ?, ?, ?, ?)',
-        [$requestId, $venueId, $quote['as_of'], $quote['total_seconds'], number_format($quote['unsettled_fee'], 2, '.', '')], true);
+         (withdrawal_request_id, venue_id, calculated_through, cumulative_seconds, fee_amount, rate_per_1000)
+         VALUES (?, ?, ?, ?, ?, ?)',
+        [$requestId, $venueId, $quote['as_of'], $quote['total_seconds'],
+            number_format($quote['unsettled_fee'], 2, '.', ''), KWX_VOICE_YUAN_PER_1000_MINUTES], true);
     if ($affected !== 1) {
         throw new RuntimeException('保存本次提现语音房费失败');
     }

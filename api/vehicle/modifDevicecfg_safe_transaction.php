@@ -1,7 +1,6 @@
 <?php 
-// /api/vehicle/modifDevicecfg.php
-
-require_once '../Database.php';  
+require_once __DIR__ . '/../Database.php';
+require_once __DIR__ . '/../lib/venue_scope.php';
 header('Content-Type: application/json; charset=utf-8');
  function logMessage($message) {
     $logFile = __DIR__ . '/operation_debug_log.txt';
@@ -98,7 +97,7 @@ function getOperatorName($user) {
     return '';
 }
 
-function fetchVehicleControlSettings($database, $device_id) {
+function fetchVehicleControlSettings($database, $device_id, $forUpdate = false) {
     $query = "
         SELECT 
             audio_source_type,
@@ -129,6 +128,9 @@ function fetchVehicleControlSettings($database, $device_id) {
         LIMIT 1
     ";
 
+    if ($forUpdate) {
+        $query .= ' FOR UPDATE';
+    }
     $stmt = $database->getConnection()->prepare($query);
     if (!$stmt) {
         return null;
@@ -272,7 +274,13 @@ if (!$user || !$user['role_id']) {
     exit; 
 } 
  
-$role_id = $user['role_id']; 
+$role_id = (int)$user['role_id'];
+$isAdmin = venue_scope_is_platform_admin($user);
+$isSiteRole = in_array($role_id, [3, 4], true);
+if (!$isAdmin && !$isSiteRole) {
+    echo json_encode(['code' => 1003, 'msg' => '当前账号无权访问设备配置', 'data' => []], JSON_UNESCAPED_UNICODE);
+    exit;
+}
  
 // 获取前端提交的 device.serial_number  
 $input = file_get_contents('php://input'); 
@@ -280,32 +288,48 @@ $data = json_decode($input, true);
 logMessage("-----------进入日志记录-----------");
 logMessage("收到前端数据：" . json_encode($data));
 
-if (!$data) { 
+if (!is_array($data) || !$data) {
     echo json_encode(['code' => 1005, 'msg' => '请求数据格式错误', 'data' => []]); 
     exit; 
 } 
  
-$device_id = trim((string)($data['device_id'] ?? ''));
+$device_id = is_scalar($data['device_id'] ?? null) ? trim((string)$data['device_id']) : '';
 if ($device_id === '') {
     echo json_encode(['code' => 1008, 'msg' => '缺少设备序列号', 'data' => []], JSON_UNESCAPED_UNICODE);
     exit;
 } 
-//  var_dump($data);
-// 查询默认的挡位,方向和油门值 
-$query = "SELECT audio_source_type,is_show_achievements,is_display,cooldown,bullet_channel,excavator_bucket,excavator_boom,excavator_arm,excavator_rotation,ch1,ch2,ch3,ch4,ch5,ch6, car_type, direction_mid,throttle_mid, driver_type, throttle_max,  throttle_min, direction, throttle
-          FROM vehicle_control_settings 
-          WHERE serial_number = ?";
-$stmt = $database->getConnection()->prepare($query); 
-$stmt->bind_param("s", $device_id); 
-$stmt->execute(); 
-$result = $stmt->get_result(); 
- 
-if ($result->num_rows === 0) { 
-    echo json_encode(['code' => 1006, 'msg' => '未找到对应的设备配置信息', 'data' => []]); 
-    exit; 
-} 
- 
-$settings = $result->fetch_assoc(); 
+$action = $data['action'] ?? 'get';
+$saving = $action === 'save';
+$conn = $database->getConnection();
+try {
+    if ($saving && !$conn->begin_transaction()) {
+        throw new RuntimeException('无法开始保存设备配置');
+    }
+    // 保存时先锁定设备归属，再锁定原车型，避免与设备调配或其他配置修改交错。
+    if ($isSiteRole) {
+        $vehicles = $database->query(
+            'SELECT bind_site FROM vehicles WHERE serial_number = ?' . ($saving ? ' FOR UPDATE' : ''),
+            [$device_id]
+        );
+        $venueId = (int)($vehicles[0]['bind_site'] ?? 0);
+        if ($venueId <= 0 || count($vehicles) !== 1 || !venue_scope_can_access($database, $user, $venueId)) {
+            if ($saving) $conn->rollback();
+            echo json_encode(['code' => 1003, 'msg' => '设备未绑定到你可管理的场地', 'data' => []], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+    }
+    $settings = fetchVehicleControlSettings($database, $device_id, $saving);
+    if (!$settings) {
+        if ($saving) $conn->rollback();
+        echo json_encode(['code' => 1006, 'msg' => '未找到对应的设备配置信息', 'data' => []], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+} catch (Throwable $e) {
+    if ($saving) $conn->rollback();
+    error_log('读取设备配置失败: ' . $e->getMessage());
+    echo json_encode(['code' => 500, 'msg' => '读取设备配置失败，请重试', 'data' => []], JSON_UNESCAPED_UNICODE);
+    exit;
+}
  
 // 构造响应数据，默认使用数据库中的值 
 $response = [ 
@@ -341,8 +365,6 @@ $response = [
     ] 
 ]; 
  
-$action = $data['action'] ?? 'get';
-
 if ($action === 'get') {
     echo json_encode($response, JSON_UNESCAPED_UNICODE);
     exit;
@@ -361,13 +383,9 @@ $request_id = date('YmdHis') . '_' . bin2hex(random_bytes(4));
 
 // 修改前配置
 $beforeSettings = $settings;
-$conn = $database->getConnection();
-
-$isAdmin = in_array((int)$role_id, [1, 2], true);
-$isSiteRole = in_array((int)$role_id, [3, 4], true);
 $oldCarType = (int)($settings['car_type'] ?? 0);
-$targetCarType = array_key_exists('car_type', $data) ? (int)$data['car_type'] : $oldCarType;
-$isExcavatorType = in_array($targetCarType, [3, 9, 11], true);
+$targetCarType = $oldCarType;
+$franchiseExcavator = $role_id === 3 && in_array($oldCarType, [3, 11], true);
 
 // ✅ 和前端保持一致：发射配置 role=1/2/3/4 可改；通道配置 role=1/2 可改，role=3/4 且旧车种 7/9 可改
 $canEditShoot = $isAdmin || $isSiteRole;
@@ -428,12 +446,39 @@ $knownKeys = [
 // car_type 10 当前未定义；合法车型为 1~9 和 11。
 $knownKeys['car_type'] = true;
 if (array_key_exists('car_type', $data)) {
-    $requestedCarType = (int)$data['car_type'];
-    if (in_array($requestedCarType, [1, 2, 3, 4, 5, 6, 7, 8, 9, 11], true)) {
-        $addUpdate('car_type', $requestedCarType, 'i', true);
-    } else {
+    $requestedCarType = (is_int($data['car_type']) || is_string($data['car_type']))
+        ? filter_var($data['car_type'], FILTER_VALIDATE_INT) : false;
+    if (!in_array($requestedCarType, [1, 2, 3, 4, 5, 6, 7, 8, 9, 11], true)) {
         $denyField('car_type', '车辆类型值非法');
+    } elseif ($franchiseExcavator && !in_array($requestedCarType, [3, 11], true)) {
+        $denyField('car_type', '此设备只能在挖掘机和简化版挖掘机之间切换');
+    } else {
+        $targetCarType = $requestedCarType;
+        $addUpdate('car_type', $targetCarType, 'i', true);
     }
+}
+
+$canEditExcavator = ($isAdmin && in_array($targetCarType, [3, 9, 11], true)) || $franchiseExcavator;
+foreach (['excavator_bucket', 'excavator_boom', 'excavator_arm', 'excavator_rotation'] as $field) {
+    $knownKeys[$field] = true;
+    if (!array_key_exists($field, $data)) continue;
+    if (!in_array($data[$field], [0, 1, '0', '1'], true)) {
+        $denyField($field, '挖机方向换位值只能为 0 或 1');
+        continue;
+    }
+    $addUpdate($field, (int)$data[$field], 'i', $canEditExcavator, '当前账号或车型无权修改挖机方向换位');
+}
+
+// 车型和换位一起校验，禁止只保存一部分。
+if ($deniedPayload) {
+    $conn->rollback();
+    $message = reset($deniedPayload)['reason'];
+    $logId = insertVehicleCfgOperationLog(
+        $database, $request_id, $device_id, $user, $role_id, $data, [], $deniedPayload,
+        $beforeSettings, $beforeSettings, [], 1003, $message
+    );
+    echo json_encode(['code' => 1003, 'msg' => $message, 'data' => ['log_id' => $logId, 'changed_count' => 0]], JSON_UNESCAPED_UNICODE);
+    exit;
 }
 
 $commonIntFields = [
@@ -466,19 +511,6 @@ foreach ($adminIntFields as $field => $range) {
     $knownKeys[$field] = true;
     if (array_key_exists($field, $data)) {
         $addUpdate($field, $clampInt($data[$field], $range[0], $range[1]), 'i', $isAdmin, '仅平台管理员可修改该字段');
-    }
-}
-
-foreach (['excavator_bucket', 'excavator_boom', 'excavator_arm', 'excavator_rotation'] as $field) {
-    $knownKeys[$field] = true;
-    if (array_key_exists($field, $data)) {
-        $addUpdate(
-            $field,
-            $clampInt($data[$field], 0, 1),
-            'i',
-            $isAdmin && $isExcavatorType,
-            '仅平台管理员可修改挖机方向换位配置'
-        );
     }
 }
 
@@ -599,8 +631,6 @@ foreach ($data as $key => $value) {
 }
 
 try {
-    $conn->begin_transaction();
-
     foreach ($pendingUpdates as $field => $item) {
         // 字段名来自上面的白名单，不能直接使用用户提交的字段名。
         $query = "UPDATE vehicle_control_settings SET `$field` = ? WHERE serial_number = ?";
@@ -639,7 +669,10 @@ try {
         logChannelDiff($device_id, $ch, $info['old'], $info['new'], $stmt->affected_rows);
     }
 
-    $conn->commit();
+    $afterSettings = fetchVehicleControlSettings($database, $device_id);
+    if (!$afterSettings || !$conn->commit()) {
+        throw new RuntimeException('保存设备配置失败');
+    }
 } catch (Throwable $e) {
     $conn->rollback();
 
@@ -677,13 +710,6 @@ try {
 
 logMessage("请求 {$request_id} 实际应用字段：" . jsonText($allowedPayload));
 logMessage("请求 {$request_id} 拒绝/忽略字段：" . jsonText($deniedPayload));
-
-// 修改后重新查询一次配置
-$afterSettings = fetchVehicleControlSettings($database, $device_id);
-
-if (!$afterSettings) {
-    $afterSettings = [];
-}
 
 // 对比修改前 / 修改后
 $changes = buildChanges($beforeSettings, $afterSettings);

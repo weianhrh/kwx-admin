@@ -416,7 +416,7 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
                 </div>
 
                 <div class="shoot-group" id="excavator-direction-group" style="display:none;">
-                    <div class="shoot-group-title">挖机方向换位（仅管理员）</div>
+                    <div class="shoot-group-title">挖机方向换位</div>
 
                     <div class="form-field radio-group">
                         <label>挖机铲斗</label>
@@ -454,7 +454,7 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
 
                 <div class="form-field">
                     <label for="car_type">车辆类型</label>
-                    <select id="car_type" name="car_type">
+                    <select id="car_type" name="car_type" disabled>
                         <option value="1">汽车</option>
                         <option value="2">坦克</option>
                         <option value="3">挖掘机</option>
@@ -556,6 +556,14 @@ let CURRENT_ROLE_ID = null;   // 保存当前用户角色
 let DEVICE_DATA = null;       // 保存设备配置
 const isPlatformAdmin = () => (Number(CURRENT_ROLE_ID) === 1 || Number(CURRENT_ROLE_ID) === 2);
 const isSiteRole = () => [3, 4].includes(Number(CURRENT_ROLE_ID));
+const excavatorFields = ['excavator_bucket', 'excavator_boom', 'excavator_arm', 'excavator_rotation'];
+const isStandardOrSimpleExcavator = type => [3, 11].includes(Number(type));
+const isFranchiseExcavator = () => CURRENT_ROLE_ID === 3 && isStandardOrSimpleExcavator(DEVICE_DATA?.car_type);
+
+function canEditExcavatorDirection(type) {
+  if (isPlatformAdmin()) return [3, 9, 11].includes(Number(type));
+  return isFranchiseExcavator() && isStandardOrSimpleExcavator(type);
+}
 
 // ✅ 只记录用户真正动过的字段；页面回填时不算修改
 let IS_FILLING = false;
@@ -633,7 +641,6 @@ function refreshChannelVisibility() {
   const carType = Number(carTypeSelect?.value || DEVICE_DATA?.car_type);
   const admin = isPlatformAdmin();
   const role3  = isSiteRole();
-  const isExcavator = carType === 3 || carType === 9 || carType === 11;
 
   // ✅ 通道容器显示规则：保留你原本逻辑
   const canSeeChannels = admin || (role3 && (carType === 7 || carType === 9));
@@ -671,13 +678,12 @@ if (dt) {
   dt.querySelectorAll('select,input').forEach(x => x.disabled = !admin);
 }
 
-const excavatorDirectionGroup = document.getElementById('excavator-direction-group');
-if (excavatorDirectionGroup) {
-  const canEditExcavatorDirection = admin && isExcavator;
-  excavatorDirectionGroup.style.display = canEditExcavatorDirection ? 'block' : 'none';
-  excavatorDirectionGroup.querySelectorAll('input').forEach(x => x.disabled = !canEditExcavatorDirection);
-}
-
+  const excavatorDirectionGroup = document.getElementById('excavator-direction-group');
+  if (excavatorDirectionGroup) {
+    const editable = canEditExcavatorDirection(carType);
+    excavatorDirectionGroup.style.display = editable ? 'block' : 'none';
+    excavatorDirectionGroup.querySelectorAll('input').forEach(x => x.disabled = !editable);
+  }
 }
 
 
@@ -848,7 +854,14 @@ window.addEventListener('DOMContentLoaded',  async function () {
     renderChannels(DEVICE_DATA);
 
     // 其他字段回填
-    document.getElementById('car_type').value = DEVICE_DATA.car_type;
+    const carTypeSelect = document.getElementById('car_type');
+    if (isFranchiseExcavator()) {
+      for (const option of Array.from(carTypeSelect.options)) {
+        if (!isStandardOrSimpleExcavator(option.value)) option.remove();
+      }
+    }
+    carTypeSelect.value = DEVICE_DATA.car_type;
+    carTypeSelect.disabled = !CURRENT_ROLE_ID;
     const audioSourceEl = document.getElementById('audio_source_type');
     if (audioSourceEl) {
       audioSourceEl.value = String(DEVICE_DATA.audio_source_type ?? 0) === '1' ? '1' : '0';
@@ -883,7 +896,7 @@ window.addEventListener('DOMContentLoaded',  async function () {
 document.getElementById('is_display_true').checked  = Number(DEVICE_DATA.is_display) === 1;
 document.getElementById('is_display_false').checked = Number(DEVICE_DATA.is_display) === 0;
 
-    ['excavator_bucket', 'excavator_boom', 'excavator_arm', 'excavator_rotation'].forEach(field => {
+    excavatorFields.forEach(field => {
       const value = Number(DEVICE_DATA[field]) === 1 ? '1' : '0';
       const radio = document.querySelector(`input[name="${field}"][value="${value}"]`);
       if (radio) radio.checked = true;
@@ -951,7 +964,8 @@ document.getElementById('modify-form').addEventListener('submit', async function
         };
 
         // ✅ 基础字段：只有用户动过，并且和 DEVICE_DATA 不一致时才提交
-        addChanged(data, 'car_type',       document.getElementById('car_type').value,       DEVICE_DATA.car_type);
+        const selectedCarType = document.getElementById('car_type').value;
+        addChanged(data, 'car_type', selectedCarType, DEVICE_DATA.car_type);
         addChanged(data, 'direction_mid',  document.getElementById('direction_mid').value,  DEVICE_DATA.direction_mid);
         addChanged(data, 'throttle_max',   document.getElementById('throttle_max').value,   DEVICE_DATA.throttle_max);
         addChanged(data, 'throttle_min',   document.getElementById('throttle_min').value,   DEVICE_DATA.throttle_min);
@@ -964,14 +978,12 @@ document.getElementById('modify-form').addEventListener('submit', async function
           addChanged(data, 'driver_type',          document.getElementById('driver_type').value,          DEVICE_DATA.driver_type);
           addChanged(data, 'audio_source_type',    document.getElementById('audio_source_type').value,    DEVICE_DATA.audio_source_type);
           addChanged(data, 'is_show_achievements', getCheckedValue('is_show_achievements'),              DEVICE_DATA.is_show_achievements);
+        }
 
-          const selectedCarType = Number(document.getElementById('car_type').value);
-          if (selectedCarType === 3 || selectedCarType === 9 || selectedCarType === 11) {
-            addChanged(data, 'excavator_bucket', getCheckedValue('excavator_bucket'), DEVICE_DATA.excavator_bucket);
-            addChanged(data, 'excavator_boom',   getCheckedValue('excavator_boom'),   DEVICE_DATA.excavator_boom);
-            addChanged(data, 'excavator_arm',    getCheckedValue('excavator_arm'),    DEVICE_DATA.excavator_arm);
-            addChanged(data, 'excavator_rotation',    getCheckedValue('excavator_rotation'),    DEVICE_DATA.excavator_rotation);
-          }
+        if (canEditExcavatorDirection(selectedCarType)) {
+          excavatorFields.forEach(field => {
+            addChanged(data, field, getCheckedValue(field), DEVICE_DATA[field]);
+          });
         }
 
         // ✅ 发射配置：管理员 / role=3/4 才提交
