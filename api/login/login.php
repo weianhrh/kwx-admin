@@ -55,7 +55,7 @@ if (($failCountUser >= $MAX_ATTEMPTS || $failCountIP >= $MAX_ATTEMPTS) && $ttl >
 }
 
 // 查询数据库
-$sql = "SELECT username, password, session_token FROM admin_users WHERE username = ?";
+$sql = "SELECT * FROM admin_users WHERE username = ? LIMIT 1";
 $user = $database->query($sql, [$username]);
 
 // 为防止用户名枚举攻击，使用 dummy hash
@@ -64,6 +64,10 @@ $real_hash = $user[0]['password'] ?? $dummy_hash;
 $isValid = password_verify($password, $real_hash);
 
 if ($user && $isValid) {
+    if (!kwx_mcn_user_context($database, $user[0])) {
+        echo json_encode(['code' => 1, 'msg' => '机构已停用或尚未绑定场地', 'data' => []], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     // 登录成功，清除失败记录
     $redis->delete($failKeyUser);
     $redis->delete($failKeyIP);

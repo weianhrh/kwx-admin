@@ -136,6 +136,9 @@ function venue_scope_resolve_single_id(Database $db, array $user, int $requested
     }
 
     $ids = venue_scope_user_ids($db, $user);
+    if (($user['account_type'] ?? '') === 'mcn' && in_array((int)$user['venue_id'], $ids, true)) {
+        return (int)$user['venue_id'];
+    }
     return (int)($ids[0] ?? 0);
 }
 

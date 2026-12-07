@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/mcn_scope.php';
+
 class Database {
     protected $connection;
     protected $host = "localhost";
@@ -36,11 +38,9 @@ class Database {
         $stmt->bind_param("s", $token);
         $stmt->execute();
         $result = $stmt->get_result();
-        if ($row = $result->fetch_assoc()) {
-            return $row;
-        } else {
-            return null;
-        }
+        $row = $result->fetch_assoc();
+        $stmt->close();
+        return $row ? kwx_mcn_user_context($this, $row) : null;
     }
     public function prepare($query) {
         $stmt = $this->connection->prepare($query);

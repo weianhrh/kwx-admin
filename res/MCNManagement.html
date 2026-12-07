@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MCN机构管理</title>
+  <link rel="stylesheet" href="./common/mcn.css">
+</head>
+<body>
+<main>
+  <header class="header">
+    <div><h1>MCN机构管理</h1><p class="muted">管理机构登录账号、绑定场地和默认工作场地</p></div>
+    <button id="create" class="primary" type="button" disabled>新建机构</button>
+  </header>
+  <section class="card">
+    <div class="toolbar"><input id="search" type="search" placeholder="搜索机构名称或登录账号" aria-label="搜索机构名称或登录账号"><button id="refresh" type="button">刷新</button></div>
+    <p id="list-status" class="status" role="status"></p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">机构</th><th scope="col">登录账号</th><th scope="col">绑定场地</th><th scope="col">默认场地</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
+        <tbody id="organizations"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<dialog id="editor" aria-labelledby="editor-title">
+  <div class="dialog-head"><h2 id="editor-title">新建机构</h2><button id="close" type="button">取消</button></div>
+  <form id="organization-form">
+    <div class="form-grid">
+      <label class="field">机构名称<input id="name" maxlength="120" required></label>
+      <label class="field">登录账号<input id="username" maxlength="50" autocomplete="off" required></label>
+      <label class="field">登录密码<input id="password" type="password" minlength="6" maxlength="72" autocomplete="new-password"><em id="password-hint"></em></label>
+      <label class="field">默认工作场地<select id="default-venue" required></select></label>
+      <div class="field full">
+        <label for="venue-search">绑定场地 <span id="picked-count"></span></label>
+        <input id="venue-search" type="search" placeholder="搜索场地名称或 ID">
+        <div class="venue-picker" id="venue-options" role="group" aria-label="可绑定场地"></div>
+      </div>
+    </div>
+    <p id="form-error" class="status error" role="alert"></p>
+    <div class="pager"><button type="submit" class="primary" id="save">保存</button></div>
+  </form>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+const api = '/api/mcn/organizations.php';
+const dialog = $('editor');
+let organizations = [];
+let venues = [];
+let selected = new Set();
+let original = new Set();
+let editingId = 0;
+let busy = false;
+
+async function request(payload) {
+  const options = { credentials: 'same-origin', cache: 'no-store' };
+  if (payload) {
+    options.method = 'POST';
+    options.headers = { 'Content-Type': 'application/json' };
+    options.body = JSON.stringify(payload);
+  }
+  const response = await fetch(api, options);
+  const result = await response.json();
+  if (!response.ok || result.code !== 0) throw new Error(result.msg || '机构请求失败');
+  return result.data;
+}
+
+function textCell(row, text) {
+  const td = row.insertCell();
+  td.textContent = text || '—';
+  return td;
+}
+
+function renderList() {
+  const keyword = $('search').value.trim().toLowerCase();
+  const rows = organizations.filter(o => [o.mcn_name, o.username].some(v => String(v || '').toLowerCase().includes(keyword)));
+  $('organizations').replaceChildren();
+  for (const org of rows) {
+    const row = $('organizations').insertRow();
+    textCell(row, org.mcn_name);
+    textCell(row, org.username);
+    textCell(row, org.venues.map(v => v.venue_name || `场地 ${v.venue_id}`).join('、'));
+    const primary = org.venues.find(v => Number(v.venue_id) === Number(org.default_venue_id));
+    textCell(row, primary?.venue_name);
+    const statusCell = row.insertCell();
+    const enabled = Number(org.status) === 1;
+    const badge = document.createElement('span');
+    badge.className = enabled ? 'tag' : 'tag off';
+    badge.textContent = enabled ? '启用' : '停用';
+    statusCell.appendChild(badge);
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.textContent = '编辑';
+    edit.dataset.edit = org.id;
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.textContent = enabled ? '停用' : '启用';
+    toggle.dataset.toggle = org.id;
+    actions.append(edit, toggle);
+    row.insertCell().appendChild(actions);
+  }
+  $('list-status').textContent = rows.length ? `共 ${rows.length} 个机构` : '暂无匹配机构';
+}
+
+async function load() {
+  $('refresh').disabled = true;
+  $('list-status').textContent = '正在读取机构…';
+  try {
+    const data = await request();
+    organizations = data.organizations;
+    venues = data.venues;
+    $('create').disabled = false;
+    renderList();
+  } catch (error) {
+    $('list-status').textContent = error.message || '读取机构失败';
+  } finally {
+    $('refresh').disabled = false;
+  }
+}
+
+function venueLabel(venue) {
+  return `${venue.id} - ${venue.venue_name || '未命名场地'}`;
+}
+
+function renderDefaultVenue(preferred = $('default-venue').value) {
+  const select = $('default-venue');
+  const entries = venues.filter(v => selected.has(String(v.id)));
+  const options = entries.map(v => new Option(venueLabel(v), v.id));
+  select.replaceChildren(...(options.length ? options : [new Option('请先绑定场地', '')]));
+  if (selected.has(String(preferred))) select.value = preferred;
+  $('picked-count').textContent = `（已选 ${selected.size} 个）`;
+}
+
+function renderVenues() {
+  const keyword = $('venue-search').value.trim().toLowerCase();
+  const owners = new Map();
+  for (const org of organizations) {
+    if (Number(org.id) === editingId) continue;
+    for (const venue of org.venues) owners.set(String(venue.venue_id), org.mcn_name);
+  }
+  const entries = [];
+  for (const venue of venues) {
+    const label = venueLabel(venue);
+    if (!label.toLowerCase().includes(keyword)) continue;
+    const id = String(venue.id);
+    const owner = owners.get(id);
+    const option = document.createElement('label');
+    option.className = 'venue-option';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.value = id;
+    checkbox.checked = selected.has(id);
+    checkbox.disabled = Boolean(owner) && !original.has(id);
+    const text = document.createElement('span');
+    text.textContent = label;
+    if (owner) {
+      const hint = document.createElement('small');
+      hint.textContent = `关联机构 ${owner}`;
+      text.appendChild(hint);
+    }
+    option.append(checkbox, text);
+    entries.push(option);
+  }
+  $('venue-options').replaceChildren(...entries);
+  if (!entries.length) $('venue-options').textContent = '暂无匹配场地';
+}
+
+function openEditor(org) {
+  if (busy) return;
+  editingId = org ? Number(org.id) : 0;
+  $('organization-form').reset();
+  $('editor-title').textContent = org ? '编辑机构' : '新建机构';
+  $('name').value = org?.mcn_name || '';
+  $('username').value = org?.username || '';
+  $('password').required = !org;
+  $('password-hint').textContent = org ? '留空沿用现有密码' : '至少6位，自行设置';
+  $('form-error').textContent = '';
+  original = new Set((org?.venues || []).map(v => String(v.venue_id)));
+  selected = new Set(original);
+  renderDefaultVenue(org?.default_venue_id || '');
+  renderVenues();
+  dialog.showModal();
+  $('name').focus();
+}
+
+$('venue-options').addEventListener('change', event => {
+  if (event.target.type !== 'checkbox') return;
+  const id = event.target.value;
+  if (event.target.checked) selected.add(id);
+  else selected.delete(id);
+  renderDefaultVenue();
+});
+$('venue-search').addEventListener('input', renderVenues);
+$('search').addEventListener('input', renderList);
+$('refresh').addEventListener('click', load);
+$('create').addEventListener('click', () => openEditor(null));
+$('close').addEventListener('click', () => { if (!busy) dialog.close(); });
+dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+
+$('organizations').addEventListener('click', async event => {
+  const button = event.target.closest('button');
+  if (!button || busy) return;
+  const org = organizations.find(o => String(o.id) === (button.dataset.edit || button.dataset.toggle));
+  if (!org) return;
+  if (button.dataset.edit) { openEditor(org); return; }
+  const status = Number(org.status) === 1 ? 0 : 1;
+  if (!confirm(`确认${status ? '启用' : '停用'}「${org.mcn_name}」？`)) return;
+  busy = true;
+  button.disabled = true;
+  try {
+    await request({ action: 'toggle_status', mcn_id: Number(org.id), status });
+    await load();
+  } catch (error) {
+    $('list-status').textContent = error.message || '机构状态更新失败';
+  } finally {
+    busy = false;
+    button.disabled = false;
+  }
+});
+
+$('organization-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (busy) return;
+  if (!selected.size) { $('form-error').textContent = '请至少绑定一个场地'; return; }
+  busy = true;
+  $('save').disabled = $('close').disabled = true;
+  $('form-error').textContent = '';
+  try {
+    await request({
+      action: editingId ? 'update' : 'create', mcn_id: editingId,
+      mcn_name: $('name').value.trim(), username: $('username').value.trim(), password: $('password').value,
+      venue_ids: [...selected].map(Number), default_venue_id: Number($('default-venue').value)
+    });
+    $('password').value = '';
+    dialog.close();
+    await load();
+  } catch (error) {
+    $('form-error').textContent = error.message || '保存失败，请重试';
+  } finally {
+    busy = false;
+    $('save').disabled = $('close').disabled = false;
+  }
+});
+
+load();
+</script>
+</body>
+</html>

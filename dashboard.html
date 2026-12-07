@@ -314,6 +314,16 @@
       gap: 10px;
     }
 
+    .mcn-work-venue {
+      max-width: min(180px, 52vw);
+      min-height: 38px;
+      padding: 0 8px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: inherit;
+      background: #fff;
+    }
+
     .search {
       width: 260px;
       min-height: 38px;
@@ -3267,6 +3277,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/></svg>
             <span class="notice-dot" id="noticeDot" aria-hidden="true"></span>
           </button>
+          <select id="mcnWorkVenue" class="mcn-work-venue" aria-label="MCN当前工作场地" title="当前工作场地" hidden></select>
           <div class="user-chip"><i></i><span id="currentUser">加载中</span></div>
           <button class="ghost-btn" id="logoutButton" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
@@ -3428,6 +3439,51 @@
       return iconSvg;
     }
 
+    function renderAccountContext(user) {
+      const isMcn = user?.account_type === 'mcn';
+      const label = document.getElementById('currentUser');
+      const select = document.getElementById('mcnWorkVenue');
+      label.textContent = isMcn ? (user.mcn_name || 'MCN机构') : (user?.username || 'Admin');
+      label.title = user?.username || '';
+      select.hidden = !isMcn;
+      if (!isMcn) return;
+      const venues = Array.isArray(user.mcn_venues) ? user.mcn_venues : [];
+      select.replaceChildren(...venues.map(function(venue) {
+        return new Option(venue.id + ' - ' + (venue.venue_name || '场地'), venue.id);
+      }));
+      select.value = String(user.venue_id || '');
+    }
+
+    document.getElementById('mcnWorkVenue').addEventListener('change', async function(event) {
+      if (currentUser?.account_type !== 'mcn') return;
+      const select = event.currentTarget;
+      const previous = String(currentUser.venue_id || '');
+      select.disabled = true;
+      try {
+        const response = await fetch('./api/auth/me.php', {
+          method: 'POST', credentials: 'same-origin', cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ venue_id: select.value })
+        });
+        const result = await response.json();
+        if (!response.ok || result.code !== 0) throw new Error(result.msg || '工作场地切换失败');
+        currentUser = result.data;
+        renderAccountContext(currentUser);
+
+        const params = new URLSearchParams(location.hash.replace(/^#/, ''));
+        if (params.has('venue')) {
+          params.set('venue', String(currentUser.venue_id));
+          history.replaceState(null, '', '#' + params.toString());
+        }
+        routeFromHash();
+      } catch (error) {
+        select.value = previous;
+        alert(error.message || '工作场地切换失败');
+      } finally {
+        select.disabled = false;
+      }
+    });
+
     async function checkSession() {
       try {
         const response = await fetch('./api/auth/me.php', {
@@ -3440,7 +3496,7 @@
           return;
         }
         currentUser = result.data || null;
-        document.getElementById('currentUser').textContent = result.data.username || 'Admin';
+        renderAccountContext(currentUser);
         await loadMenus();
         startNoticePolling();
       } catch (error) {
@@ -3541,6 +3597,7 @@
         return;
       }
       currentUser = result.data.user || currentUser;
+      renderAccountContext(currentUser);
       menuTree = filterDeferredMenus(result.data.menus || [], false);
       renderMenus(menuTree);
       routeFromHash();
@@ -4583,6 +4640,7 @@ window.changeDashboardNoticePage = changeDashboardNoticePage;
   const preview = franchise.promotion_preview || {};
   const leadSearch = franchise.lead_search || {};
   const roleId = Number(data.role_id || 0);
+  const mcnName = currentUser?.account_type === 'mcn' ? (currentUser.mcn_name || 'MCN机构') : '';
   const showPromotionPreview = [3, 4].includes(roleId) &&
     preview.visible === true && Array.isArray(preview.venues) && preview.venues.length > 0;
   const venueCount = Number(metrics.franchiseVenueCount || venues.length || 0);
@@ -4618,8 +4676,8 @@ window.changeDashboardNoticePage = changeDashboardNoticePage;
     '<div class="franchise-workbench">' +
     '<div class="workbench-head">' +
       '<div class="workbench-title">' +
-        '<h2>首页</h2>' +
-        '<p>' + escapeHtml(titleVenueText || '酷玩星加盟商工作台') + ' · 场地运营数据实时概览</p>' +
+        '<h2>' + escapeHtml(mcnName || '首页') + '</h2>' +
+        '<p>' + escapeHtml(mcnName ? 'MCN机构工作台 · ' + titleVenueText : (titleVenueText || '酷玩星加盟商工作台')) + ' · 场地运营数据实时概览</p>' +
       '</div>' +
       '<button class="ghost-btn" type="button" onclick="renderWorkbench()">刷新数据</button>' +
     '</div>' +
@@ -4646,7 +4704,7 @@ window.changeDashboardNoticePage = changeDashboardNoticePage;
         '<div class="panel-head">' +
           '<div class="panel-title">' +
             '<strong>场地概况</strong>' +
-            '<span>加盟商账号绑定信息</span>' +
+            '<span>' + (mcnName ? '机构关联场地' : '加盟商账号绑定信息') + '</span>' +
           '</div>' +
         '</div>' +
         '<div class="franchise-overview-strip">' +

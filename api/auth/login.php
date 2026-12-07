@@ -51,6 +51,9 @@ $hash = $user['password'] ?? $dummyHash;
 $valid = is_string($hash) && password_verify($password, $hash);
 
 if ($user && $valid) {
+    $user = kwx_mcn_user_context($db, $user);
+    if (!$user) auth_out(1003, '机构已停用或尚未绑定场地');
+
     if ($redis) {
         $redis->delete($failKeyUser);
         $redis->delete($failKeyIP);

@@ -75,13 +75,18 @@ function menu_admin_tree(int $roleId): array
         menu_leaf(73, 9003, 'recharge_orders_api', '最新支付记录', '/iframe/link/recharge_orders_api', '', 4),
     ], 3);
 
-    $baseMenu[] = menu_group(9004, 'user', '用户管理', 'user', [
+    $userMenus = [
         menu_leaf(18, 9004, 'recharge', '用户管理', '/iframe/link/Balancerecharge', '', 0),
         menu_leaf(12, 9004, 'franchise-management', '加盟管理', '/iframe/link/FranchiseManagement', '', 1),
         menu_leaf(70, 9004, 'InvitationRank.html', '邀请排行', '/iframe/link/InvitationRank', '', 1),
         menu_leaf(71, 9004, 'finance_demo', '用户金额核对', '/iframe/link/finance_demo', '', 4),
         menu_leaf(9201, 9004, 'user-blacklist', '用户拉黑管理', '/iframe/link/black_user_gmt', 'user', 9201),
-    ], 4);
+    ];
+    if (in_array($roleId, [1, 2], true)) {
+        $userMenus[] = menu_leaf(9240, 9004, 'mcn-management', 'MCN机构管理', '/iframe/link/MCNManagement', 'user', 9240);
+        $userMenus[] = menu_leaf(9241, 9004, 'mcn-funds', 'MCN机构资金汇总', '/iframe/link/MCNFunds', 'finance', 9241);
+    }
+    $baseMenu[] = menu_group(9004, 'user', '用户管理', 'user', $userMenus, 4);
 
     $financeMenus = [
         menu_leaf(87, 9005, 'venue_funds', '账户管理', '/iframe/link/venue_funds', '', 1),
@@ -215,7 +220,7 @@ if (auth_has_column($db, 'admin_users', 'session_expires')) {
     $users = $db->query('SELECT * FROM admin_users WHERE session_token = ? LIMIT 1', [$token]);
 }
 
-$user = $users[0] ?? null;
+$user = !empty($users[0]) ? kwx_mcn_user_context($db, $users[0]) : null;
 if (!$user) {
     $db->close();
     auth_clear_cookie();

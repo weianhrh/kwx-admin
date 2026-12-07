@@ -118,6 +118,11 @@ function auth_user_payload(array $user): array
         'roles' => ['role_' . $roleId],
         'venue_id' => $user['venue_id'] ?? null,
         'venue_name' => $user['venue_name'] ?? null,
+        'account_type' => $user['account_type'] ?? 'single',
+        'mcn_id' => $user['mcn_id'] ?? null,
+        'mcn_name' => $user['mcn_name'] ?? '',
+        'default_venue_id' => $user['default_venue_id'] ?? $user['venue_id'] ?? null,
+        'mcn_venues' => $user['mcn_venues'] ?? [],
     ];
 }
 

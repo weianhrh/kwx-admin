@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MCN机构资金汇总</title>
+  <link rel="stylesheet" href="./common/mcn.css">
+</head>
+<body>
+<main>
+  <header class="header"><div><h1>MCN机构资金汇总</h1></div></header>
+  <section class="card" aria-label="机构资金筛选">
+    <div class="filters">
+      <label for="account">机构账号</label>
+      <input id="account-search" type="search" placeholder="搜索机构或登录账号" aria-label="搜索机构或登录账号">
+      <select id="account" disabled><option value="">加载中</option></select>
+      <div class="toolbar" id="ranges" role="group" aria-label="统计时段">
+        <button type="button" data-range="today" aria-pressed="true">今日</button>
+        <button type="button" data-range="yesterday" aria-pressed="false">昨日</button>
+        <button type="button" data-range="week" aria-pressed="false">本周</button>
+        <button type="button" data-range="month" aria-pressed="false">本月</button>
+      </div>
+      <button id="refresh" type="button">刷新</button>
+    </div>
+    <p id="report-status" class="status" role="status"></p>
+    <div id="summary" class="stats"></div>
+    <p id="balance-note" class="muted" hidden>账户余额按查询时点显示。提现按申请日期统计，有打款时间的已打款记录按打款日期统计。</p>
+  </section>
+  <section class="card" aria-labelledby="venue-heading">
+    <h2 id="venue-heading">关联场地</h2>
+    <div class="table-wrap">
+      <table>
+        <thead id="venue-head"></thead>
+        <tbody id="venue-rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<dialog class="funds-dialog" id="detail" aria-labelledby="detail-title">
+  <div class="dialog-head"><div><h2 id="detail-title">场地明细</h2><p id="detail-period" class="muted"></p></div><button type="button" id="detail-close">关闭</button></div>
+  <div id="detail-summary" class="stats"></div>
+  <div class="toolbar fund-tabs" id="detail-tabs" role="group" aria-label="场地明细类别">
+    <button type="button" data-kind="ledger" aria-pressed="true">资金流水</button>
+    <button type="button" data-kind="withdrawals" aria-pressed="false">提现记录</button>
+    <button type="button" data-kind="orders" aria-pressed="false">驾驶订单</button>
+  </div>
+  <p id="detail-status" class="status" role="status"></p>
+  <div class="table-wrap"><table><thead id="detail-head"></thead><tbody id="detail-rows"></tbody></table></div>
+  <div class="pager"><button type="button" id="prev" disabled>上一页</button><button type="button" id="next" disabled>下一页</button></div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const api = '/api/mcn/funds.php';
+const dialog = $('detail');
+const yuan = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
+const money = value => value === null || value === undefined ? '—' : yuan.format(Number(value));
+const metrics = [
+  ['balance', '当前账户余额'], ['driving_income', '期内驾驶消费'], ['booked_income', '期内入账'],
+  ['withdrawal_debit', '期内提现扣账'], ['pending', '期内待打款'], ['paid', '期内已打款'], ['unchecked', '期内未核对收益']
+];
+const details = {
+  ledger: [
+    ['变动时间', r => r.change_date], ['收益日期', r => r.revenue_date],
+    ['类型', r => r.change_type === 'withdrawal' ? '提现扣账' : '入账'],
+    ['变动金额', r => money(r.change_type === 'withdrawal' ? -Math.abs(Number(r.change_amount)) : r.change_amount)],
+    ['账户余额', r => money(r.balance_after_change)], ['说明', r => r.change_reason]
+  ],
+  withdrawals: [
+    ['申请编号', r => r.id], ['申请时间', r => r.application_time], ['打款时间', r => r.payout_time],
+    ['申请金额', r => money(r.withdrawal_amount)], ['到账金额', r => money(r.actual_amount)],
+    ['状态', r => Number(r.payout_status) === 1 ? '已打款' : ({ 0: '待审核', 1: '待打款', 2: '已处理', 3: '已拒绝' })[r.application_status] || '—']
+  ],
+  orders: [
+    ['订单编号', r => r.order_id], ['用户 UID', r => r.uid], ['结束时间', r => r.end_time],
+    ['支付方式', r => r.pays_type], ['金额', r => money(r.payment_amount)]
+  ]
+};
+
+let organizations = [];
+let selectedId = '';
+let range = 'today';
+let report = null;
+let summaryRequest = 0;
+let detailRequest = 0;
+let activeVenue = null;
+let detailKind = 'ledger';
+let detailPage = 1;
+
+async function read(params) {
+  const response = await fetch(`${api}?${new URLSearchParams(params)}`, { credentials: 'same-origin', cache: 'no-store' });
+  const result = await response.json();
+  if (!response.ok || result.code !== 0) throw new Error(result.msg || '资金查询失败');
+  return result.data;
+}
+
+function textCell(row, value) {
+  row.insertCell().textContent = value === null || value === undefined || value === '' ? '—' : String(value);
+}
+
+function tableHead(id, headings) {
+  const row = document.createElement('tr');
+  for (const heading of headings) {
+    const cell = document.createElement('th');
+    cell.scope = 'col';
+    cell.textContent = heading;
+    row.appendChild(cell);
+  }
+  $(id).replaceChildren(row);
+}
+
+function renderStats(target, row) {
+  const boxes = metrics.map(([key, name]) => {
+    const card = document.createElement('div');
+    card.className = 'stat';
+    const label = document.createElement('span');
+    label.textContent = name;
+    const value = document.createElement('strong');
+    value.textContent = money(row[key]);
+    card.append(label, value);
+    return card;
+  });
+  $(target).replaceChildren(...boxes);
+}
+
+function renderAccounts() {
+  const keyword = $('account-search').value.trim().toLowerCase();
+  const select = $('account');
+  const visible = organizations.filter(o => [o.mcn_name, o.username, o.id].some(v => String(v).toLowerCase().includes(keyword)) || String(o.id) === selectedId);
+  select.replaceChildren(...visible.map(o => new Option(`${o.mcn_name} · ${o.username}${Number(o.status) === 0 ? '（停用）' : ''}`, o.id)));
+  if (!visible.length) select.add(new Option('暂无机构', ''));
+  select.value = selectedId;
+  select.disabled = !visible.length;
+}
+
+function windowLabel(window) {
+  const dates = window.start_date === window.end_date ? window.start_date : `${window.start_date} 至 ${window.end_date}`;
+  return `${dates} · 北京时间`;
+}
+
+async function loadSummary() {
+  const id = ++summaryRequest;
+  const params = { range };
+  if (selectedId) params.mcn_id = selectedId;
+  report = null;
+  $('venue-rows').replaceChildren();
+  $('summary').replaceChildren();
+  $('balance-note').hidden = true;
+  $('refresh').disabled = true;
+  $('report-status').textContent = '正在读取机构资金…';
+  try {
+    const data = await read(params);
+    if (id !== summaryRequest) return;
+    organizations = data.organizations;
+    selectedId = data.organization ? String(data.organization.id) : '';
+    renderAccounts();
+    report = data;
+    if (!data.organization) {
+      $('report-status').textContent = '暂无机构，请在「MCN机构管理」中创建账号';
+      return;
+    }
+    $('report-status').textContent = `${data.organization.mcn_name} · ${windowLabel(data.window)} · ${data.venues.length} 个场地`;
+    $('balance-note').hidden = false;
+    renderStats('summary', data.totals);
+    for (const venue of data.venues) {
+      const row = $('venue-rows').insertRow();
+      textCell(row, `${venue.venue_name || '场地'} · ${venue.id}`);
+      for (const [key] of metrics) textCell(row, money(venue[key]));
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.venue = venue.id;
+      button.textContent = '场地明细';
+      row.insertCell().appendChild(button);
+    }
+  } catch (error) {
+    if (id === summaryRequest) $('report-status').textContent = error.message || '读取机构资金失败';
+  } finally {
+    if (id === summaryRequest) $('refresh').disabled = false;
+  }
+}
+
+async function loadDetails(page = 1) {
+  if (!report?.organization || !activeVenue) return;
+  const id = ++detailRequest;
+  const columns = details[detailKind];
+  tableHead('detail-head', columns.map(([heading]) => heading));
+  $('detail-rows').replaceChildren();
+  $('detail-status').textContent = '正在读取场地明细…';
+  $('prev').disabled = $('next').disabled = true;
+  try {
+    const data = await read({ action: 'detail', mcn_id: report.organization.id, venue_id: activeVenue.id, range: report.window.range, kind: detailKind, page });
+    if (id !== detailRequest || !dialog.open) return;
+    detailPage = data.page;
+    $('detail-status').textContent = data.total ? `共 ${data.total} 条，第 ${data.page} / ${data.pages} 页` : '该时段暂无记录';
+    for (const item of data.rows) {
+      const row = $('detail-rows').insertRow();
+      for (const [, field] of columns) textCell(row, field(item));
+    }
+    $('prev').disabled = data.page <= 1;
+    $('next').disabled = data.page >= data.pages;
+  } catch (error) {
+    if (id === detailRequest && dialog.open) $('detail-status').textContent = error.message || '读取场地明细失败';
+  }
+}
+
+function markButtons(id, key, active) {
+  for (const button of $(id).querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset[key] === active));
+}
+
+$('account-search').addEventListener('input', renderAccounts);
+$('account').addEventListener('change', event => { selectedId = event.target.value; loadSummary(); });
+$('refresh').addEventListener('click', loadSummary);
+$('ranges').addEventListener('click', event => {
+  const button = event.target.closest('button[data-range]');
+  if (!button) return;
+  range = button.dataset.range;
+  markButtons('ranges', 'range', range);
+  loadSummary();
+});
+$('venue-rows').addEventListener('click', event => {
+  const button = event.target.closest('button[data-venue]');
+  if (!button || !report) return;
+  activeVenue = report.venues.find(v => String(v.id) === button.dataset.venue);
+  if (!activeVenue) return;
+  $('detail-title').textContent = `${activeVenue.venue_name || '场地'} · 场地明细`;
+  $('detail-period').textContent = windowLabel(report.window);
+  renderStats('detail-summary', activeVenue);
+  detailKind = 'ledger';
+  markButtons('detail-tabs', 'kind', detailKind);
+  dialog.showModal();
+  loadDetails();
+});
+$('detail-tabs').addEventListener('click', event => {
+  const button = event.target.closest('button[data-kind]');
+  if (!button) return;
+  detailKind = button.dataset.kind;
+  markButtons('detail-tabs', 'kind', detailKind);
+  loadDetails();
+});
+$('prev').addEventListener('click', () => loadDetails(detailPage - 1));
+$('next').addEventListener('click', () => loadDetails(detailPage + 1));
+$('detail-close').addEventListener('click', () => dialog.close());
+tableHead('venue-head', ['场地', ...metrics.map(([, label]) => label), '操作']);
+loadSummary();
+</script>
+</body>
+</html>

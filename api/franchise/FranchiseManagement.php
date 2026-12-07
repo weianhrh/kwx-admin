@@ -246,6 +246,7 @@ try {
         $uid      = $_POST['uid'] ?? null;
 
         if ($id <= 0) json_out(1, '缺少ID');
+        if (kwx_mcn_find_organization($database, $id)) json_out(1, '请在MCN机构管理中编辑此账号');
         if ($username === '') json_out(1, '用户名不能为空');
 
         $roleInt = (int)$role;
@@ -290,6 +291,7 @@ try {
         $primaryVenueId = (int)($venueIds[0] ?? 0);
 
         if ($id <= 0) json_out(1, '缺少加盟商账号ID');
+        if (kwx_mcn_find_organization($database, $id)) json_out(1, '请在MCN机构管理中调整场地');
         if (!$venueIds) json_out(1, '请至少绑定一个场地');
 
         franchise_update_legacy_primary($database, $id, $primaryVenueId);
@@ -298,9 +300,13 @@ try {
     }
 
     if ($action === 'loadingdata') {
+        $scope = venue_scope_has_table($database, 'mcn_organizations')
+            ? 'WHERE NOT EXISTS (SELECT 1 FROM mcn_organizations mo WHERE mo.admin_user_id = admin_users.id)'
+            : '';
         $query = "SELECT
             id, username, role_id, venue_name, venue_id, uid, created_at, updated_at, session_token
         FROM admin_users
+        {$scope}
         ORDER BY id DESC";
 
         $stmt = $database->getConnection()->prepare($query);
