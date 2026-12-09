@@ -1904,6 +1904,26 @@
       gap: 12px;
     }
 
+    .franchise-venue-status {
+      flex-shrink: 0;
+      border: 1px solid rgba(0, 0, 0, .09);
+      cursor: pointer;
+    }
+
+    .franchise-venue-status:hover:not(:disabled) {
+      border-color: currentColor;
+    }
+
+    .franchise-venue-status:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    .franchise-venue-status:disabled {
+      opacity: .65;
+      cursor: wait;
+    }
+
     .franchise-venue-title {
       min-width: 0;
       display: grid;
@@ -3961,6 +3981,13 @@
     function franchiseVenueCard(item, venue, defaultLayout) {
       const status = venue.venue_status || '未设置';
       const statusClass = status === '营业中' ? 'ok' : (status === '休息中' ? 'warn' : 'off');
+      const canToggleStatus = item.name === 'franchise-venues' && Number(currentUser?.role_id) === 3 &&
+        (status === '营业中' || status === '休息中');
+      const statusTag = canToggleStatus
+        ? '<button class="tag ' + statusClass + ' franchise-venue-status" type="button"' +
+          ' data-venue-id="' + escapeHtml(String(venue.id)) + '" title="点击切换营业状态"' +
+          ' onclick="toggleFranchiseVenueStatus(this)">' + escapeHtml(status) + '</button>'
+        : '<span class="tag ' + statusClass + '">' + escapeHtml(status) + '</span>';
       const showPricingShortcut = isVenueDetailModule(item);
       const pricingButton = showPricingShortcut
         ? '<button class="primary-btn franchise-pricing-btn" type="button" data-menu-id="' + escapeHtml(String(item.id)) + '" data-venue-id="' + escapeHtml(String(venue.id)) + '" onclick="openFranchiseVenuePricing(event, this)">进入资费套餐</button>'
@@ -3981,7 +4008,7 @@
       return '<article class="franchise-venue-card">' +
         '<div class="franchise-venue-top">' +
         '<div class="franchise-venue-title"><h3>' + escapeHtml(venue.venue_name || ('场地 ' + venue.id)) + '</h3><span>场地 ID：' + escapeHtml(String(venue.id || '-')) + '</span></div>' +
-        '<span class="tag ' + statusClass + '">' + escapeHtml(status) + '</span>' +
+        statusTag +
         '</div>' +
         '<div class="franchise-venue-stats ' + escapeHtml(layout) + '">' +
         stats.map(franchiseOverviewStatHtml).join('') +
@@ -3993,6 +4020,46 @@
         '<button class="primary-btn franchise-manage-btn" type="button" data-menu-id="' + escapeHtml(String(item.id)) + '" data-venue-id="' + escapeHtml(String(venue.id)) + '" onclick="openFranchiseVenue(this)">进入' + escapeHtml(item.title) + '</button>' +
         '</div>' +
         '</article>';
+    }
+
+    async function toggleFranchiseVenueStatus(button) {
+      if (button.disabled) return;
+
+      const currentStatus = button.textContent;
+      const nextStatus = currentStatus === '营业中' ? '休息中' : '营业中';
+      const failureMessage = '切换营业状态失败，请稍后重试。';
+      button.disabled = true;
+
+      try {
+        const response = await fetch('./api/venue/setVenue.php', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: button.dataset.venueId,
+            venue_status: nextStatus,
+            expected_venue_status: currentStatus
+          })
+        });
+        const result = await response.json();
+        if (!response.ok || result?.code !== 0) {
+          if (button.isConnected) alert(result?.msg || failureMessage);
+          return;
+        }
+
+        const savedStatus = result.data?.venue_status;
+        if (savedStatus !== nextStatus) {
+          if (button.isConnected) alert(failureMessage);
+          return;
+        }
+        button.textContent = savedStatus;
+        button.classList.toggle('ok', savedStatus === '营业中');
+        button.classList.toggle('warn', savedStatus === '休息中');
+      } catch {
+        if (button.isConnected) alert(failureMessage);
+      } finally {
+        button.disabled = false;
+      }
     }
 
     function openFranchiseVenue(el) {

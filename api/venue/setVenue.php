@@ -54,15 +54,35 @@ function getLiveBanStatus($redis, $venue_id) {
 
 // ========== 登录校验 ==========
 $session_token = $_COOKIE['session_token'] ?? null;
-if (!$session_token) {
+if (!is_string($session_token) || $session_token === '') {
     echo json_encode(['code' => 1001, 'msg' => '无有效认证信息，请登录', 'data' => []], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-$data = json_decode(file_get_contents('php://input'), true) ?: [];
+$data = json_decode(file_get_contents('php://input'), true);
+$data = is_array($data) ? $data : [];
+$quickStatusChange = array_key_exists('expected_venue_status', $data);
+
+if ($quickStatusChange) {
+    require_once __DIR__ . '/../auth/_common.php';
+
+    $quickStatuses = ['营业中', '休息中'];
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'
+        || stripos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== 0
+        || count($data) !== 3
+        || !isset($data['id'])
+        || !in_array($data['expected_venue_status'], $quickStatuses, true)
+        || !in_array($data['venue_status'] ?? null, $quickStatuses, true)
+        || $data['expected_venue_status'] === $data['venue_status']) {
+        auth_out(1006, '无效的营业状态切换请求');
+    }
+}
 
 // 允许部分更新，不强制要求一定带 venue_name
 $sql  = "SELECT id, uid, role_id, venue_id FROM admin_users WHERE session_token = ?";
+if ($quickStatusChange && venue_scope_has_column($database, 'admin_users', 'session_expires')) {
+    $sql .= ' AND session_expires > NOW()';
+}
 $user = $database->query($sql, [$session_token]);
 if (!$user) {
     echo json_encode(['code' => 1001, 'msg' => '用户未登录或不存在', 'data' => []], JSON_UNESCAPED_UNICODE);
@@ -73,6 +93,15 @@ if (!$user) {
 $role_id      = (int)$user[0]['role_id'];
 $venue_id     = $data['id'] ?? $user[0]['venue_id'];
 $operator_uid = (int)$user[0]['uid'];
+
+if ($quickStatusChange) {
+    if ($role_id !== 3) {
+        auth_out(1003, '仅加盟商可快捷切换营业状态');
+    }
+    if (!kwx_mcn_user_context($database, $user[0])) {
+        auth_out(1003, '当前机构账号不可用，请联系平台管理员');
+    }
+}
 
 $venue_id = filter_var($venue_id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 if (!$venue_id) {
@@ -602,6 +631,14 @@ if ($will_check_income && (int)$role_id === 3) {
 if (!empty($updates)) {
     $sql = "UPDATE venues SET " . implode(', ', $updates) . " WHERE id = ?";
     $params[] = $venue_id;
+    if ($quickStatusChange) {
+        // 保存时重新核对卡片上的原状态及运营限制。
+        $sql .= ' AND venue_status = ? AND COALESCE(is_banned, 0) <> 1';
+        $params[] = $data['expected_venue_status'];
+        if ($will_check_income) {
+            $sql .= ' AND COALESCE(income_30d_lock, 0) <> 1';
+        }
+    }
     $updateResult = $database->query($sql, $params, true);
 
     if ($updateResult === false) {
@@ -612,6 +649,17 @@ if (!empty($updates)) {
         ], JSON_UNESCAPED_UNICODE);
         $database->close();
         exit;
+    }
+
+    if ($quickStatusChange) {
+        if ($updateResult === 0) {
+            $rows = $database->query('SELECT venue_status FROM venues WHERE id = ?', [$venue_id]);
+            if (($rows[0]['venue_status'] ?? null) !== $venue_status) {
+                auth_out(409, '场地状态或运营限制已变更，请刷新页面后重试');
+            }
+        }
+        $database->close();
+        auth_out(0, '营业状态已切换', ['venue_status' => $venue_status]);
     }
 } // 如果没有任何非敏感字段需要更新，也继续往下返回成功/待审核提示
 
