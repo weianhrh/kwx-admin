@@ -518,6 +518,7 @@ textarea {
      // ✅ 统一资费费率配置，后面只改这里
     const RATE_MIN = 0.8;
     const RATE_MAX = 3;
+    const MINUTES_PATTERN = /^\d+$/;
     
     function calcPricingRate(battery, minutes) {
         const b = Number(battery);
@@ -545,7 +546,7 @@ textarea {
     }
 
     function minimumPricingMinutes() {
-        return (currentUserRole === 3 || currentUserRole === 4) ? 1 : 2;
+        return [1, 2, 3, 4].includes(currentUserRole) ? 1 : 2;
     }
     const pageVenueId = new URLSearchParams(window.location.search).get('venue_id') || '';
 
@@ -795,8 +796,8 @@ function setupVenueSelectAndLoad() {
             //     alert('费率必须在 0.8 元/分钟到 2 元/分钟之间，请重新输入。');
             //     return;
             // }
-            if (!numberRegex.test(minutesInput.value) || isNaN(minutesValue)) {
-                alert('请输入纯数字格式的可驾驶时长');
+            if (!MINUTES_PATTERN.test(minutesInput.value) || isNaN(minutesValue)) {
+                alert('可驾驶时长必须为整数');
                 return;
             }
 
@@ -911,8 +912,8 @@ function setupVenueSelectAndLoad() {
             const tag = tagSelect.value;
 
             const numberRegex = /^\d+(\.\d+)?$/;
-            if (!numberRegex.test(minutesInput.value) || !numberRegex.test(batteryInput.value)) {
-                alert('请输入纯数字格式的可驾驶时长和电池费用');
+            if (!MINUTES_PATTERN.test(minutesInput.value) || !numberRegex.test(batteryInput.value)) {
+                alert('可驾驶时长必须为整数，电池费用必须为数字');
                 return;
             }
             if (isNaN(minutes) || isNaN(battery) || battery < 1) {

@@ -30,6 +30,13 @@ $username = $user['username'];
 // 处理不同请求
 $action = $_POST['action'] ?? null;
 
+// MCN 场地赠送由其专用接口校验场地归属，原平台入口的增减能量仅开放给管理员。
+if (in_array($action, ['gift_energy', 'gift_all_energy', 'clear_energy', 'clear_all_energy'], true)
+    && !in_array((int)$user['role_id'], [1, 2], true)) {
+    echo json_encode(['code' => 403, 'msg' => '该操作仅开放给平台管理员', 'data' => []], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 if ($action === 'gift_energy') {
     // 获取必要的参数
     $userId = $_POST['user_id'] ?? null;

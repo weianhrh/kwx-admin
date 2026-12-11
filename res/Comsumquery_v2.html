@@ -608,6 +608,10 @@ select {
     pills.forEach(p => summary.appendChild(p));
   }
 
+  function escapeReason(value) {
+    return String(value).replace(/[&<>]/g, ch => ({'&':'&amp;', '<':'&lt;', '>':'&gt;'}[ch]));
+  }
+
   function renderList(list){
     const wrap = document.getElementById('list');
     const empty = document.getElementById('empty');
@@ -672,7 +676,7 @@ select {
 
         badgeCls = 'energy';
         icon = 'fa-bolt';
-        title = `能量｜${item.reason || 'unknown'}`;
+        title = `能量｜${escapeReason(item.reason || 'unknown')}`;
         sub = `user_uid: ${item.user_uid || ''} · venue_id: ${item.venue_id ?? ''} · ${item.created_at || ''}`;
 
         if (raw >= 0) {
@@ -686,7 +690,7 @@ select {
         kv = `
           <div>变动前：${fmt(item.before)}</div>
           <div>变动后：${fmt(item.after)}</div>
-          <div class="kv-long">原因：${item.reason || '-'}</div>
+          <div class="kv-long">变动原因：${escapeReason(item.reason || '-')}</div>
           <div>ID：${item.id}</div>
         `;
       }

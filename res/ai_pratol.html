@@ -82,6 +82,65 @@
   font-weight:600;
 }
 
+.review-checkin {
+    margin: 0 0 12px;
+    padding: 6px 10px;
+    border: 1px solid #c3ded9;
+    border-radius: 8px;
+    background: #eaf6f3;
+    color: #244c46;
+    font-size: 13px;
+}
+.review-checkin-dialog {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    padding: 12px;
+    background: rgba(0, 0, 0, .3);
+}
+.review-checkin[hidden], .review-checkin-dialog[hidden] { display: none; }
+.review-checkin-card {
+    box-sizing: border-box;
+    width: min(300px, 100%);
+    max-height: 100%;
+    overflow: auto;
+    padding: 16px;
+    border-radius: 10px;
+    background: #fff;
+    color: #172033;
+    text-align: center;
+}
+.review-checkin-card h2 {
+    margin: 0 0 8px;
+    color: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+.review-checkin-card p {
+    margin: 0 0 12px;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+#reviewCheckinButton {
+    min-height: 34px !important;
+    margin: 0 !important;
+    padding: 5px 16px !important;
+    border: 0 !important;
+    border-radius: 6px;
+    background: #276ab9 !important;
+    color: #fff !important;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+#reviewCheckinButton:disabled { opacity: .6; cursor: wait; }
+.review-checkin-error { color: #b42318; }
+.review-checkin-error:empty { display: none; }
 
 </style>
   <link rel="stylesheet" href="/res/common/kwx-legacy-page.css?v=1.0.0">
@@ -127,6 +186,7 @@
         <button id="toggleSoundBtn" onclick="toggleSoundAlert()">声音提醒: 关闭</button>
         <button id="togglePredictedBtn" onclick="togglePredictedMode()">全部显示</button>
     <button id="viewCheckinBtn" onclick="location.href='/api/operat/checkin_report.php'">签到记录查看</button>
+    <div id="reviewCheckinStatus" class="review-checkin" role="status" hidden></div>
 
 
 
@@ -134,6 +194,15 @@
         <div class="violations-grid" id="violationsContainer">
             <div class="loading">数据加载中...</div>
         </div>
+    </div>
+
+    <div id="reviewCheckinDialog" class="review-checkin-dialog" hidden>
+        <section class="review-checkin-card" role="dialog" aria-labelledby="reviewCheckinTitle" aria-describedby="reviewCheckinHint">
+            <h2 id="reviewCheckinTitle"></h2>
+            <p id="reviewCheckinHint"></p>
+            <p id="reviewCheckinError" class="review-checkin-error" role="alert"></p>
+            <button id="reviewCheckinButton" type="button"></button>
+        </section>
     </div>
 
     <!-- 音频播放器 -->
@@ -788,8 +857,104 @@ setTimeout(() => {
 <script>
 (function(){
   const INTERVAL = 60000;  //1分钟 轮询
+  const AUTO_MAKEUP_MS = 40000;
   let current = null;
   let hasShownLoginError = false; // ★ 新增：是否已经提示过登录过期
+  const reviewStatus = document.getElementById('reviewCheckinStatus');
+  const reviewDialog = document.getElementById('reviewCheckinDialog');
+  const reviewTitle = document.getElementById('reviewCheckinTitle');
+  const reviewHint = document.getElementById('reviewCheckinHint');
+  const reviewError = document.getElementById('reviewCheckinError');
+  const reviewButton = document.getElementById('reviewCheckinButton');
+  let reviewPrompt = null;
+  let completedReviewKey = '';
+  let reviewStatusTimer;
+
+  function sendCheckin(info, isMakeup = false) {
+    const body = new URLSearchParams();
+    if (isMakeup) {
+      body.set('resign', '1');
+      if (info && info.period) body.set('period', info.period);
+    } else {
+      body.set('planned_at', info.planned_at);
+    }
+    return fetch('/api/checkin/click_redis.php', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+      body
+    }).then(response => response.json());
+  }
+
+  function closeReviewCheckin(message = '') {
+    if (reviewPrompt) clearTimeout(reviewPrompt.timer);
+    clearTimeout(reviewStatusTimer);
+    reviewPrompt = null;
+    reviewDialog.hidden = true;
+    reviewButton.onclick = null;
+    reviewStatus.hidden = !message;
+    reviewStatus.textContent = message;
+  }
+
+  function handleCheckinLoginError(message) {
+    if (hasShownLoginError) return;
+    hasShownLoginError = true;
+    if (IS_RC_REVIEW_PROXY) {
+      closeReviewCheckin(message);
+      if (!notifyRcReviewWorkbench({ type: 'review-auth-expired', system: 'kwx' })) {
+        window.location.replace('https://open.rcwulian.cn/review/login.php');
+      }
+    } else {
+      alert(message);
+      window.top.location.replace('/index.html');
+    }
+  }
+
+  function showReviewCheckin(info) {
+    const isMakeup = Boolean(info.is_makeup);
+    const key = JSON.stringify([isMakeup, info.period || '', info.planned_at || '']);
+    if (reviewPrompt?.key === key || completedReviewKey === key) return;
+    closeReviewCheckin();
+    const prompt = { key, timer: null, submitting: false };
+    reviewPrompt = prompt;
+    reviewTitle.textContent = isMakeup ? 'KWX 补签' : 'KWX 签到';
+    reviewHint.textContent = isMakeup ? '本时间段签到不足 3 次' : `计划时间：${info.planned_at}`;
+    reviewError.textContent = '';
+    reviewButton.textContent = isMakeup ? '立即补签' : '我在';
+    reviewButton.disabled = false;
+    reviewDialog.hidden = false;
+
+    async function submit(auto) {
+      if (reviewPrompt !== prompt || prompt.submitting) return;
+      prompt.submitting = true;
+      reviewButton.disabled = true;
+      reviewError.textContent = '';
+      clearTimeout(prompt.timer);
+      try {
+        const result = await sendCheckin(info, isMakeup);
+        if (reviewPrompt !== prompt) return;
+        if (/未登录|会话.*(?:失效|过期)/.test(result.msg || '')) {
+          handleCheckinLoginError(result.msg);
+          return;
+        }
+        const succeeded = Number(result.code) === 200;
+        if (!succeeded && !/已有人处理|已经补签过/.test(result.msg || '')) {
+          throw new Error(result.msg || '签到请求失败，请重试');
+        }
+        completedReviewKey = key;
+        closeReviewCheckin(succeeded && auto ? 'KWX 已自动补签' : (result.msg || '签到成功'));
+        reviewStatusTimer = setTimeout(closeReviewCheckin, 6000);
+      } catch (error) {
+        if (reviewPrompt !== prompt) return;
+        reviewError.textContent = error.message || '签到请求失败，请重试';
+        prompt.submitting = false;
+        reviewButton.disabled = false;
+      }
+    }
+
+    reviewButton.onclick = () => submit(false);
+    if (isMakeup) prompt.timer = setTimeout(() => submit(true), AUTO_MAKEUP_MS);
+  }
+
   // 补签弹窗（带自动补签+不同提示）
   function showResignModal(info){
     if (document.getElementById('resignModal')) return;
@@ -819,16 +984,7 @@ setTimeout(() => {
       // 弹窗可能已经被移除
       if (!document.getElementById('resignModal')) return;
 
-      const fd = new URLSearchParams();
-      fd.append('resign','1');
-      if (info && info.period) {
-        fd.append('period', info.period); // 让后端知道是哪个小时的补签
-      }
-      fetch('/api/checkin/click_redis.php',{
-        method:'POST',
-        headers:{'Content-Type':'application/x-www-form-urlencoded'},
-        body:fd
-      }).then(r=>r.json()).then(j=>{
+      sendCheckin(info, true).then(j=>{
         if (auto) {
           // ★ 自动补签的提示文案
           alert('为避免本时间段签到不足 3 次，若您未及时补签，系统已自动为您补签一次。');
@@ -851,13 +1007,11 @@ setTimeout(() => {
       doResign(false);
     };
 
-    // 2) 自动补签：比如弹窗出现后 80 秒自动执行
-    // 80 秒只是示例，你想更接近 59:20 可以自己调这个值
-    const AUTO_MS = 40000; // 40秒 ≈ 1分20秒
+    // 2) 自动补签：弹窗出现 40 秒后执行
     autoTimer = setTimeout(()=>{
       console.log('自动补签触发');
       doResign(true);
-    }, AUTO_MS);
+    }, AUTO_MAKEUP_MS);
   }
 
   // 正常签到弹窗
@@ -876,13 +1030,7 @@ setTimeout(() => {
     document.body.appendChild(box);
 
     document.getElementById('btnCheck').onclick = ()=>{
-      const fd=new URLSearchParams();
-      fd.append('planned_at',info.planned_at);
-      fetch('/api/checkin/click_redis.php',{
-        method:'POST',
-        headers:{'Content-Type':'application/x-www-form-urlencoded'},
-        body:fd
-      }).then(r=>r.json()).then(j=>{
+      sendCheckin(info).then(j=>{
         alert(j.msg || '签到成功');
         box.remove();
         current=null;
@@ -896,32 +1044,24 @@ setTimeout(() => {
   }
 
  function tick(){
+    if (IS_RC_REVIEW_PROXY && (hasShownLoginError || reviewPrompt?.submitting)) return;
     fetch('/api/checkin/next_prompt_redis.php')
       .then(r=>r.json())
       .then(j=>{
+        if (IS_RC_REVIEW_PROXY && (hasShownLoginError || reviewPrompt?.submitting)) return;
         if (j.code === 200 && j.show && j.data) {
           const info = j.data;
-          if (info.is_makeup) {
+          if (IS_RC_REVIEW_PROXY) {
+            if (info.is_makeup || info.planned_at) showReviewCheckin(info);
+          } else if (info.is_makeup) {
             showResignModal(info);   // 补签弹窗（带自动补签）
           } else if (info.planned_at) {
             showModal(info);         // 正常随机节点弹窗
           }
+        } else if (IS_RC_REVIEW_PROXY && j.code === 200 && reviewPrompt) {
+          closeReviewCheckin();
         } else if (j.code === 1001) {
-          // ★ 只提示一次，然后跳转
-          if (!hasShownLoginError) {
-            hasShownLoginError = true;
-            alert(j.msg || '登录状态已失效，请重新登录');
-            // 根据你的实际登录页地址改
-            if (IS_RC_REVIEW_PROXY) {
-              if (window.parent !== window) {
-                notifyRcReviewWorkbench({ type: 'review-auth-expired', system: 'kwx' });
-              } else {
-                window.location.replace('https://open.rcwulian.cn/review/login.php');
-              }
-            } else {
-              window.top.location.replace('/index.html');
-            }
-          }
+          handleCheckinLoginError(j.msg || '登录状态已失效，请重新登录');
         }
       }).catch(e=>{
         console.error(e);

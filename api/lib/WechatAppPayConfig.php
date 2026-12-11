@@ -10,6 +10,8 @@ final class WechatAppPayConfig
         '1114697941' => ['wechatpay_certs', '229FD3294B7AEF4E7B08B86C8A389041BACDFDE5'],
         '1750778233' => ['wechatpay_app_new', '261A2E4DAF0480A9C02B98F4EDF0B6547846101B'],
         '1005316293' => ['wechatpay_app_1117new', '72E8240E5ADE811E3FA7000F4D3DDB4D5EC9D82E'],
+        '1114740137' => ['key', '6F2F21D52D19B4FDA4B170ED777F67AB85B199A8'],
+        '1005375514' => ['merchant_5', '55B4CF3E18654EFBA81B4470D57A7EFEDDB08D4B'],
     ];
 
     public static function profiles(Database $db): array

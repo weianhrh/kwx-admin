@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>赠送能量</title>
+  <link rel="stylesheet" href="./common/mcn.css">
+  <style>
+    main {
+      max-width: 1140px;
+      padding: clamp(16px, 3.5vw, 40px);
+    }
+
+    .gift-heading { margin-bottom: 22px; }
+    .gift-heading h1 { font-size: clamp(22px, 2.4vw, 28px); line-height: 1.25; }
+    .gift-heading p { margin-top: 7px; color: var(--mcn-muted); }
+
+    .gift-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      align-items: start;
+      gap: 18px;
+    }
+
+    .gift-panel {
+      min-width: 0;
+      background: #fff;
+      border: 1px solid var(--mcn-line);
+      border-radius: 14px;
+      padding: clamp(16px, 2.5vw, 26px);
+      box-shadow: 0 3px 12px rgba(24, 42, 49, .04);
+    }
+
+    .gift-panel h2 { font-size: 17px; }
+
+    #gift-fields {
+      margin: 19px 0 0;
+      padding: 0;
+      min-width: 0;
+      border: 0;
+      gap: 16px 14px;
+    }
+
+    .gift-field { min-width: 0; }
+    .gift-field label { font-weight: 650; }
+
+    .gift-field input, .gift-field select {
+      width: 100%;
+      min-height: 44px;
+      border-color: #cadadd;
+      border-radius: 8px;
+    }
+
+    .gift-field input::placeholder { color: #60767d; }
+    .gift-field [aria-invalid="true"] { border-color: #b93847; }
+    .gift-field input:focus, .gift-field select:focus { border-color: var(--mcn-accent); }
+    .gift-field small { color: var(--mcn-muted); font-size: 12px; }
+    .gift-field .field-error { color: #a52838; }
+
+    .number-input { position: relative; }
+    .gift-field .number-input input { padding-right: 36px; }
+    .number-input span {
+      position: absolute;
+      inset: 0 12px 0 auto;
+      display: flex;
+      align-items: center;
+      color: var(--mcn-muted);
+      pointer-events: none;
+    }
+
+    .gift-actions {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 3px;
+      padding-top: 16px;
+      border-top: 1px solid var(--mcn-line);
+    }
+
+    #gift-submit {
+      min-width: 128px;
+      min-height: 42px;
+      padding: 9px 18px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-weight: 650;
+    }
+
+    #gift-submit:not(:disabled):hover { background: #076c68; }
+    #gift-submit:disabled { cursor: wait; opacity: .72; }
+
+    .gift-spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: gift-spin .75s linear infinite;
+    }
+
+    @keyframes gift-spin { to { transform: rotate(360deg); } }
+
+    .gift-alert {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #fcf0f0;
+      color: #942b3a;
+      overflow-wrap: anywhere;
+    }
+
+    .load-panel {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      color: var(--mcn-muted);
+    }
+
+    #gift-reload { min-height: 32px; padding: 4px 10px; color: var(--mcn-accent); }
+
+    .receipt-empty {
+      margin-top: 15px;
+      border-radius: 10px;
+      background: #f4f8f8;
+      padding: 20px 16px;
+      color: var(--mcn-muted);
+    }
+
+    .receipt { margin-top: 15px; }
+    .receipt-state {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: #126b54;
+      font-weight: 700;
+    }
+
+    .receipt-check {
+      flex: 0 0 auto;
+      width: 24px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: #e1f3ec;
+    }
+
+    .receipt-check::before {
+      content: "";
+      width: 9px;
+      height: 5px;
+      margin-top: -3px;
+      border: solid currentColor;
+      border-width: 0 0 2px 2px;
+      transform: rotate(-45deg);
+    }
+
+    .receipt-totals {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1px;
+      margin: 13px 0 17px;
+      padding: 1px;
+      background: #d9eae6;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .receipt-total { padding: 12px; background: #f5fbf8; }
+    .receipt-total dt { font-size: 12px; color: var(--mcn-muted); }
+    .receipt-total dd {
+      margin: 4px 0 0;
+      color: #173e34;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+
+    .receipt-total strong { font-size: clamp(17px, 2.3vw, 25px); line-height: 1.2; }
+    .receipt-total small { margin-left: 3px; font-size: 12px; }
+    .receipt-total .balance-before { margin-top: 5px; font-size: 11px; color: var(--mcn-muted); }
+
+    .receipt-meta { margin: 0; }
+    .receipt-meta > div {
+      display: grid;
+      grid-template-columns: 64px minmax(0, 1fr);
+      gap: 8px;
+      padding: 9px 0;
+      border-top: 1px solid #ecf1f2;
+    }
+
+    .receipt-meta dt { color: var(--mcn-muted); }
+    .receipt-meta dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+
+    .venue-type {
+      display: inline-block;
+      margin-right: 5px;
+      padding: 0 5px;
+      border-radius: 4px;
+      background: #eaf5f3;
+      color: #16665e;
+      font-size: 11px;
+      font-weight: 600;
+      vertical-align: 1px;
+    }
+
+    .receipt-reason { margin-top: 4px; padding-top: 12px; border-top: 1px solid #ecf1f2; }
+    .receipt-reason summary { color: #076c68; cursor: pointer; font-size: 13px; width: fit-content; }
+    .receipt-reason summary:focus-visible { outline: 2px solid var(--mcn-accent); outline-offset: 2px; }
+    .receipt-reason p {
+      margin-top: 9px;
+      padding: 10px 12px;
+      border-radius: 7px;
+      background: #f4f8f8;
+      color: #3e565e;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    @media (max-width: 780px) {
+      .gift-layout { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    @media (max-width: 620px) {
+      main { padding: 15px; }
+      #gift-submit { width: 100%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .gift-spinner { animation: none; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header class="gift-heading">
+    <h1>场地能量赠送</h1>
+    <p>赠送的能量到账至所选场地。</p>
+  </header>
+
+  <div class="gift-panel load-panel" id="gift-load">
+    <p id="gift-load-message" role="status">正在读取机构场地…</p>
+    <button type="button" id="gift-reload" hidden>重新加载</button>
+  </div>
+
+  <div class="gift-layout" id="gift-layout" hidden>
+    <form class="gift-panel" id="gift-form" aria-labelledby="gift-form-title" novalidate>
+      <h2 id="gift-form-title">赠送信息</h2>
+      <p id="gift-error" class="gift-alert" role="alert" hidden></p>
+
+      <fieldset class="form-grid" id="gift-fields">
+        <div class="field full gift-field">
+          <label for="venue-id">到账场地</label>
+          <select id="venue-id" aria-describedby="venue-error" required></select>
+          <small id="venue-error" class="field-error" hidden></small>
+        </div>
+
+        <div class="field gift-field">
+          <label for="user-id">收礼用户 UID</label>
+          <input id="user-id" type="text" inputmode="numeric" autocomplete="off" placeholder="例如 10038"
+                 aria-describedby="uid-hint uid-error" required>
+          <small id="uid-hint">填写酷玩星 App 内的用户 UID</small>
+          <small id="uid-error" class="field-error" hidden></small>
+        </div>
+
+        <div class="field gift-field">
+          <label for="energy-amount">赠送数量</label>
+          <div class="number-input">
+            <input id="energy-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="例如 10"
+                   aria-describedby="amount-hint amount-error" required>
+            <span aria-hidden="true">点</span>
+          </div>
+          <small id="amount-hint">最多保留两位小数</small>
+          <small id="amount-error" class="field-error" hidden></small>
+        </div>
+
+        <div class="gift-actions">
+          <button type="submit" id="gift-submit" class="primary">
+            <span id="gift-spinner" class="gift-spinner" aria-hidden="true" hidden></span>
+            <span id="gift-submit-label">确认赠送</span>
+          </button>
+        </div>
+      </fieldset>
+    </form>
+
+    <section class="gift-panel" aria-labelledby="receipt-title">
+      <h2 id="receipt-title">最近一次到账</h2>
+      <p class="receipt-empty" id="receipt-empty">赠送完成后，这里会显示到账数量和场地余额。</p>
+
+      <div class="receipt" id="receipt" hidden>
+        <div class="receipt-state"><span class="receipt-check" aria-hidden="true"></span>赠送成功</div>
+        <dl class="receipt-totals">
+          <div class="receipt-total">
+            <dt>本次到账</dt>
+            <dd><strong id="receipt-amount"></strong><small>点</small></dd>
+          </div>
+          <div class="receipt-total">
+            <dt>赠送后余额</dt>
+            <dd><strong id="receipt-after"></strong><small>点</small></dd>
+            <dd class="balance-before" id="receipt-before"></dd>
+          </div>
+        </dl>
+        <dl class="receipt-meta">
+          <div>
+            <dt>收礼用户</dt>
+            <dd id="receipt-user"></dd>
+          </div>
+          <div>
+            <dt>到账场地</dt>
+            <dd><span class="venue-type" id="receipt-venue-type"></span><span id="receipt-venue"></span></dd>
+          </div>
+        </dl>
+        <details class="receipt-reason" id="receipt-reason">
+          <summary>查看变动原因</summary>
+          <p id="receipt-reason-text"></p>
+        </details>
+      </div>
+    </section>
+    <p id="gift-announcement" class="visually-hidden" role="status"></p>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const form = $('gift-form');
+const fields = $('gift-fields');
+const venueSelect = $('venue-id');
+const uidInput = $('user-id');
+const amountInput = $('energy-amount');
+const formError = $('gift-error');
+const announcement = $('gift-announcement');
+const loadMessage = $('gift-load-message');
+const reload = $('gift-reload');
+const assignedVenues = new Map();
+const pendingRequests = new Map();
+const numberFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
+const pendingResultMessage = '暂未确认赠送结果。保留当前信息，重新提交可核对同一笔赠送。';
+let accountId = '';
+
+async function requestData(url, options = {}) {
+  const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', ...options }).catch(() => null);
+  const result = response && await response.json().catch(() => null);
+  const fallback = options.method === 'POST' ? pendingResultMessage : '暂时无法读取场地，请重新加载。';
+  if (!result || typeof result.code !== 'number') {
+    throw new Error(fallback);
+  }
+  if (!response.ok || result.code !== 0) {
+    throw new Error(result.msg || fallback);
+  }
+  if (!result.data || typeof result.data !== 'object') throw new Error(fallback);
+  return result.data;
+}
+
+function getRequestId(key) {
+  if (pendingRequests.has(key)) return pendingRequests.get(key);
+  let value;
+  try { value = sessionStorage.getItem(key); } catch (_) { /* 存储禁用时在当前页面保留请求编号 */ }
+  if (!/^[a-f0-9]{32}$/.test(value || '')) {
+    value = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+    try { sessionStorage.setItem(key, value); } catch (_) { /* 仍可在当前页面重试 */ }
+  }
+  pendingRequests.set(key, value);
+  return value;
+}
+
+function normalizeAmount(value) {
+  const match = /^([0-9]+)(?:\.([0-9]{1,2}))?$/.exec(value.trim());
+  if (!match) return '';
+  const whole = match[1].replace(/^0+(?=[0-9])/, '');
+  const fraction = (match[2] || '').replace(/0+$/, '');
+  if (whole === '0' && !fraction) return '';
+  return fraction ? `${whole}.${fraction}` : whole;
+}
+
+function setFieldError(input, id, message) {
+  const output = $(id);
+  input.setAttribute('aria-invalid', message ? 'true' : 'false');
+  output.textContent = message;
+  output.hidden = !message;
+}
+
+function showFormError(message) {
+  formError.textContent = message;
+  formError.hidden = !message;
+}
+
+function setSubmitting(submitting) {
+  fields.disabled = submitting;
+  form.setAttribute('aria-busy', String(submitting));
+  $('gift-spinner').hidden = !submitting;
+  $('gift-submit-label').textContent = submitting ? '赠送中…' : '确认赠送';
+}
+
+function showReceipt(data, venue) {
+  const user = `UID ${data.user_uid}`;
+  const venueName = `${venue.name}（ID ${data.venue_id}）`;
+  const amount = numberFormat.format(data.energy_amount);
+  $('receipt-amount').textContent = `+${amount}`;
+  $('receipt-after').textContent = numberFormat.format(data.balance_after_change);
+  $('receipt-before').textContent = `赠送前 ${numberFormat.format(data.balance_before_change)} 点`;
+  $('receipt-user').textContent = user;
+  $('receipt-venue-type').textContent = venue.type;
+  $('receipt-venue').textContent = venueName;
+  const details = $('receipt-reason');
+  details.open = false;
+  details.hidden = !data.reason;
+  $('receipt-reason-text').textContent = data.reason || '';
+  $('receipt-empty').hidden = true;
+  $('receipt').hidden = false;
+  announcement.textContent = `赠送成功。${user} 在 ${venueName} 到账 ${amount} 点。`;
+}
+
+[
+  [venueSelect, 'venue-error', 'change'],
+  [uidInput, 'uid-error', 'input'],
+  [amountInput, 'amount-error', 'input'],
+].forEach(([input, error, event]) => {
+  input.addEventListener(event, () => {
+    setFieldError(input, error, '');
+    showFormError('');
+  });
+});
+
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (fields.disabled || !accountId) return;
+  showFormError('');
+  announcement.textContent = '';
+
+  const userId = uidInput.value.trim().replace(/^0+(?=[0-9])/, '');
+  const energyAmount = normalizeAmount(amountInput.value);
+  const venueId = venueSelect.value;
+  const venue = assignedVenues.get(venueId);
+  const checks = [
+    [venueSelect, 'venue-error', venue ? '' : '请选择到账场地。'],
+    [uidInput, 'uid-error', /^[1-9][0-9]*$/.test(userId) ? '' : '请输入有效的用户 UID。'],
+    [amountInput, 'amount-error', energyAmount ? '' : '请输入大于 0 的数量，最多两位小数。'],
+  ];
+
+  checks.forEach(([input, id, message]) => setFieldError(input, id, message));
+  const invalid = checks.find(([, , message]) => message);
+  if (invalid) {
+    invalid[0].focus();
+    return;
+  }
+
+  const key = `kwx:mcn-energy-gift:${accountId}:${venueId}:${userId}:${energyAmount}`;
+  setSubmitting(true);
+  try {
+    const data = await requestData('/api/mcn/energy_gift.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: userId, venue_id: venueId, energy_amount: energyAmount, request_id: getRequestId(key) })
+    });
+    showReceipt(data, venue);
+    pendingRequests.delete(key);
+    try { sessionStorage.removeItem(key); } catch (_) { /* 赠送成功，无须再重试 */ }
+    amountInput.value = '';
+  } catch (error) {
+    showFormError(error.message || pendingResultMessage);
+  } finally {
+    setSubmitting(false);
+  }
+});
+
+async function loadVenues() {
+  reload.hidden = true;
+  loadMessage.textContent = '正在读取机构场地…';
+  try {
+    const user = await requestData('/api/auth/me.php');
+    if (Number(user.role_id) !== 3 || user.account_type !== 'mcn') {
+      loadMessage.textContent = '请使用 MCN 机构账号赠送场地能量。';
+      return;
+    }
+    if (!Array.isArray(user.mcn_venues) || !user.mcn_venues.length) {
+      loadMessage.textContent = '当前机构暂无可赠送的关联场地。';
+      return;
+    }
+    user.mcn_venues.forEach(venue => {
+      const id = String(venue.id);
+      const name = venue.venue_name || '场地 ' + id;
+      const type = Number(venue.is_primary) === 1 ? '主场地' : '子场地';
+      assignedVenues.set(id, { name, type });
+      venueSelect.add(new Option(`${name}（ID ${id}） · ${type}`, id));
+    });
+    const activeVenue = String(user.venue_id || '');
+    if (assignedVenues.has(activeVenue)) venueSelect.value = activeVenue;
+    accountId = String(user.id);
+    $('gift-load').hidden = true;
+    $('gift-layout').hidden = false;
+  } catch (error) {
+    loadMessage.textContent = error.message || '暂时无法读取场地，请重新加载。';
+    reload.hidden = false;
+  }
+}
+
+reload.addEventListener('click', loadVenues);
+loadVenues();
+</script>
+</body>
+</html>

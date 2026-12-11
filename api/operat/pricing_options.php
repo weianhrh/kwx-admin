@@ -28,7 +28,7 @@ if ($venue_id <= 0) {
 // ✅ 统一资费费率配置，后面只改这里
 $RATE_MIN = 0.8;
 $RATE_MAX = 3.0;
-$MIN_MINUTES = in_array((int)$role_id, [3, 4], true) ? 1 : 2;
+$MIN_MINUTES = in_array((int)$role_id, [1, 2, 3, 4], true) ? 1 : 2;
 $MAX_PACKAGE_COUNT = in_array((int)$role_id, [3, 4], true) ? 6 : 4;
 
 function calcPricingRate($battery, $minutes) {

@@ -144,7 +144,7 @@ function menu_admin_tree(int $roleId): array
  * 加盟商/主播菜单：role_id = 3 / 4 使用。
  * role_id = 4 不返回“提现申请”。
  */
-function menu_franchise_tree(int $roleId, bool $showVenueSearch, bool $showPromotionHistory): array
+function menu_franchise_tree(int $roleId, bool $showVenueSearch, bool $showPromotionHistory, bool $isMcn): array
 {
     $baseMenu = [
         menu_leaf(9000, 0, 'dashboard', '首页', '', 'home', 0),
@@ -180,13 +180,17 @@ function menu_franchise_tree(int $roleId, bool $showVenueSearch, bool $showPromo
     }
     $baseMenu[] = menu_group(9304, 'franchise-finance', '财务管理', 'finance', $financeMenus, 4);
 
-    $baseMenu[] = menu_group(9305, 'franchise-ops', '运营管理', 'ops', [
+    $opsMenus = [
         menu_leaf(9351, 9305, 'franchise-violations', '违规记录', '/iframe/link/ban_Record', 'audit', 10),
         menu_leaf(9352, 9305, 'franchise-black-users', '拉黑用户', '/iframe/link/black_user_gmt', 'user', 20),
         menu_leaf(9353, 9305, 'franchise-feedback', '反馈信息', '/iframe/link/feedback_mgt', 'ops', 30),
         menu_leaf(9354, 9305, 'franchise-reporthand', '投诉处理', '/iframe/link/reporthand', 'audit', 40),
         // menu_leaf(9355, 9305, 'franchise-driving-gift', '驾驶礼物管理', '/iframe/link/driving_gift_admin', 'ops', 50),
-    ], 5);
+    ];
+    if ($roleId === 3 && $isMcn) {
+        $opsMenus[] = menu_leaf(9356, 9305, 'mcn-energy-gift', '赠送能量', '/iframe/link/mcn_energy_gift', 'energy', 60);
+    }
+    $baseMenu[] = menu_group(9305, 'franchise-ops', '运营管理', 'ops', $opsMenus, 5);
 
     $baseMenu[] = menu_group(9390, 'franchise-tools', '系统工具', 'tools', [
         menu_leaf(9391, 9390, 'franchise-system-profile', '基本资料', '/iframe/link/system_profile', 'user', 10),
@@ -198,10 +202,10 @@ function menu_franchise_tree(int $roleId, bool $showVenueSearch, bool $showPromo
 /**
  * 参考旧项目 getMenuByRoleId 的入口函数。
  */
-function getMenuByRoleId(int $roleId, bool $showVenueSearch = false, bool $showPromotionHistory = false): array
+function getMenuByRoleId(int $roleId, bool $showVenueSearch = false, bool $showPromotionHistory = false, bool $isMcn = false): array
 {
     if (in_array($roleId, [3, 4], true)) {
-        return menu_franchise_tree($roleId, $showVenueSearch, $showPromotionHistory);
+        return menu_franchise_tree($roleId, $showVenueSearch, $showPromotionHistory, $isMcn);
     }
 
     // role_id = 1 / 2，以及其它后台角色，暂时都走管理员菜单。
@@ -246,6 +250,6 @@ if (in_array($roleId, [3, 4], true) && KWX_8899_PROMOTION_UI_VISIBLE) {
 $db->close();
 
 auth_out(0, 'ok', [
-    'menus' => getMenuByRoleId($roleId, $showVenueSearch, $showPromotionHistory),
+    'menus' => getMenuByRoleId($roleId, $showVenueSearch, $showPromotionHistory, ($user['account_type'] ?? '') === 'mcn'),
     'user' => auth_user_payload($user),
 ]);
