@@ -1,7 +1,9 @@
 <?php
-require_once '../Database.php';
+require_once __DIR__ . '/../auth/_common.php';
+require_once __DIR__ . '/../lib/venue_scope.php';
+require_once __DIR__ . '/../lib/vehicle_deletion.php';
 require_once __DIR__ . '/VehicleTypeDefaults.php';
-header('Content-Type: application/json; charset=utf-8');
+auth_json_headers();
 
 $database = new Database();
 
@@ -251,16 +253,35 @@ function findDuplicateSerials(array $rows): array {
     $counter = [];
     foreach ($rows as $row) {
         $sn = $row['serial_number'];
-        $counter[$sn] = ($counter[$sn] ?? 0) + 1;
+        $key = strtolower($sn);
+        if (!isset($counter[$key])) $counter[$key] = ['serial' => $sn, 'count' => 0];
+        $counter[$key]['count']++;
     }
 
     $duplicates = [];
-    foreach ($counter as $sn => $count) {
-        if ($count > 1) {
-            $duplicates[] = $sn;
+    foreach ($counter as $entry) {
+        if ($entry['count'] > 1) {
+            $duplicates[] = $entry['serial'];
         }
     }
     return $duplicates;
+}
+
+function requireDeviceRestoreOperator(Database $db): array
+{
+    $token = $_COOKIE[AUTH_COOKIE] ?? '';
+    if (!is_string($token) || $token === '') throw new DomainException('请登录管理员账号后恢复设备');
+
+    $expires = auth_has_column($db, 'admin_users', 'session_expires') ? ' AND session_expires > NOW()' : '';
+    $rows = $db->query(
+        'SELECT id, username, role_id FROM admin_users WHERE session_token = ?' . $expires . ' LIMIT 1',
+        [$token]
+    );
+    if ($rows === false) throw new RuntimeException('读取设备恢复操作人失败');
+    if (!$rows || !venue_scope_is_platform_admin($rows[0])) {
+        throw new DomainException('仅平台管理员可恢复已删除设备');
+    }
+    return $rows[0];
 }
 
 // 接收前端输入
@@ -321,29 +342,15 @@ if (!empty($duplicateSerials)) {
     ]);
 }
 
-// 检查数据库里 vehicles 是否已存在相同 serial_number
-$existingSerials = [];
-$checkVehicleSerialStmt = $database->prepare("SELECT serial_number FROM vehicles WHERE serial_number = ? LIMIT 1");
-if (!$checkVehicleSerialStmt) {
-    jsonOut(1003, '检查 vehicles 序列号失败', []);
-}
-
-foreach ($rows as $row) {
-    $serialNumber = $row['serial_number'];
-    $checkVehicleSerialStmt->bind_param("s", $serialNumber);
-    $checkVehicleSerialStmt->execute();
-    $result = $checkVehicleSerialStmt->get_result();
-    if ($result && $result->num_rows > 0) {
-        $existingSerials[] = $serialNumber;
+$confirmedIds = $_POST['restore_deletion_ids'] ?? [];
+if (!is_array($confirmedIds)) jsonOut(1002, '恢复确认信息无效，请重新提交');
+foreach ($confirmedIds as $id) {
+    if (!is_string($id) || !preg_match('/^[1-9][0-9]{0,19}$/D', $id)) {
+        jsonOut(1002, '恢复确认信息无效，请重新提交');
     }
 }
-$existingSerials = array_values(array_unique($existingSerials));
-
-if (!empty($existingSerials)) {
-    jsonOut(1003, '以下设备序列号已存在：' . implode(', ', $existingSerials), [
-        'existing_serials' => $existingSerials
-    ]);
-}
+$confirmedIds = array_values(array_unique($confirmedIds));
+sort($confirmedIds, SORT_STRING);
 
 // 先做图像设备序列号解析，并验证 rtc_user_id 的可入库性
 $preparedRows = [];
@@ -416,119 +423,163 @@ if (!empty($rtcWriteErrors)) {
     ]);
 }
 
+$connection = $database->getConnection();
+$transaction = false;
 try {
-    $database->beginTransaction();
+    $canRestore = venue_scope_has_column($database, 'vehicle_deletion_logs', 'restored_at');
+    if (!$connection->begin_transaction()) throw new RuntimeException('开启设备录入事务失败');
+    $transaction = true;
 
-    // vehicles
+    // 恢复和删除都先锁定原设备，再判断删除状态。
+    $restoreColumns = $canRestore ? ', d.id AS deletion_id, d.venue_name AS old_venue_name' : '';
+    $restoreJoin = $canRestore
+        ? 'LEFT JOIN vehicle_deletion_logs d ON d.vehicle_id = v.id AND d.restored_at IS NULL'
+        : '';
+    $existingSerials = [];
+    $restoreRows = [];
+    $restoreCandidates = [];
+    foreach ($preparedRows as $index => $row) {
+        $matches = $database->query(
+            "SELECT v.id, v.serial_number, v.name, v.bind_site, v.status, v.driver_id, v.Reservation_lock,
+                    v.is_banned, v.image_device_serial, v.image_transmission_type{$restoreColumns}
+             FROM vehicles v {$restoreJoin} WHERE v.serial_number = ? LIMIT 1 FOR UPDATE",
+            [$row['serial_number']]
+        );
+        if ($matches === false) throw new RuntimeException('检查设备序列号失败');
+        if (!$matches) continue;
+        $vehicle = $matches[0];
+        if (!isset($vehicle['deletion_id'])) {
+            $existingSerials[] = $row['serial_number'];
+            continue;
+        }
+        $restoreRows[$index] = $vehicle;
+        $restoreCandidates[] = [
+            'deletion_id' => (string)$vehicle['deletion_id'],
+            'serial_number' => $vehicle['serial_number'],
+            'device_name' => $vehicle['name'],
+            'venue_name' => $vehicle['old_venue_name'] ?: $vehicle['bind_site'],
+        ];
+    }
+    if ($existingSerials) {
+        $connection->rollback();
+        jsonOut(1003, '以下设备序列号已存在：' . implode(', ', $existingSerials), [
+            'existing_serials' => $existingSerials
+        ]);
+    }
+
+    $operator = null;
+    if ($restoreCandidates || $confirmedIds) {
+        $operator = requireDeviceRestoreOperator($database);
+        $expectedIds = array_column($restoreCandidates, 'deletion_id');
+        sort($expectedIds, SORT_STRING);
+        if ($confirmedIds !== $expectedIds) {
+            $connection->rollback();
+            if (!$restoreCandidates) jsonOut(1003, '设备删除状态已变化，请重新提交');
+            jsonOut(1004, '发现已删除的设备，请确认恢复', ['restore_candidates' => $restoreCandidates]);
+        }
+    }
+
     $vehiclesStmt = $database->prepare("
         INSERT INTO vehicles
         (serial_number, name, sharing_status, share_name, photo_url, bind_site, uid, image_device_serial, image_transmission_type)
         VALUES (?,?,?,?,?,?,?,?,?)
     ");
-    if (!$vehiclesStmt) {
-        throw new Exception('vehicles 插入语句准备失败');
-    }
+    $updateRtcStmt = $database->prepare("UPDATE device_information SET rtc_user_id = ? WHERE id = ?");
 
-    // vehicle_control_settings
-    /*
-    $vehicleControlSettingsStmt = $database->prepare("
-        INSERT INTO vehicle_control_settings
-        (serial_number, car_type, topic, throttle_max, throttle_min, direction)
-        VALUES (?,?,?,?,?,?)
-    ");
-    if (!$vehicleControlSettingsStmt) {
-        throw new Exception('vehicle_control_settings 插入语句准备失败');
-    }*/
-    
-    // 回写 device_information.rtc_user_id
-    $updateRtcStmt = $database->prepare("
-        UPDATE device_information
-        SET rtc_user_id = ?
-        WHERE id = ?
-    ");
-    if (!$updateRtcStmt) {
-        throw new Exception('device_information rtc_user_id 更新语句准备失败');
-    }
-
-    $startIndex = 1;
-
+    $restoredSerials = [];
     foreach ($preparedRows as $index => $row) {
         $serialNumber = $row['serial_number'];
-        $currentName = $name . ($startIndex + $index);
+        $currentName = $name . ($index + 1);
         $imageDeviceSerial = $row['image_device_serial_final'];
         $rtcUserId = $row['rtc_user_id_raw'];
         $imageTransmissionType = (int)$row['image_transmission_type'];
-        // vehicles
-        $vehiclesStmt->bind_param(
-            "sssssiisi",
-            $serialNumber,
-            $currentName,
-            $sharing_status,
-            $currentName,
-            $photo_url,
-            $bind_site,
-            $uid,
-            $imageDeviceSerial,
-            $imageTransmissionType
-        );
 
-        if (!$vehiclesStmt->execute()) {
-            throw new Exception('插入 vehicles 失败：' . $vehiclesStmt->error);
+        $vehicle = $restoreRows[$index] ?? null;
+        $hasControls = false;
+        if ($vehicle) {
+            kwx_vehicle_require_idle($database, $vehicle, '恢复');
+            $serialNumber = $vehicle['serial_number'];
+            if ($row['image_device_serial_raw'] === '') {
+                $imageDeviceSerial = $vehicle['image_device_serial'];
+                $imageTransmissionType = (int)$vehicle['image_transmission_type'];
+                $resolvedImageDetails[$index]['final'] = $imageDeviceSerial;
+            }
+            $banned = (int)$vehicle['is_banned'] === 1;
+            $updated = $database->query(
+                'UPDATE vehicles SET name = ?, share_name = ?, photo_url = ?, bind_site = ?, uid = ?,
+                         image_device_serial = ?, image_transmission_type = ?, sharing_status = ?, start_status = ?
+                 WHERE id = ?',
+                [$currentName, $currentName, $photo_url, $bind_site, $uid, $imageDeviceSerial,
+                 $imageTransmissionType, $banned ? '未共享' : $sharing_status, $banned ? 'false' : 'true', (int)$vehicle['id']],
+                true
+            );
+            if ($updated === false) throw new RuntimeException('恢复设备资料失败');
+
+            $logged = $database->query(
+                'UPDATE vehicle_deletion_logs SET restored_at = NOW(), restored_by_id = ?, restored_by_name = ?
+                 WHERE id = ? AND vehicle_id = ? AND restored_at IS NULL',
+                [(int)$operator['id'], $operator['username'], (string)$vehicle['deletion_id'], (int)$vehicle['id']],
+                true
+            );
+            if ($logged !== 1) throw new DomainException('设备删除状态已变化，请重新提交');
+            $controls = $database->query(
+                'SELECT id FROM vehicle_control_settings WHERE serial_number = ? LIMIT 1 FOR UPDATE',
+                [$serialNumber]
+            );
+            if ($controls === false) throw new RuntimeException('读取设备控制配置失败');
+            $hasControls = (bool)$controls;
+            $restoredSerials[] = $serialNumber;
+        } else {
+            $vehiclesStmt->bind_param(
+                "sssssiisi", $serialNumber, $currentName, $sharing_status, $currentName,
+                $photo_url, $bind_site, $uid, $imageDeviceSerial, $imageTransmissionType
+            );
+            if (!$vehiclesStmt->execute()) {
+                throw new RuntimeException('插入设备失败：' . $vehiclesStmt->error, $vehiclesStmt->errno);
+            }
         }
 
-        // vehicle_control_settings
-        /*$topic = $serialNumber;
-        $vehicleControlSettingsStmt->bind_param(
-            "sisiis",
-            $serialNumber,
-            $car_type,
-            $topic,
-            $throttle_max,
-            $throttle_min,
-            $direction
-        );
-
-        if (!$vehicleControlSettingsStmt->execute()) {
-            throw new Exception('插入 vehicle_control_settings 失败：' . $vehicleControlSettingsStmt->error);
-        }*/
-        $controlSettingsData = buildVehicleControlSettingsData(
-            $serialNumber,
-            $car_type,
-            [
-                'throttle_max' => $throttle_max,
-                'throttle_min' => $throttle_min,
-                'direction'    => $direction,
-            ]
-        );
-        
-        insertAssoc($database, 'vehicle_control_settings', $controlSettingsData);
-        // 如果该行 rtc_user_id 非空，且图像设备序列号已成功匹配到 device_information，则回写 rtc_user_id
+        // 原设备已有的控制配置包含现场校准参数，恢复时直接沿用。
+        if (!$hasControls) {
+            $controlSettingsData = buildVehicleControlSettingsData(
+                $serialNumber,
+                $car_type,
+                ['throttle_max' => $throttle_max, 'throttle_min' => $throttle_min, 'direction' => $direction]
+            );
+            insertAssoc($database, 'vehicle_control_settings', $controlSettingsData);
+        }
         if ($rtcUserId !== '' && !empty($row['resolved_image']['resolved_id'])) {
             $resolvedId = (int)$row['resolved_image']['resolved_id'];
-
             $updateRtcStmt->bind_param("si", $rtcUserId, $resolvedId);
             if (!$updateRtcStmt->execute()) {
-                throw new Exception('回写 device_information.rtc_user_id 失败：' . $updateRtcStmt->error);
+                throw new RuntimeException('回写 device_information.rtc_user_id 失败：' . $updateRtcStmt->error);
             }
         }
     }
 
-    $database->commit();
+    if (!$connection->commit()) throw new RuntimeException('提交设备录入失败');
+    $transaction = false;
 
     $msg = '新设备已成功添加！';
-
-    if (!empty($unresolvedImageInputs)) {
-        $msg .= ' 以下图像设备序列号未在 device_information.id 或 room_id 中匹配到，已按原值保存到 vehicles.image_device_serial：'
+    if ($restoredSerials) {
+        $addedCount = count($preparedRows) - count($restoredSerials);
+        $msg = '已恢复 ' . count($restoredSerials) . ' 台设备' . ($addedCount ? '，新增 ' . $addedCount . ' 台设备。' : '。');
+    }
+    if ($unresolvedImageInputs) {
+        $msg .= ' 以下图像设备序列号未匹配到图传记录，已按输入值保存：'
              . implode(', ', array_values(array_unique($unresolvedImageInputs)));
     }
 
     jsonOut(200, $msg, [
+        'restored_serials' => $restoredSerials,
         'resolved_image_details' => $resolvedImageDetails,
         'unresolved_image_inputs' => array_values(array_unique($unresolvedImageInputs))
     ]);
 
-} catch (Exception $e) {
-    $database->rollBack();
-    jsonOut(1003, '添加设备时发生错误：' . $e->getMessage(), []);
+} catch (Throwable $e) {
+    if ($transaction) $connection->rollback();
+    if ($e instanceof DomainException) jsonOut(1003, $e->getMessage());
+    error_log('KWX device add/restore: ' . $e->getMessage());
+    if ((int)$e->getCode() === 1062) jsonOut(1003, '设备序列号或控制配置已存在，请核对后重试');
+    jsonOut(1003, '设备保存失败，请核对场地、绑定 UID 和图传信息后重试');
 }
-?>

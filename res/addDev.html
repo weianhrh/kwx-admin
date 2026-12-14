@@ -233,7 +233,8 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
                 说明：<br>
                 1. 设备序列号为主列，每个非空设备序列号都会生成一台设备。<br>
                 2. 图像设备序列号、rtc_user_id 都按<strong>原始行号</strong>与设备序列号对应，允许中间留空，不会再因为空行错位。<br>
-                3. 如果某一行填写了 rtc_user_id，则该行建议同时填写图像设备序列号，并且该图像设备序列号应能匹配到 device_information 的 id 或 room_id。
+                3. 如果某一行填写了 rtc_user_id，则该行建议同时填写图像设备序列号，并且该图像设备序列号应能匹配到 device_information 的 id 或 room_id。<br>
+                4. 已删除的设备可在提交后确认恢复。
             </div>
 
             <form id="addDeviceForm">
@@ -619,7 +620,7 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
             }, { passive: false });
         });
 
-        form.addEventListener('submit', function (e) {
+        form.addEventListener('submit', async function (e) {
             e.preventDefault();
 
             if (isSubmitting) return;
@@ -673,25 +674,47 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
             submitBtn.disabled = true;
             submitBtn.textContent = '提交中...';
 
-            fetch('/api/devMgr/addDev.php', {
-                method: 'POST',
-                body: formData
-            })
-            .then(response => response.json())
-            .then(data => {
+            const submit = async () => {
+                const response = await fetch('/api/devMgr/addDev.php', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    body: formData
+                });
+                return response.json();
+            };
+            try {
+                let data = await submit();
+                const candidates = data.data?.restore_candidates;
+                if (data.code === 1004 && Array.isArray(candidates) && candidates.length) {
+                    const summary = candidates.slice(0, 8)
+                        .map(device => [device.serial_number, device.device_name, device.venue_name].filter(Boolean).join(' · '))
+                        .join('\n');
+                    const extra = candidates.length > 8 ? '\n另有 ' + (candidates.length - 8) + ' 台' : '';
+                    const site = document.getElementById('bind_site');
+                    const venue = site.selectedOptions[0]?.textContent.trim() || bindSite;
+                    const message = '发现 ' + candidates.length + ' 台已删除的设备\n' + summary + extra
+                        + '\n\n确认恢复并绑定到「' + venue + '」？恢复时沿用已有车型、控制参数和历史记录。';
+                    if (!window.confirm(message)) return;
+
+                    candidates.forEach(device => formData.append('restore_deletion_ids[]', device.deletion_id));
+                    submitBtn.textContent = '恢复中...';
+                    data = await submit();
+                    if (data.code === 1004) {
+                        alert('设备删除状态已变化，请重新提交确认。');
+                        return;
+                    }
+                }
                 alert(data.msg || '提交完成');
                 if (data.code === 200) {
                     window.location.reload();
                 }
-            })
-            .catch(error => {
+            } catch (error) {
                 alert('请求发生错误：' + error.message);
-            })
-            .finally(() => {
+            } finally {
                 isSubmitting = false;
                 submitBtn.disabled = false;
                 submitBtn.textContent = '提交';
-            });
+            }
         });
     </script>
 </body>

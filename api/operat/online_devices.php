@@ -4,6 +4,7 @@ header('Content-Type: application/json; charset=utf-8');
 // === 按你的项目实际路径 require ===
 require_once '../RedisHelper.php';
 require_once '../Database.php';
+require_once __DIR__ . '/../lib/vehicle_deletion.php';
 
 function json_ok($payload) {
   echo json_encode(["code"=>0,"data"=>$payload,"msg"=>"ok"], JSON_UNESCAPED_UNICODE);
@@ -35,15 +36,15 @@ function fetchVehiclesBySerials(Database $db, array $serials) {
 
   // 分片避免 IN 过长
   $chunkSize = 300;
+  $activeVehicle = kwx_vehicle_active_sql('v');
   for ($i=0; $i<count($serials); $i+=$chunkSize) {
     $chunk = array_slice($serials, $i, $chunkSize);
     $placeholders = implode(',', array_fill(0, count($chunk), '?'));
 
     // ⚠️ 按你 vehicles 表字段改：name/photo_url/bind_site/image_device_serial/bk_image_device_serial/uid
     $sql = "SELECT v.serial_number, v.name, v.photo_url, v.bind_site, v.image_device_serial,
-                   v.bk_image_device_serial, v.uid, d.id AS deletion_id
+                   v.bk_image_device_serial, v.uid, {$activeVehicle} AS is_active
             FROM vehicles v
-            LEFT JOIN vehicle_deletion_logs d ON d.vehicle_id = v.id
             WHERE v.serial_number IN ($placeholders)";
 
     $rows = $db->query($sql, $chunk);
@@ -98,7 +99,7 @@ try {
   $devices = [];
   foreach ($onlineSerials as $sn) {
     $v = $vehicleMap[strtolower((string)$sn)] ?? null;
-    if (isset($v['deletion_id'])) continue;
+    if ($v !== null && (int)$v['is_active'] !== 1) continue;
     $ri = $redisInfoMap[$sn] ?? null;
 
     $devices[] = [

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../auth/_common.php';
 require_once __DIR__ . '/../lib/venue_scope.php';
+require_once __DIR__ . '/../lib/vehicle_deletion.php';
 
 auth_json_headers();
 header('Cache-Control: no-store');
@@ -35,7 +36,7 @@ function list_device_deletions(Database $db): void
     $page = min($page, max(1, (int)ceil($total / $pageSize)));
     $offset = ($page - 1) * $pageSize;
     $rows = $db->query(
-        "SELECT serial_number, device_name, bind_site, venue_name, operator_name, deleted_at
+        "SELECT serial_number, device_name, bind_site, venue_name, operator_name, deleted_at, restored_at, restored_by_name
          FROM vehicle_deletion_logs {$where}
          ORDER BY id DESC LIMIT {$pageSize} OFFSET {$offset}",
         $params
@@ -77,28 +78,17 @@ function delete_device(Database $db, array $operator): void
         $vehicle = $vehicles[0];
         $serial = (string)$vehicle['serial_number'];
 
-        $existing = $db->query('SELECT id FROM vehicle_deletion_logs WHERE vehicle_id = ?', [$id]);
+        $existing = $db->query(
+            'SELECT id FROM vehicle_deletion_logs WHERE vehicle_id = ? AND restored_at IS NULL LIMIT 1 FOR UPDATE',
+            [$id]
+        );
         if ($existing === false) throw new RuntimeException('检查删除记录失败');
         if ($existing) {
             $connection->rollback();
             auth_out(0, '设备已删除');
         }
 
-        $status = strtolower(trim((string)($vehicle['status'] ?? '')));
-        if ((int)$vehicle['driver_id'] > 0 || in_array($status, ['占有', '占用', '使用中', 'occupied', 'busy'], true)) {
-            throw new DomainException('设备当前被占用，请在释放设备后删除', 409);
-        }
-        if ((int)$vehicle['Reservation_lock'] !== 0) {
-            throw new DomainException('设备当前有预约锁定，请在解锁后删除', 409);
-        }
-
-        $orders = $db->query(
-            "SELECT order_id FROM orders WHERE serial_number = ? AND end_time IS NULL
-               AND status IN ('正在驾驶', '等待驾驶') LIMIT 1 FOR UPDATE",
-            [$serial]
-        );
-        if ($orders === false) throw new RuntimeException('检查在用订单失败');
-        if ($orders) throw new DomainException('此设备还有待驾驶或正在驾驶的订单，请先处理订单', 409);
+        kwx_vehicle_require_idle($db, $vehicle, '删除');
 
         $logged = $db->query(
             'INSERT INTO vehicle_deletion_logs

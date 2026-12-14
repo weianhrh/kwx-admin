@@ -1671,7 +1671,7 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
     <div id="device-deletion-table-wrap" class="device-deletion-table-wrap" hidden>
         <table class="device-deletion-table">
             <thead>
-                <tr><th scope="col">序列号</th><th scope="col">设备名称</th><th scope="col">原场地</th><th scope="col">操作人</th><th scope="col">删除时间</th></tr>
+                <tr><th scope="col">序列号</th><th scope="col">设备名称</th><th scope="col">原场地</th><th scope="col">操作人</th><th scope="col">删除时间</th><th scope="col">恢复记录</th></tr>
             </thead>
             <tbody id="device-deletion-rows"></tbody>
         </table>
@@ -1891,7 +1891,10 @@ async function loadDeviceDeletionRecords(page) {
         for (const record of rows) {
             const row = document.createElement('tr');
             const venue = [record.bind_site, record.venue_name].filter(Boolean).join(' - ');
-            for (const value of [record.serial_number, record.device_name, venue, record.operator_name, record.deleted_at]) {
+            const restore = record.restored_at
+                ? ['已恢复', record.restored_at, record.restored_by_name].filter(Boolean).join(' · ')
+                : '已删除';
+            for (const value of [record.serial_number, record.device_name, venue, record.operator_name, record.deleted_at, restore]) {
                 const cell = document.createElement('td');
                 cell.textContent = value || '-';
                 row.appendChild(cell);
