@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../Database.php';
 require_once __DIR__ . '/../RedisHelper.php';
 require_once __DIR__ . '/_pending_image_files.php';
+require_once __DIR__ . '/_voice_room_bg_review.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -9,7 +10,7 @@ header('Cache-Control: no-store');
 $database = new Database();
 
 $session_token = $_COOKIE['session_token'] ?? null;
-if (!$session_token) {
+if (!is_string($session_token) || $session_token === '') {
     echo json_encode(['code' => 1001, 'msg' => '未登录'], JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -139,6 +140,43 @@ if ($skippedCount > 0) {
     }
 }
 
+$voiceCountForLegacyReminders = 0;
+try {
+    $voiceReviewUser = kwx_voice_bg_user($database, $session_token);
+    if ($voiceReviewUser && kwx_voice_bg_can_direct($voiceReviewUser)) {
+        $voiceReviews = (new KwXVoiceRoomBgReviewStore())->listPending();
+        if (($_GET['include_voice_backgrounds'] ?? '') !== '1') {
+            // 旧版审核页面只会处理场地头像，背景图只计入待审核提醒。
+            $voiceCountForLegacyReminders = count($voiceReviews);
+        } elseif ($voiceReviews) {
+            $venueIds = array_values(array_unique(array_column($voiceReviews, 'venue_id')));
+            $placeholders = implode(', ', array_fill(0, count($venueIds), '?'));
+            $venues = $database->query(
+                "SELECT id, venue_name FROM venues WHERE id IN ($placeholders)",
+                $venueIds
+            );
+            $venueNames = array_column($venues ?: [], 'venue_name', 'id');
+
+            foreach ($voiceReviews as $review) {
+                $venueId = (int)$review['venue_id'];
+                $results[] = [
+                    'id' => $venueId,
+                    'review_id' => $review['review_id'],
+                    'venue_id' => $venueId,
+                    'venue_name' => $venueNames[$venueId] ?? '未知场地',
+                    'image_url' => $review['image_url'],
+                    'image_status' => $review['status'],
+                    'reason' => $review['reason'] ?? '',
+                    'upload_time' => $review['uploaded_at'],
+                    'review_type' => $review['review_type'],
+                ];
+            }
+        }
+    }
+} catch (Throwable $e) {
+    error_log('getPendingImages voice room backgrounds: ' . $e->getMessage());
+}
+
 /**
  * 2. Redis 里的名称 / 描述 / 设备名称审核数量，保留你原来的逻辑
  */
@@ -198,7 +236,7 @@ $total = $nameCount + $descCount + $deviceCount;
 echo json_encode([
     'code' => 0,
     'msg' => '获取成功',
-    'count' => count($results) + $total,
+    'count' => count($results) + $voiceCountForLegacyReminders + $total,
     'image_count' => count($results),
     'name_count' => $nameCount,
     'desc_count' => $descCount,

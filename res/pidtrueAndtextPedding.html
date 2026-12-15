@@ -739,41 +739,54 @@ async function deletePendingReviewImage(venueId, imageUrl) {
         window.addEventListener('load', loadPendingImages);
 
 function loadPendingImages() {
-    fetch('/api/venue/getPendingImages.php')
+    fetch('/api/venue/getPendingImages.php?include_voice_backgrounds=1')
         .then(res => res.json())
         .then(data => {
             const container = document.getElementById('image-list');
             const loading = document.getElementById('loading');
             loading.style.display = 'none';
+            container.innerHTML = '';
 
             if (data.code === 0 && Array.isArray(data.data) && data.data.length > 0) {
                 container.style.display = 'block';
-                 data.data.sort((a, b) => new Date(b.upload_time) - new Date(a.upload_time));
+                data.data.sort((a, b) => new Date(b.upload_time) - new Date(a.upload_time));
                 data.data.forEach(item => {
+                    const venueId = Number(item.venue_id || item.id);
+                    const isVoiceBackground = item.review_type === 'voice_room_background';
+                    const imageType = isVoiceBackground ? '语音房背景图' : '场地头像';
+                    if (!Number.isSafeInteger(venueId) || venueId < 1) return;
+
                     const card = document.createElement('div');
                     card.className = 'venue-card';
                     const imageUrl = resolvePendingImageUrl(item.image_url);
                     card.innerHTML = `
-                    <img src="${escapeHtmlAttribute(imageUrl)}" class="venue-img" alt="待审核图片">
+                        <img src="${escapeHtmlAttribute(imageUrl)}" class="venue-img" alt="待审核${imageType}">
                         <div class="venue-info">
-                            <span class="venue-name">${item.venue_name}</span>
-                            <span>场地ID: ${item.id}</span>
-                            <span>状态: ${item.image_status}</span>
-                            <span>上传时间: ${item.upload_time}</span>
+                            <span class="venue-name">${escapeHtmlAttribute(item.venue_name)}</span>
+                            <span>场地ID: ${venueId}</span>
+                            <span>审核类型: ${imageType}</span>
+                            <span>状态: ${escapeHtmlAttribute(item.image_status)}</span>
+                            <span>上传时间: ${escapeHtmlAttribute(item.upload_time)}</span>
                         </div>
                         <div class="venue-actions">
-                            <button class="edit-btn" onclick="approveImage(${item.id})">审核通过</button>
-                            <button class="edit-btn" style="background-color:#f44336" onclick="rejectImage(${item.id})">拒绝</button>
+                            <button type="button" class="edit-btn" data-image-action="approve"${isVoiceBackground ? '' : ` onclick="approveImage(${venueId})"`}>审核通过</button>
+                            <button type="button" class="edit-btn danger" data-image-action="reject"${isVoiceBackground ? '' : ` onclick="rejectImage(${venueId})"`}>拒绝</button>
                         </div>
                     `;
 
                     card.querySelector('.venue-img').addEventListener('click', () => showModal(imageUrl));
+                    if (isVoiceBackground) {
+                        card.querySelectorAll('[data-image-action]').forEach(button => {
+                            button.addEventListener('click', () => {
+                                reviewVoiceRoomBackground(item, button.dataset.imageAction, card);
+                            });
+                        });
+                    }
 
                     container.appendChild(card);
                 });
                 markAuditLoaded('image');
             } else {
-                container.innerHTML = '';
                 container.style.display = 'none';
                 markAuditLoaded('image');
             }
@@ -785,6 +798,51 @@ function loadPendingImages() {
             updateGlobalAuditState();
             console.error('加载失败：', error);
         });
+}
+
+async function reviewVoiceRoomBackground(item, action, card) {
+    if (!item.review_id) {
+        alert('未找到审核记录，请刷新页面后重试');
+        return;
+    }
+
+    let reason = '';
+    if (action === 'approve') {
+        if (!confirm('确认通过审核并更新该场地的语音房背景图？')) return;
+    } else {
+        const input = prompt('请输入拒绝原因：', '内容不适宜');
+        if (input === null) return;
+        reason = input.trim();
+        if (!reason) {
+            alert('请填写拒绝原因');
+            return;
+        }
+    }
+
+    const buttons = card.querySelectorAll('[data-image-action]');
+    buttons.forEach(button => { button.disabled = true; });
+    try {
+        const response = await fetch('/api/venue/reviewVoiceRoomBg.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                venue_id: Number(item.venue_id || item.id),
+                review_id: item.review_id,
+                action,
+                reason
+            })
+        });
+        const result = await readJsonResponse(response, '语音房背景图审核');
+        if (Number(result.code) !== 0) {
+            throw new Error(result.msg || '审核状态更新失败');
+        }
+        alert(result.msg || '审核完成');
+        location.reload();
+    } catch (error) {
+        alert('语音房背景图审核失败：' + error.message);
+    } finally {
+        buttons.forEach(button => { button.disabled = false; });
+    }
 }
 
 // async function approveImage(venueId) {

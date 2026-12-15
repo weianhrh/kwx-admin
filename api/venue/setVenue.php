@@ -113,6 +113,35 @@ if (!venue_scope_can_access($database, $user[0], (int)$venue_id)) {
     exit;
 }
 
+$voiceRoomBgUrl = null;
+if (array_key_exists('voice_room_bg_url', $data)) {
+    require_once __DIR__ . '/_voice_room_bg_review.php';
+
+    try {
+        $backgroundEditor = kwx_voice_bg_user($database, $session_token);
+    } catch (Throwable $e) {
+        error_log('setVenue voice room background authorization failed: ' . $e->getMessage());
+        echo json_encode(['code' => 1500, 'msg' => '暂时无法校验语音房背景图编辑权限'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if (!$backgroundEditor || !kwx_voice_bg_can_direct($backgroundEditor)) {
+        echo json_encode(['code' => 1014, 'msg' => '当前账号须在场地管理提交语音房背景图审核'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    $voiceRoomBgUrl = is_string($data['voice_room_bg_url']) ? trim($data['voice_room_bg_url']) : null;
+    if ($voiceRoomBgUrl === null || mb_strlen($voiceRoomBgUrl, 'UTF-8') > 255
+        || ($voiceRoomBgUrl !== '' && (
+            !preg_match('~^https?://~i', $voiceRoomBgUrl)
+            || !parse_url($voiceRoomBgUrl, PHP_URL_HOST)
+            || preg_match('/[\x00-\x20\x7f]/', $voiceRoomBgUrl)
+            || strpos($voiceRoomBgUrl, '\\') !== false
+        ))) {
+        echo json_encode(['code' => 1006, 'msg' => '请输入有效的 HTTP 或 HTTPS 图片链接，最多 255 个字符'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+}
+
 if (array_key_exists('venue_description', $data)) {
     if (!in_array($role_id, [1, 2, 3, 4], true) || !is_string($data['venue_description'])) {
         descReviewReply(1003, '无权修改描述或描述格式无效');
@@ -557,21 +586,9 @@ if (array_key_exists('voice_room_scene_type', $data)) {
     $updates[] = 'voice_room_scene_type = ?';
     $params[]  = $voice_room_scene_type;
 }
-// voice_room_bg_url：仅 role_id=1 / 2 可修改
-if (array_key_exists('voice_room_bg_url', $data)) {
-    if (!in_array((int)$role_id, [1, 2], true)) {
-        echo json_encode([
-            'code' => 1014,
-            'msg'  => '仅 role_id=1 或 2 可修改 voice_room_bg_url',
-            'data' => []
-        ], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-
-    $voice_room_bg_url = trim((string)$data['voice_room_bg_url']);
-
+if ($voiceRoomBgUrl !== null) {
     $updates[] = 'voice_room_bg_url = ?';
-    $params[]  = $voice_room_bg_url;
+    $params[] = $voiceRoomBgUrl;
 }
 // ========== “营业中”收入校验（仅当本次提交真的要改为营业中）==========
 // if ($will_check_income && (int)$role_id === 3) {

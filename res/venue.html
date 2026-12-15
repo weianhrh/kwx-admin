@@ -1668,6 +1668,15 @@ body.role-3 .venue-cover-card {
 
 }
 
+.voice-bg-line .mini-btn[hidden] {
+  display: none !important;
+}
+
+.voice-bg-line .mini-btn:disabled {
+  cursor: default;
+  opacity: .55;
+}
+
   </style>
 
 </head>
@@ -1712,7 +1721,120 @@ body.role-3 .venue-cover-card {
 
     let hasUploaded = false;
 
+    let voiceRoomBgStatus = null;
+    let voiceRoomBgUploading = false;
 
+
+
+    function renderVoiceRoomBg() {
+      if (!voiceRoomBgStatus || !document.getElementById('voice-bg-card')) return;
+
+      const status = voiceRoomBgStatus;
+      const direct = status.mode === 'direct';
+      const blocked = Boolean(status.blocked_reason);
+      const review = status.review || {};
+      const input = document.getElementById('voice-bg-url');
+      const uploadButton = document.getElementById('voice-bg-upload');
+      const message = document.getElementById('voice-bg-status');
+
+      input.readOnly = !IS_EDITING || !direct || voiceRoomBgUploading || blocked;
+      uploadButton.hidden = !IS_EDITING;
+      uploadButton.disabled = !IS_EDITING || voiceRoomBgUploading || blocked ||
+        status.can_upload === false || (!direct && review.status === 'pending');
+      uploadButton.textContent = voiceRoomBgUploading ? '正在上传…' : '上传图片';
+      message.hidden = !IS_EDITING;
+      if (!IS_EDITING) return;
+
+      if (blocked) {
+        message.textContent = status.blocked_reason;
+        return;
+      }
+
+      if (direct) {
+        message.textContent = '上传图片或填写链接后，点「保存」生效。';
+        return;
+      }
+
+      const until = status.cooldown && status.cooldown.until_iso;
+      let tip = '上传后自动提交图文审核，通过后更换背景图。';
+      if (review.status === 'pending') tip = '背景图审核中。';
+      if (review.status === 'approved') tip = '审核已通过，新背景图已生效。';
+      if (review.status === 'rejected') tip = `审核未通过${review.reason ? `：${review.reason}` : '。'}`;
+      if (status.can_upload === false && until) tip += ` 下次可上传时间 ${until}。`;
+      message.textContent = tip;
+    }
+
+    async function loadVoiceRoomBg(venueId) {
+      const card = document.getElementById('voice-bg-card');
+      if (!card) return;
+
+      try {
+        const response = await fetch(`/api/venue/getVoiceRoomBgReviewStatus.php?id=${encodeURIComponent(venueId)}`, {cache: 'no-store'});
+        const result = await parseJsonResponse(response, 'getVoiceRoomBgReviewStatus.php');
+        if (!card.isConnected) return;
+        if (Number(result.code) !== 0 || !['direct', 'review'].includes(result.data && result.data.mode)) {
+          throw new Error(result.msg || '无法获取背景图设置');
+        }
+
+        voiceRoomBgStatus = result.data;
+        document.getElementById('voice-bg-url').value = result.data.current_url || '';
+        renderVoiceRoomBg();
+      } catch (error) {
+        if (!card.isConnected) return;
+        const message = document.getElementById('voice-bg-status');
+        message.hidden = false;
+        message.textContent = `${error.message}。请刷新页面重试。`;
+      }
+    }
+
+    async function uploadVoiceRoomBg(event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file || !IS_EDITING || !voiceRoomBgStatus || voiceRoomBgUploading || document.getElementById('voice-bg-upload').disabled) return;
+
+      if (file.type && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        alert('仅支持 JPG、PNG、WEBP 图片');
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        alert('图片大小不能超过 5 MB');
+        return;
+      }
+
+      const card = document.getElementById('voice-bg-card');
+      const venueId = window.CURRENT_VENUE.id;
+      const direct = voiceRoomBgStatus.mode === 'direct';
+      const form = new FormData();
+      form.append('id', venueId);
+      form.append('image', file);
+      voiceRoomBgUploading = true;
+      renderVoiceRoomBg();
+
+      try {
+        const response = await fetch('/api/venue/uploadVoiceRoomBg.php', {method: 'POST', body: form});
+        const result = await parseJsonResponse(response, 'uploadVoiceRoomBg.php');
+        if (!card.isConnected) return;
+        if (Number(result.code) !== 0) throw new Error(result.msg || '上传失败');
+
+        if (direct) {
+          if (!result.data || !result.data.url) throw new Error('上传结果缺少图片链接');
+          document.getElementById('voice-bg-url').value = result.data.url;
+        } else {
+          voiceRoomBgStatus.can_upload = false;
+          voiceRoomBgStatus.review = (result.data && result.data.review) || {status: 'pending'};
+        }
+
+        renderVoiceRoomBg();
+        if (!direct) await loadVoiceRoomBg(venueId);
+      } catch (error) {
+        if (!card.isConnected) return;
+        alert(error.message || '上传失败，请重试');
+        if (!direct) await loadVoiceRoomBg(venueId);
+      } finally {
+        voiceRoomBgUploading = false;
+        if (card.isConnected) renderVoiceRoomBg();
+      }
+    }
 
     // ================= 工具函数 =================
 
@@ -2547,6 +2669,8 @@ function renderLocksUI() {
 
             displayVenueInfo(venue);
 
+            loadVoiceRoomBg(venue.id);
+
             loadLocks(venueId);
 
             loadLiveBanStatus(venueId);
@@ -2883,7 +3007,20 @@ function renderLocksUI() {
 
 
 
-          <!-- 语音房与主播房间 ID 配置已从当前页面隐藏，后续重做后再接入。 -->
+          <section id="voice-bg-card" class="glass-pane panel setting-card">
+            <div class="setting-head">
+              <div class="setting-title"><span class="setting-icon"><i class="fas fa-microphone"></i></span>语音房</div>
+            </div>
+            <div class="setting-field">
+              <label for="voice-bg-url" class="label">语音房背景图</label>
+              <div class="voice-bg-line">
+                <input id="voice-bg-url" class="edit-input" type="url" placeholder="暂无背景图链接" readonly>
+                <button id="voice-bg-upload" class="mini-btn" type="button" onclick="document.getElementById('voice-bg-file').click()" hidden disabled>上传图片</button>
+                <input id="voice-bg-file" type="file" accept="image/jpeg,image/png,image/webp" onchange="uploadVoiceRoomBg(event)" hidden>
+              </div>
+              <div id="voice-bg-status" class="hint" role="status" hidden></div>
+            </div>
+          </section>
 
 
 
@@ -3025,11 +3162,16 @@ function renderLocksUI() {
 
       }
 
+      c.querySelectorAll('input, select, textarea').forEach(input => {
+        input.dataset.originalValue = input.value.trim();
+      });
+
 
 
       // 暴露当前场地对象
 
       window.CURRENT_VENUE = venue;
+      voiceRoomBgStatus = null;
 
 
 
@@ -3321,6 +3463,7 @@ function clearVenueLock(type) {
 
       document.querySelectorAll('.edit-control').forEach(el => el.disabled = false);
       applyDescriptionPermission();
+      renderVoiceRoomBg();
 
 
 
@@ -3370,23 +3513,37 @@ function clearVenueLock(type) {
 
 function saveChanges() {
 
+  if (voiceRoomBgUploading) {
+    alert('请等待背景图上传完成后再保存');
+    return;
+  }
+
+  const nameInput = document.getElementById('venue-name-input');
+  const statusSelect = document.getElementById('status-select');
   const payload = {
-
     id: window.CURRENT_VENUE.id,
-
-    venue_name: document.getElementById('venue-name-input').value.trim(),
-
-    venue_status: document.getElementById('status-select').value
-
+    venue_name: nameInput.value.trim(),
+    venue_status: statusSelect.value
   };
 
 const venue = window.CURRENT_VENUE;
+if (voiceRoomBgStatus && voiceRoomBgStatus.mode === 'direct' && !voiceRoomBgStatus.blocked_reason) {
+  const imageUrl = document.getElementById('voice-bg-url').value.trim();
+  if (imageUrl !== String(voiceRoomBgStatus.current_url || '').trim()) {
+    payload.voice_room_bg_url = imageUrl;
+  }
+}
+const changingVoiceRoomBg = Object.prototype.hasOwnProperty.call(payload, 'voice_room_bg_url');
+const includeField = input => !changingVoiceRoomBg || input.value.trim() !== input.dataset.originalValue;
 const descriptionInput = document.getElementById('venue-description-input');
 const descriptionChanged = descriptionInput && !descriptionInput.disabled &&
   descriptionInput.value.trim() !== String(venue.venue_description || '').trim();
 if (descriptionChanged) payload.venue_description = descriptionInput.value.trim();
 const submittingForReview = descriptionChanged && (ROLE_ID === 3 || ROLE_ID === 4);
-if (submittingForReview) {
+if (changingVoiceRoomBg) {
+  if (!includeField(statusSelect)) delete payload.venue_status;
+  if (!includeField(nameInput)) delete payload.venue_name;
+} else if (submittingForReview) {
   if (payload.venue_status === venue.venue_status) delete payload.venue_status;
   if (payload.venue_name === String(venue.venue_name || '').trim()) delete payload.venue_name;
 }
@@ -3395,7 +3552,7 @@ if (ROLE_ID === 1 || ROLE_ID === 2 || ROLE_ID === 3) {
 
   const venueSubtitleInput = document.getElementById('venue-subtitle-input');
 
-  if (venueSubtitleInput && (!submittingForReview || venueSubtitleInput.value.trim() !== String(venue.venue_subtitle || '').trim())) {
+  if (venueSubtitleInput && includeField(venueSubtitleInput) && (!submittingForReview || venueSubtitleInput.value.trim() !== String(venue.venue_subtitle || '').trim())) {
     const venueSubtitle = venueSubtitleInput.value.trim();
 
     if (!/^\d{4}$/.test(venueSubtitle)) {
@@ -3410,7 +3567,7 @@ if (ROLE_ID === 1 || ROLE_ID === 2 || ROLE_ID === 3) {
 
   const venueUniqueSubtitleInput = document.getElementById('venue-unique-subtitle-input');
 
-  if (venueUniqueSubtitleInput && (!submittingForReview || venueUniqueSubtitleInput.value.trim() !== String(venue.venue_unique_subtitle || '').trim())) {
+  if (venueUniqueSubtitleInput && includeField(venueUniqueSubtitleInput) && (!submittingForReview || venueUniqueSubtitleInput.value.trim() !== String(venue.venue_unique_subtitle || '').trim())) {
     const venueUniqueSubtitle = venueUniqueSubtitleInput.value.trim();
 
     if (!/^\d{4}$/.test(venueUniqueSubtitle)) {
@@ -3426,7 +3583,7 @@ if (ROLE_ID === 1 || ROLE_ID === 2 || ROLE_ID === 3) {
 if (ROLE_ID === 1 || ROLE_ID === 2) {
   const zegoAppIdSelect = document.getElementById('zego-appid-select');
 
-  if (zegoAppIdSelect) {
+  if (zegoAppIdSelect && includeField(zegoAppIdSelect)) {
 
     if (!['1847604878', '141962251'].includes(zegoAppIdSelect.value)) {
 
@@ -3444,7 +3601,7 @@ if (ROLE_ID === 1 || ROLE_ID === 2) {
 
   const drVenueIdInput = document.getElementById('dr-venue-id-input');
 
-  if (drVenueIdInput) {
+  if (drVenueIdInput && includeField(drVenueIdInput)) {
 
     const drVenueIdRaw = drVenueIdInput.value.trim();
 
@@ -3488,11 +3645,13 @@ if (ROLE_ID === 1 || ROLE_ID === 2) {
 
 }
 
-  const st = document.getElementById('start-time').value;
-
-  const et = document.getElementById('end-time').value;
-
-  if (st && et && (!submittingForReview || (st + '-' + et) !== venue.start_time)) payload.start_time = `${st}-${et}`;
+  const startTimeInput = document.getElementById('start-time');
+  const endTimeInput = document.getElementById('end-time');
+  const st = startTimeInput.value;
+  const et = endTimeInput.value;
+  if (st && et && (includeField(startTimeInput) || includeField(endTimeInput)) && (!submittingForReview || (st + '-' + et) !== venue.start_time)) {
+    payload.start_time = `${st}-${et}`;
+  }
 
 
 
@@ -3512,10 +3671,12 @@ if (ROLE_ID === 1 || ROLE_ID === 2) {
 
   if (canEditLive) {
 
-    const showLive = document.getElementById('show-live-stream-select').value;
-    const liveUrl = document.getElementById('live-stream-input').value.trim();
-    if (!submittingForReview || Number(showLive) !== Number(venue.show_live_stream)) payload.show_live_stream = showLive;
-    if (!submittingForReview || liveUrl !== String(venue.live_stream_url || '').trim()) payload.live_stream_url = liveUrl;
+    const showLiveSelect = document.getElementById('show-live-stream-select');
+    const liveUrlInput = document.getElementById('live-stream-input');
+    const showLive = showLiveSelect.value;
+    const liveUrl = liveUrlInput.value.trim();
+    if (includeField(showLiveSelect) && (!submittingForReview || Number(showLive) !== Number(venue.show_live_stream))) payload.show_live_stream = showLive;
+    if (includeField(liveUrlInput) && (!submittingForReview || liveUrl !== String(venue.live_stream_url || '').trim())) payload.live_stream_url = liveUrl;
 
   }
 
@@ -3536,6 +3697,8 @@ if (ROLE_ID === 1 || ROLE_ID === 2) {
   .then(res => {
 
     if (res.code === 0 || res.code === 1008) {
+      IS_EDITING = false;
+      renderVoiceRoomBg();
 
       alert(res.msg || '保存成功');
 
@@ -3567,9 +3730,7 @@ if (ROLE_ID === 1 || ROLE_ID === 2) {
 
   })
 
-  .catch(e => { console.error(e); alert('保存失败，请稍后重试'); })
-
-  .finally(() => { IS_EDITING = false; });
+  .catch(e => { console.error(e); alert('保存失败，请稍后重试'); });
 
 }
 

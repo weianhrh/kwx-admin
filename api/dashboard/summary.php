@@ -8,6 +8,7 @@ require_once __DIR__ . '/../promotion/PromotionFeature.php';
 require_once __DIR__ . '/../venue/venue_subtitle_search_scope.php';
 require_once __DIR__ . '/../RedisHelper.php';
 require_once __DIR__ . '/../venue/_pending_image_files.php';
+require_once __DIR__ . '/../venue/_voice_room_bg_review.php';
 
 auth_json_headers();
 auth_handle_options();
@@ -21,7 +22,7 @@ function dashboard_scalar(Database $db, string $sql, array $params, string $fiel
     return $rows[0][$field];
 }
 
-function dashboard_count_pending_images(Database $db): int
+function dashboard_count_pending_images(Database $db, string $token): int
 {
     // 与 getPendingImages.php 共用原图判断：数据库 pending 且本地原图有效才计数。
     // 仅检查数据库对应文件，不扫描目录，不修改审核记录。
@@ -39,6 +40,15 @@ function dashboard_count_pending_images(Database $db): int
                 $imageCount++;
             }
         }
+    }
+
+    try {
+        $voiceReviewUser = kwx_voice_bg_user($db, $token);
+        if ($voiceReviewUser && kwx_voice_bg_can_direct($voiceReviewUser)) {
+            $imageCount += count((new KwXVoiceRoomBgReviewStore())->listPending());
+        }
+    } catch (Throwable $e) {
+        error_log('dashboard voice room background count: ' . $e->getMessage());
     }
 
     // 图文审核总数还包括场地名称、描述、设备名称/分享名称。
@@ -393,7 +403,7 @@ if (in_array($roleId, [1, 2], true)) {
     ", [], 'total', 0);
 }
 
-$pendingImages = in_array($roleId, [1, 2], true) ? dashboard_count_pending_images($db) : 0;
+$pendingImages = in_array($roleId, [1, 2], true) ? dashboard_count_pending_images($db, $token) : 0;
 
 $db->close();
 
