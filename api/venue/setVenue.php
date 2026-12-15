@@ -62,6 +62,7 @@ if (!is_string($session_token) || $session_token === '') {
 $data = json_decode(file_get_contents('php://input'), true);
 $data = is_array($data) ? $data : [];
 $quickStatusChange = array_key_exists('expected_venue_status', $data);
+$energyGiftRatioChange = array_key_exists('energy_gift_ratio', $data);
 
 if ($quickStatusChange) {
     require_once __DIR__ . '/../auth/_common.php';
@@ -80,7 +81,7 @@ if ($quickStatusChange) {
 
 // 允许部分更新，不强制要求一定带 venue_name
 $sql  = "SELECT id, uid, role_id, venue_id FROM admin_users WHERE session_token = ?";
-if ($quickStatusChange && venue_scope_has_column($database, 'admin_users', 'session_expires')) {
+if (($quickStatusChange || $energyGiftRatioChange) && venue_scope_has_column($database, 'admin_users', 'session_expires')) {
     $sql .= ' AND session_expires > NOW()';
 }
 $user = $database->query($sql, [$session_token]);
@@ -103,6 +104,13 @@ if ($quickStatusChange) {
     }
 }
 
+// 场地赠送比例的修改必须显式指定场地，防止多场地账号误写默认场地。
+if ($energyGiftRatioChange && (!isset($data['id']) || (!is_int($data['id'])
+    && !(is_string($data['id']) && ctype_digit($data['id']))))) {
+    echo json_encode(['code' => 1002, 'msg' => '缺少场地ID', 'data' => []], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 $venue_id = filter_var($venue_id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 if (!$venue_id) {
     echo json_encode(['code' => 1002, 'msg' => '缺少场地ID', 'data' => []], JSON_UNESCAPED_UNICODE);
@@ -111,6 +119,31 @@ if (!$venue_id) {
 if (!venue_scope_can_access($database, $user[0], (int)$venue_id)) {
     echo json_encode(['code' => 1003, 'msg' => '权限不足，无法修改该场地', 'data' => []], JSON_UNESCAPED_UNICODE);
     exit;
+}
+
+// 在审核、封禁等可能产生副作用的逻辑前校验比例。
+if ($energyGiftRatioChange) {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'
+        || stripos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== 0) {
+        echo json_encode(['code' => 1006, 'msg' => '请通过 POST JSON 请求修改能量赠送比例', 'data' => []], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if (!in_array($role_id, [1, 2, 3], true)
+        || ($role_id === 3 && !kwx_mcn_user_context($database, $user[0]))) {
+        echo json_encode(['code' => 1003, 'msg' => '无权修改场地能量赠送比例', 'data' => []], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $rawRatio = $data['energy_gift_ratio'];
+    if ((!is_int($rawRatio) && !(is_string($rawRatio) && preg_match('/^(?:0|[1-9][0-9]{0,2})$/D', $rawRatio)))
+        || (int)$rawRatio < 0 || (int)$rawRatio > 100) {
+        echo json_encode(['code' => 1006, 'msg' => '能量赠送比例必须是0～100的整数', 'data' => []], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if (!venue_scope_has_column($database, 'venues', 'energy_gift_ratio')) {
+        echo json_encode(['code' => 1006, 'msg' => '数据库尚未配置场地能量赠送比例字段，请联系管理员', 'data' => []], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $data['energy_gift_ratio'] = (int)$rawRatio;
 }
 
 $voiceRoomBgUrl = null;
@@ -313,6 +346,12 @@ $allowed_status = ['营业中','休息中','建设中'];
 // 只在前端真的传了这些键时才更新
 $updates = [];
 $params  = [];
+
+// 仅在明确传入且通过权限/取值校验时更新比例，不影响其它场地设置。
+if ($energyGiftRatioChange) {
+    $updates[] = 'energy_gift_ratio = ?';
+    $params[] = $data['energy_gift_ratio'];
+}
 
 // 场地副标题：role_id=1/2/3 可修改；必须是四位纯数字，允许与其他场地重复
 if (array_key_exists('venue_subtitle', $data)) {

@@ -1677,6 +1677,136 @@ body.role-3 .venue-cover-card {
   opacity: .55;
 }
 
+/* 场地级套餐能量赠送比例：独立保存，不影响场地其它编辑项 */
+.energy-gift-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.energy-gift-input-wrap {
+  position: relative;
+  flex: 0 1 150px;
+  min-width: 110px;
+}
+.energy-gift-input-wrap .edit-input {
+  padding-right: 38px !important;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.energy-gift-input-wrap .edit-input::-webkit-inner-spin-button,
+.energy-gift-input-wrap .edit-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.energy-gift-unit {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 13px;
+  pointer-events: none;
+}
+.energy-gift-controls .mini-btn {
+  width: auto;
+  margin: 0;
+}
+.energy-gift-controls .mini-btn[hidden] {
+  display: none !important;
+}
+.energy-gift-controls .mini-btn:disabled {
+  cursor: default;
+  opacity: .55;
+  transform: none;
+  box-shadow: none;
+}
+.energy-gift-controls .energy-gift-cancel {
+  background: #fff !important;
+  border-color: var(--line-strong) !important;
+  color: var(--muted) !important;
+}
+.energy-gift-example {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+  line-height: 1.6;
+  font-size: 13px;
+}
+.energy-gift-example strong {
+  font-weight: 800;
+}
+.energy-gift-status:empty {
+  display: none;
+}
+.energy-gift-status[data-tone="error"] {
+  color: var(--danger);
+}
+.energy-gift-status[data-tone="success"] {
+  color: var(--primary-dark);
+}
+
+
+/* 桌面端将能量比例 / 语音房背景图合为一行；任一不可见时剩余卡片自动铺满。 */
+.compact-settings-row {
+  display: flex;
+  gap: 14px;
+  align-items: stretch;
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+.compact-settings-row > .setting-card {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 14px;
+  gap: 8px;
+}
+.compact-settings-row .setting-head {
+  margin: 0;
+}
+.compact-settings-row .setting-title {
+  font-size: 15px;
+  gap: 8px;
+}
+.compact-settings-row .setting-icon {
+  width: 30px;
+  height: 30px;
+}
+.compact-settings-row .setting-field {
+  min-width: 0;
+  margin: 0;
+}
+.compact-settings-row .hint {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.energy-gift-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+}
+.compact-settings-row .energy-gift-example {
+  padding: 5px 8px;
+  gap: 2px 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+@media (max-width: 920px) {
+  .compact-settings-row {
+    flex-direction: column;
+  }
+  .compact-settings-row > .setting-card {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+}
+
   </style>
 
 </head>
@@ -1962,6 +2092,7 @@ body.role-3 .venue-cover-card {
 
             applyZegoConfigPermission();
             applyDescriptionPermission();
+            renderEnergyGiftRatio();
 
             syncRole3TopCardHeight();
 
@@ -2657,7 +2788,7 @@ function renderLocksUI() {
 
 
 
-      fetch(url)
+      fetch(url, {cache: 'no-store'})
 
         .then(response => parseJsonResponse(response, 'getVenueList.php'))
 
@@ -2949,6 +3080,49 @@ function renderLocksUI() {
 
         <div class="settings-grid">
 
+          <div class="compact-settings-row">
+            <section id="energy-gift-ratio-card" class="glass-pane panel setting-card" style="display:none;" data-editing="0" data-saving="0">
+              <div class="setting-head">
+                <label class="setting-title" for="energy-gift-ratio-input"><span class="setting-icon"><i class="fas fa-gift"></i></span>能量赠送比例</label>
+              </div>
+              <div class="setting-field">
+                <div class="energy-gift-controls">
+                  <div class="energy-gift-input-wrap">
+                    <input id="energy-gift-ratio-input" class="edit-input" type="number" inputmode="numeric"
+                      min="0" max="100" step="1" aria-describedby="energy-gift-hint energy-gift-example" disabled>
+                    <span class="energy-gift-unit">%</span>
+                  </div>
+                  <button type="button" id="energy-gift-edit-btn" class="mini-btn" onclick="beginEnergyGiftRatioEdit()"><i class="fas fa-pen"></i> 修改</button>
+                  <button type="button" id="energy-gift-save-btn" class="mini-btn" onclick="saveEnergyGiftRatio()" hidden>保存比例</button>
+                  <button type="button" id="energy-gift-cancel-btn" class="mini-btn energy-gift-cancel" onclick="cancelEnergyGiftRatioEdit()" hidden>取消</button>
+                </div>
+                <div class="energy-gift-meta">
+                  <div class="hint" id="energy-gift-hint">套餐充值赠送能量，限填 0–100 整数，0% 不赠送。</div>
+                  <div class="hint energy-gift-status" id="energy-gift-status" role="status" aria-live="polite"></div>
+                </div>
+              </div>
+              <div class="energy-gift-example" id="energy-gift-example">
+                <strong>赠送示例</strong>
+                <span>50分钟 / 100电池套餐</span>
+                <span>赠送比例 10% → <strong>赠送 1 能量</strong></span>
+              </div>
+            </section>
+
+            <section id="voice-bg-card" class="glass-pane panel setting-card">
+              <div class="setting-head">
+                <label class="setting-title" for="voice-bg-url"><span class="setting-icon"><i class="fas fa-microphone"></i></span>语音房背景图</label>
+              </div>
+              <div class="setting-field">
+                <div class="voice-bg-line">
+                  <input id="voice-bg-url" class="edit-input" type="url" placeholder="暂无背景图链接" readonly>
+                  <button id="voice-bg-upload" class="mini-btn" type="button" onclick="document.getElementById('voice-bg-file').click()" hidden disabled>上传图片</button>
+                  <input id="voice-bg-file" type="file" accept="image/jpeg,image/png,image/webp" onchange="uploadVoiceRoomBg(event)" hidden>
+                </div>
+                <div id="voice-bg-status" class="hint" role="status" hidden></div>
+              </div>
+            </section>
+          </div>
+
           <section class="glass-pane panel setting-card live-card">
 
             <div>
@@ -3004,25 +3178,6 @@ function renderLocksUI() {
 </div>
 
           </section>
-
-
-
-          <section id="voice-bg-card" class="glass-pane panel setting-card">
-            <div class="setting-head">
-              <div class="setting-title"><span class="setting-icon"><i class="fas fa-microphone"></i></span>语音房</div>
-            </div>
-            <div class="setting-field">
-              <label for="voice-bg-url" class="label">语音房背景图</label>
-              <div class="voice-bg-line">
-                <input id="voice-bg-url" class="edit-input" type="url" placeholder="暂无背景图链接" readonly>
-                <button id="voice-bg-upload" class="mini-btn" type="button" onclick="document.getElementById('voice-bg-file').click()" hidden disabled>上传图片</button>
-                <input id="voice-bg-file" type="file" accept="image/jpeg,image/png,image/webp" onchange="uploadVoiceRoomBg(event)" hidden>
-              </div>
-              <div id="voice-bg-status" class="hint" role="status" hidden></div>
-            </div>
-          </section>
-
-
 
           <section id="income30dRestrictionCard" class="glass-pane panel setting-card restriction-card" style="display:none;">
 
@@ -3162,6 +3317,13 @@ function renderLocksUI() {
 
       }
 
+      const giftRatioInput = document.getElementById('energy-gift-ratio-input');
+      const rawGiftRatio = venue.energy_gift_ratio;
+      if (Number.isInteger(rawGiftRatio) || (typeof rawGiftRatio === 'string' && /^-?\d+$/.test(rawGiftRatio))) {
+        giftRatioInput.value = String(Number(rawGiftRatio));
+        giftRatioInput.dataset.loaded = '1';
+      }
+
       c.querySelectorAll('input, select, textarea').forEach(input => {
         input.dataset.originalValue = input.value.trim();
       });
@@ -3182,6 +3344,7 @@ function renderLocksUI() {
       document.getElementById('mainEditBtn').style.display = 'inline-block';
 
       document.getElementById('mainSaveBtn').style.display = 'none';
+      renderEnergyGiftRatio();
 
 
 
@@ -3443,6 +3606,114 @@ function clearVenueLock(type) {
         needsReview ? '修改后提交图文审核，通过后对外显示' : '查看当前场地描述';
     }
 
+    function renderEnergyGiftRatio() {
+      const card = document.getElementById('energy-gift-ratio-card');
+      const input = document.getElementById('energy-gift-ratio-input');
+      if (!card || !input) return false;
+      const allowed = [1, 2, 3].includes(ROLE_ID) && input.dataset.loaded === '1';
+      card.style.display = allowed ? '' : 'none';
+      const editing = allowed && card.dataset.editing === '1';
+      const saving = card.dataset.saving === '1';
+      input.disabled = !editing || saving;
+      document.getElementById('energy-gift-edit-btn').hidden = editing;
+      const save = document.getElementById('energy-gift-save-btn');
+      const cancel = document.getElementById('energy-gift-cancel-btn');
+      save.hidden = cancel.hidden = !editing;
+      save.disabled = cancel.disabled = saving;
+      save.textContent = saving ? '保存中…' : '保存比例';
+      return allowed;
+    }
+
+    function setEnergyGiftStatus(message, tone = '') {
+      const status = document.getElementById('energy-gift-status');
+      if (!status) return;
+      status.textContent = message;
+      status.dataset.tone = tone;
+    }
+
+    function beginEnergyGiftRatioEdit() {
+      if (!renderEnergyGiftRatio()) return;
+      const card = document.getElementById('energy-gift-ratio-card');
+      if (card.dataset.saving === '1') return;
+      card.dataset.editing = '1';
+      setEnergyGiftStatus('');
+      renderEnergyGiftRatio();
+      const input = document.getElementById('energy-gift-ratio-input');
+      input.focus();
+      input.select();
+    }
+
+    function cancelEnergyGiftRatioEdit() {
+      if (!renderEnergyGiftRatio()) return;
+      const card = document.getElementById('energy-gift-ratio-card');
+      if (card.dataset.saving === '1') return;
+      const input = document.getElementById('energy-gift-ratio-input');
+      input.value = input.dataset.originalValue;
+      card.dataset.editing = '0';
+      setEnergyGiftStatus('');
+      renderEnergyGiftRatio();
+    }
+
+    async function saveEnergyGiftRatio() {
+      if (!renderEnergyGiftRatio() || !window.CURRENT_VENUE) return;
+      const card = document.getElementById('energy-gift-ratio-card');
+      const input = document.getElementById('energy-gift-ratio-input');
+      if (card.dataset.editing !== '1' || card.dataset.saving === '1') return;
+      const raw = input.value.trim();
+      const ratio = Number(raw);
+      if (!/^\d+$/.test(raw) || !Number.isInteger(ratio) || ratio < 0 || ratio > 100) {
+        setEnergyGiftStatus('请输入 0–100 的整数比例。', 'error');
+        input.focus();
+        return;
+      }
+      if (ratio === Number(input.dataset.originalValue)) {
+        input.value = input.dataset.originalValue;
+        card.dataset.editing = '0';
+        renderEnergyGiftRatio();
+        setEnergyGiftStatus('比例未变更。');
+        return;
+      }
+      const venueId = window.CURRENT_VENUE.id;
+      card.dataset.saving = '1';
+      renderEnergyGiftRatio();
+      setEnergyGiftStatus('');
+      // 单字段更新，避免无关场地字段校验失败或覆盖其它配置
+      try {
+        const response = await fetch('/api/venue/setVenue.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: venueId, energy_gift_ratio: ratio })
+        });
+        const result = await parseJsonResponse(response, 'setVenue.php');
+        if (document.getElementById('energy-gift-ratio-card') !== card) return;
+        if (!result || result.code !== 0) {
+          setEnergyGiftStatus((result && result.msg) || '保存失败，请重试。', 'error');
+          return;
+        }
+        const savedRatio = result.data && result.data.energy_gift_ratio;
+        if (savedRatio == null || Number(savedRatio) !== ratio) {
+          setEnergyGiftStatus('保存结果暂无法确认，请刷新页面核对。', 'error');
+          return;
+        }
+        if (window.CURRENT_VENUE && String(window.CURRENT_VENUE.id) === String(venueId)) {
+          window.CURRENT_VENUE.energy_gift_ratio = ratio;
+        }
+        input.value = input.dataset.originalValue = String(ratio);
+        card.dataset.editing = '0';
+        setEnergyGiftStatus('比例已保存：' + ratio + '%。', 'success');
+      } catch (e) {
+        console.error(e);
+        if (document.getElementById('energy-gift-ratio-card') === card) {
+          setEnergyGiftStatus('保存失败，请稍后重试。', 'error');
+        }
+      } finally {
+        if (document.getElementById('energy-gift-ratio-card') === card) {
+          card.dataset.saving = '0';
+          renderEnergyGiftRatio();
+        }
+      }
+    }
+
     function enableEdit() {
 
     //   alert("因服务器更新维护需将设备重启后方可设置营业!");
@@ -3512,6 +3783,12 @@ function clearVenueLock(type) {
 
 
 function saveChanges() {
+
+  const giftRatioCard = document.getElementById('energy-gift-ratio-card');
+  if (giftRatioCard && (giftRatioCard.dataset.editing === '1' || giftRatioCard.dataset.saving === '1')) {
+    alert('请先保存或取消能量赠送比例的修改');
+    return;
+  }
 
   if (voiceRoomBgUploading) {
     alert('请等待背景图上传完成后再保存');

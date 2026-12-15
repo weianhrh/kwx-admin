@@ -21,14 +21,20 @@ $database = new Database();
 $session_token = $_COOKIE['session_token'] ?? null;
 
 
-if (!$session_token) {
+if (!is_string($session_token) || $session_token === '') {
     logMessage("未提供 session_token，返回登录错误");
     echo json_encode(['code' => 1001, 'msg' => '无有效认证信息，请登录', 'count' => 0, 'data' => []]);
     exit;
 }
 
 // 查询用户权限和绑定场地
-$sql = "SELECT id, role_id, venue_id FROM admin_users WHERE session_token = ?";
+$userFields = 'id, role_id, venue_id';
+if (venue_scope_has_column($database, 'admin_users', 'session_expires')) {
+    $userFields .= ', (session_expires > NOW()) AS ratio_session_valid';
+} else {
+    $userFields .= ', 1 AS ratio_session_valid';
+}
+$sql = "SELECT $userFields FROM admin_users WHERE session_token = ?";
 $user = $database->query($sql, [$session_token]);
 
 if (!$user) {
@@ -50,6 +56,13 @@ logMessage("用户角色: $role_id, 用户绑定场地: $bind_venue_id, 请求 i
 // 构造 SQL 和参数
 $params = [];
 $venueFields = "id, venue_name, venue_subtitle, venue_unique_subtitle, image_url, venue_description, venue_tags, venue_type, event_id, start_time, queue_length, live_stream_url, show_live_stream, venue_status, income_30d_lock, zego_appid";
+// 仅管理员和加盟商读取场地级能量赠送比例；未迁移字段的环境仍可打开原场地页面。
+if (in_array((int)$role_id, [1, 2, 3], true)
+    && (int)($current_user['ratio_session_valid'] ?? 0) === 1
+    && ((int)$role_id !== 3 || kwx_mcn_user_context($database, $current_user))
+    && venue_scope_has_column($database, 'venues', 'energy_gift_ratio')) {
+    $venueFields .= ', energy_gift_ratio';
+}
 $where = [];
 
 if (venue_scope_is_platform_admin($current_user)) {
