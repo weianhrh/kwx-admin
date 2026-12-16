@@ -2177,6 +2177,154 @@
       font-size: 12px;
     }
 
+    /* 提现总览：机构历史收益是可选的独立统计，不混入实时余额。 */
+    .franchise-commission-panel {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+      color: #486169;
+      font-size: 13px;
+    }
+    .franchise-commission-toggle {
+      display: inline-flex;
+      gap: 7px;
+      align-items: center;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .franchise-commission-toggle input {
+      width: 16px;
+      height: 16px;
+      accent-color: #0e8585;
+    }
+    .franchise-commission-result {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+    }
+    .franchise-commission-result[hidden] {
+      display: none;
+    }
+    .franchise-commission-ranges {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .franchise-commission-ranges button {
+      min-height: 30px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 0 10px;
+      color: #486169;
+      background: #fbfcfd;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .franchise-commission-ranges button[aria-pressed="true"] {
+      color: #fff;
+      border-color: #0e8585;
+      background: #0e8585;
+    }
+    .franchise-commission-amount {
+      color: #087c79;
+      font-size: 16px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .franchise-commission-breakdown {
+      display: flex;
+      flex: 1 0 100%;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 8px;
+    }
+    .franchise-commission-breakdown > span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fbfcfd;
+      font-size: 12px;
+    }
+    .franchise-commission-breakdown strong {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .franchise-commission-breakdown .net-base {
+      color: #087c79;
+      border-color: #b5ded7;
+      background: #e8f5f3;
+    }
+    .franchise-commission-breakdown .net-base strong {
+      color: #087c79;
+    }
+    .franchise-commission-warning {
+      flex-basis: 100%;
+      color: #8a5f0a;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .franchise-commission-note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+      flex-basis: 100%;
+    }
+    /* 模拟展示与真实资金分开，不提供任何模拟提现操作。 */
+    .franchise-mcn-demo {
+      flex-basis: 100%;
+      display: grid;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px dashed #d4a24a;
+      border-radius: 8px;
+      color: #865e10;
+      background: #fff9e9;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .franchise-mcn-demo-heading {
+      font-weight: 800;
+    }
+    .franchise-mcn-demo-values {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 16px;
+      align-items: center;
+    }
+    .franchise-mcn-demo-values strong {
+      font-size: 14px;
+      white-space: nowrap;
+      color: #865e10;
+    }
+    .franchise-mcn-demo-caption {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .franchise-mcn-demo-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 12px;
+    }
+    .franchise-mcn-demo-stats div {
+      display: grid;
+      gap: 3px;
+    }
+    .franchise-mcn-demo-stats strong {
+      color: #865e10;
+      font-size: 15px;
+      overflow-wrap: anywhere;
+    }
+
     .subpage-layout {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 320px;
@@ -3911,15 +4059,20 @@
       return descriptions[feature] || moduleDescription(item);
     }
 
-    async function renderFranchiseVenueOverview(item) {
+    async function renderFranchiseVenueOverview(item, commissionOptions) {
       const feature = franchiseFeatureKey(item);
       const moduleKey = franchiseOverviewModuleKey(item);
       const params = new URLSearchParams({ feature: feature });
+      const commissionRange = commissionOptions?.range || 'today';
+      const showCommission = !!commissionOptions?.show;
       if (moduleKey) params.set('module', moduleKey);
+      if (moduleKey === 'withdraw') params.set('commission_range', commissionRange);
 
       document.querySelector('.crumb span').textContent = '加盟商 / 场地总览';
       document.querySelector('.crumb strong').textContent = item.title;
       pageContent.innerHTML = '<section class="subpage"><div class="empty-state">正在加载场地总览...</div></section>';
+      // 忽略已离开该页面或被更新的请求，避免快速切换菜单时旧数据覆盖新页面。
+      const loading = pageContent.firstElementChild;
 
       try {
         const response = await fetch('./api/franchise/venue_feature_overview.php?' + params.toString(), {
@@ -3927,19 +4080,143 @@
           cache: 'no-store'
         });
         const result = await response.json();
+        if (pageContent.firstElementChild !== loading) return;
         if (result.code !== 0) {
           throw new Error(result.msg || 'franchise overview failed');
         }
 
-        pageContent.innerHTML = buildFranchiseVenueOverviewHtml(item, result.data || {});
+        const overview = result.data || {};
+        // 模拟数据存在时默认展开，便于立即测试时间筛选；正常场地保持原有折叠状态。
+        const showCommissionPanel = showCommission || (commissionOptions == null && validFranchiseMcnDemo(overview.mcn_demo));
+        pageContent.innerHTML = buildFranchiseVenueOverviewHtml(item, overview, showCommissionPanel);
+        const panel = pageContent.querySelector('.franchise-commission-panel');
+        if (panel) {
+          const toggle = panel.querySelector('.franchise-commission-toggle input');
+          const resultBox = panel.querySelector('.franchise-commission-result');
+          toggle.addEventListener('change', function() {
+            resultBox.hidden = !toggle.checked;
+          });
+          panel.querySelectorAll('[data-commission-range]').forEach(function(button) {
+            button.addEventListener('click', function() {
+              if (button.dataset.commissionRange !== commissionRange) {
+                renderFranchiseVenueOverview(item, { range: button.dataset.commissionRange, show: true });
+              }
+            });
+          });
+        }
       } catch (error) {
+        if (pageContent.firstElementChild !== loading) return;
         pageContent.innerHTML = '<section class="subpage"><div class="empty-state">场地总览加载失败，请稍后重试。</div></section>';
       }
     }
 
-    function buildFranchiseVenueOverviewHtml(item, data) {
+    function validFranchiseMcnDemo(demo) {
+      return !!demo && typeof demo === 'object' && demo.enabled === true &&
+        Number(demo.venue_id) === 7 && Number(demo.main_venue_id) === 1;
+    }
+
+    function franchiseMcnDemoRangeHtml(demo, rangeName) {
+      if (!validFranchiseMcnDemo(demo)) return '';
+      return '<div class="franchise-mcn-demo" aria-live="polite">' +
+        '<div class="franchise-mcn-demo-heading">7号场地 · 模拟收入统计（非真实资金）</div>' +
+        '<div class="franchise-mcn-demo-values"><span>' + escapeHtml(rangeName) + '模拟净结算收入（未模拟费用）：<strong>' +
+        escapeHtml(formatMoney(demo.income)) + '</strong></span><span>' + escapeHtml(rangeName) +
+        '模拟机构预计收益（10%）：<strong>' + escapeHtml(formatMoney(demo.expected)) + '</strong></span></div>' +
+        '<div>仅用于测试时间筛选和分账展示，不计入真实收入、余额，也不可提现。</div>' +
+        '</div>';
+    }
+
+    function franchiseMcnDemoCardHtml(demo) {
+      if (!validFranchiseMcnDemo(demo)) return '';
+      const rows = [
+        ['模拟总余额', demo.balance],
+        ['模拟结算基数', demo.settlement],
+        ['模拟场地到账（70%）', demo.venue_payout],
+        ['模拟平台扣除（20%）', demo.platform_fee],
+        ['模拟转主场地（10%）', demo.institution]
+      ];
+      return '<div class="franchise-mcn-demo">' +
+        '<div class="franchise-mcn-demo-heading">模拟分账预览（非真实资金）</div>' +
+        '<div class="franchise-mcn-demo-stats">' + rows.map(function(pair) {
+          return '<div><span>' + escapeHtml(pair[0]) + '</span><strong>' +
+            escapeHtml(formatMoney(pair[1])) + '</strong></div>';
+        }).join('') + '</div>' +
+        '<div>模拟机构收益仅演示转入1号场地，不会实际入账或打款。</div>' +
+        '</div>';
+    }
+
+    // 此处不使用旧版 formatMoney 的空值转0规则，也不在前端重算分账。
+    function franchiseCommissionMoney(value) {
+      if (value == null || typeof value === 'boolean' ||
+          (typeof value !== 'number' && typeof value !== 'string') ||
+          (typeof value === 'string' && value.trim() === '') ||
+          !Number.isFinite(Number(value))) return '—';
+      return formatMoney(value);
+    }
+
+    function franchiseCommissionBreakdownHtml(commission) {
+      const breakdown = commission.breakdown;
+      if (!breakdown || typeof breakdown !== 'object' || Array.isArray(breakdown)) {
+        return '<div class="franchise-commission-warning">旧接口统计口径：未提供净结算费用明细，预计收益可能仍按收入直接计算，请同步升级后台接口。</div>';
+      }
+      const available = commission.net_estimate_available === true;
+      const fields = [
+        ['原始收入', breakdown.gross_income],
+        ['退款扣减', breakdown.refund_amount],
+        ['图传费用', breakdown.image_fee_amount],
+        ['语音房费用', breakdown.voice_room_fee_amount],
+        ['净结算基数', available ? breakdown.net_base : null, 'net-base']
+      ];
+      const notes = [];
+      if (Number(breakdown.image_missing_days) > 0) {
+        notes.push('暂无图传日账：' + String(Number(breakdown.image_missing_days)) + ' 个场地日（未计入）');
+      }
+      if (Number(breakdown.refund_unknown_count) > 0) {
+        notes.push('存在 ' + String(Number(breakdown.refund_unknown_count)) + ' 笔有效退款金额未填或异常（未计入）');
+      }
+      if (!available) notes.push('净结算数据暂不可用；实际已转入收益仍可单独核对');
+      return '<div class="franchise-commission-breakdown" aria-label="净结算费用明细">' +
+        fields.map(function(field) {
+          return '<span' + (field[2] ? ' class="' + field[2] + '"' : '') + '>' +
+            escapeHtml(field[0]) + '：<strong>' + escapeHtml(franchiseCommissionMoney(field[1])) + '</strong></span>';
+        }).join('') +
+        '</div>' +
+        (notes.length ? '<div class="franchise-commission-warning">' + escapeHtml(notes.join('；')) + '</div>' : '');
+    }
+
+    function franchiseCommissionPanelHtml(commission, showCommission, demo) {
+      if (!commission || typeof commission !== 'object') return '';
+      const rangeNames = { today: '今天', yesterday: '昨天', week: '本周', month: '本月' };
+      const range = Object.prototype.hasOwnProperty.call(rangeNames, commission.range) ? commission.range : 'today';
+      const hasBreakdown = !!commission.breakdown && typeof commission.breakdown === 'object' && !Array.isArray(commission.breakdown);
+      const estimateLabel = hasBreakdown ? '机构预计收益（净结算 × 10%）' : '机构预计收益（旧口径）';
+      const estimate = hasBreakdown && commission.net_estimate_available !== true ? null : commission.amount;
+      return '<div class="franchise-commission-panel">' +
+        '<label class="franchise-commission-toggle"><input type="checkbox"' + (showCommission ? ' checked' : '') + '> 展示机构收益（10%）' + (commission.test ? ' · 测试机构' : '') + '</label>' +
+        '<div class="franchise-commission-result"' + (showCommission ? '' : ' hidden') + '>' +
+        '<div class="franchise-commission-ranges" role="group" aria-label="机构收益统计时间">' +
+        Object.entries(rangeNames).map(function(pair) {
+          return '<button type="button" data-commission-range="' + pair[0] + '" aria-pressed="' + (pair[0] === range ? 'true' : 'false') + '">' + pair[1] + '</button>';
+        }).join('') +
+        '</div>' +
+        '<div aria-live="polite">' + rangeNames[range] + (validFranchiseMcnDemo(demo) ? '真实' : '') + estimateLabel + '：<strong class="franchise-commission-amount">' +
+          escapeHtml(franchiseCommissionMoney(estimate)) + '</strong></div>' +
+        (Object.prototype.hasOwnProperty.call(commission, 'credited') ? '<div>期内已转入主场地收益：<strong class="franchise-commission-amount">' + escapeHtml(franchiseCommissionMoney(commission.credited)) + '</strong></div>' : '') +
+        (Object.prototype.hasOwnProperty.call(commission, 'total_credited') ? '<div>累计已转入主场地：<strong class="franchise-commission-amount">' + escapeHtml(franchiseCommissionMoney(commission.total_credited)) + '</strong></div>' : '') +
+        franchiseCommissionBreakdownHtml(commission) +
+        '<small class="franchise-commission-note">' + escapeHtml(commission.basis || '') + '</small>' +
+        franchiseMcnDemoRangeHtml(demo, rangeNames[range]) +
+        '</div>' +
+        '<div class="franchise-commission-note">' + (validFranchiseMcnDemo(demo) ? '真实资金' : '') + '卡片为当前余额全额提现时的分账金额。子场地打款后，机构收益转入主场地' +
+        (commission.beneficiary_venue_id ? '（ID：' + escapeHtml(String(commission.beneficiary_venue_id)) + '）' : '') +
+        '，可通过主场地原提现入口申请，不重复扣除平台费。</div>' +
+        '</div>';
+    }
+
+    function buildFranchiseVenueOverviewHtml(item, data, showCommission) {
       const summary = data.summary || {};
       const venues = Array.isArray(data.venues) ? data.venues : [];
+      const demo = franchiseOverviewModuleKey(item) === 'withdraw' && validFranchiseMcnDemo(data.mcn_demo) ? data.mcn_demo : null;
       const summaryItems = Array.isArray(data.summary_items) && data.summary_items.length
         ? data.summary_items
         : [
@@ -3960,9 +4237,11 @@
           return '<span>' + escapeHtml(meta.label || '') + '：' + escapeHtml(meta.value_text || meta.value || '-') + '</span>';
         }).join('') +
         '</div>' +
+        franchiseCommissionPanelHtml(data.mcn_commission, showCommission, demo) +
         '</div>' +
         (venues.length ? '<div class="franchise-venue-grid">' + venues.map(function(venue) {
-          return franchiseVenueCard(item, venue, data.card_layout || 'layout-4');
+          return franchiseVenueCard(item, venue, data.card_layout || 'layout-4',
+            demo && Number(venue.id) === Number(demo.venue_id) ? demo : null);
         }).join('') + '</div>' : '<div class="empty-state">当前账号暂无可管理场地。</div>') +
         '</section>';
     }
@@ -3978,7 +4257,7 @@
       }).join('') + '</div>';
     }
 
-    function franchiseVenueCard(item, venue, defaultLayout) {
+    function franchiseVenueCard(item, venue, defaultLayout, demo) {
       const status = venue.venue_status || '未设置';
       const statusClass = status === '营业中' ? 'ok' : (status === '休息中' ? 'warn' : 'off');
       const canToggleStatus = item.name === 'franchise-venues' && Number(currentUser?.role_id) === 3 &&
@@ -4010,14 +4289,16 @@
         '<div class="franchise-venue-title"><h3>' + escapeHtml(venue.venue_name || ('场地 ' + venue.id)) + '</h3><span>场地 ID：' + escapeHtml(String(venue.id || '-')) + '</span></div>' +
         statusTag +
         '</div>' +
+        (validFranchiseMcnDemo(demo) ? '<div class="franchise-mcn-demo-caption">真实资金（提现以实际可提现金额为准）</div>' : '') +
         '<div class="franchise-venue-stats ' + escapeHtml(layout) + '">' +
         stats.map(franchiseOverviewStatHtml).join('') +
         '</div>' +
         franchiseOverviewExtraHtml(venue.overview_extra) +
+        franchiseMcnDemoCardHtml(demo) +
         '<div class="franchise-venue-actions">' +
         pricingButton +
         giftButton +
-        '<button class="primary-btn franchise-manage-btn" type="button" data-menu-id="' + escapeHtml(String(item.id)) + '" data-venue-id="' + escapeHtml(String(venue.id)) + '" onclick="openFranchiseVenue(this)">进入' + escapeHtml(item.title) + '</button>' +
+        '<button class="primary-btn franchise-manage-btn" type="button" data-menu-id="' + escapeHtml(String(item.id)) + '" data-venue-id="' + escapeHtml(String(venue.id)) + '" onclick="openFranchiseVenue(this)">' + (validFranchiseMcnDemo(demo) ? '进入真实提现申请' : '进入' + escapeHtml(item.title)) + '</button>' +
         '</div>' +
         '</article>';
     }

@@ -632,12 +632,17 @@ textarea {
                     <div class="summary-card is-primary is-loading" data-summary-key="available_balance">
                         <div class="summary-card-label">可提现</div>
                         <div class="summary-card-value">加载中</div>
-                        <div class="summary-card-note">按各场地配置扣除平台费用及提现手续费</div>
+                        <div class="summary-card-note" id="available-balance-note">按各场地配置扣除平台费用及提现手续费</div>
                     </div>
                     <div class="summary-card is-loading" data-summary-key="platform_deduction_amount">
                         <div class="summary-card-label">平台扣除</div>
                         <div class="summary-card-value">加载中</div>
                         <div class="summary-card-note">参与结算金额按各场地平台扣除比例计算</div>
+                    </div>
+                    <div class="summary-card is-loading" id="institution-commission-card" data-summary-key="institution_commission_amount" hidden>
+                        <div class="summary-card-label">机构收益（10%）</div>
+                        <div class="summary-card-value">加载中</div>
+                        <div class="summary-card-note">当前可结算的机构份额，不含已扣款申请</div>
                     </div>
                     <div class="summary-card is-loading" data-summary-key="withdrawal_fee_amount">
                         <div class="summary-card-label">提现手续费</div>
@@ -918,6 +923,11 @@ textarea {
 
         function displayWithdrawalSummary(summary) {
             const values = summary || {};
+            const hasCommission = values.institution_commission_visible === true;
+            byId('institution-commission-card').hidden = !hasCommission;
+            byId('available-balance-note').textContent = hasCommission
+                ? '扣除平台费用、机构份额和提现手续费后的场地可打款金额'
+                : '按各场地配置扣除平台费用及提现手续费';
             byId('unsettled-voice-fee').textContent = values.unsettled_voice_room_fee == null
                 ? '—' : formatSummaryMoney(values.unsettled_voice_room_fee);
             const scopeElement = document.getElementById('summary-scope');
@@ -934,7 +944,7 @@ textarea {
                 const key = card.dataset.summaryKey;
                 const format = card.dataset.summaryFormat || 'money';
                 const valueElement = card.querySelector('.summary-card-value');
-                const dependsOnFrozen = ['available_balance', 'platform_deduction_amount', 'withdrawal_fee_amount', 'settlement_balance', 'frozen_amount'].includes(key);
+                const dependsOnFrozen = ['available_balance', 'platform_deduction_amount', 'withdrawal_fee_amount', 'institution_commission_amount', 'settlement_balance', 'frozen_amount'].includes(key);
                 const unavailable = (dependsOnFrozen && values.frozen_amount_available === false) || values[key] === null;
                 valueElement.textContent = unavailable ? '--' : formatSummaryValue(values[key], format);
                 if (unavailable) {
@@ -1044,6 +1054,7 @@ function displayWithdrawalRecords(records) {
             <span>退款扣减：${formatSummaryMoney(record.refund_deduct_amount ?? 0)}</span>
             <span>账户扣减总额：${formatSummaryMoney(record.total_debit_amount ?? record.withdrawal_amount)}</span>
             <span>技术服务费：${record.technical_service_fee} 元</span>
+            ${record.institution_commission_amount == null ? '' : `<span>机构收益（10%）：${formatSummaryMoney(record.institution_commission_amount)}</span>`}
             <span>提现手续费：${record.withdrawal_fee} 元</span>
             <span>申请时间：${record.application_time}</span> 
             <span>申请状态：${record.application_status == 0 ? '待处理' : (record.application_status == 1 ? '已处理' : (record.application_status == 2 ? '已打款' : '拒绝'))}</span>
@@ -1054,7 +1065,7 @@ function displayWithdrawalRecords(records) {
             </button>
             
             <button class="action-button" 
-                    onclick="modifyPayoutStatus(${record.id}, ${record.payout_status}, '${encodeURIComponent(record.account_name)}')">
+                    onclick="modifyPayoutStatus(${record.id}, ${record.payout_status}, '${encodeURIComponent(record.account_name)}', ${record.institution_commission_amount != null})">
                 修改打款状态
             </button>
 
@@ -1143,15 +1154,17 @@ function displayWithdrawalRecords(records) {
         }
 
         // 修改打款状态
-        function modifyPayoutStatus(id, currentStatus,encodedName) {
+        function modifyPayoutStatus(id, currentStatus,encodedName, hasCommission = false) {
             const accountName = decodeURIComponent(encodedName); // 还原姓名
             let newStatus = currentStatus === 0 ? 1 : 0;
+            if (hasCommission && newStatus === 1 && !confirm('请确认已完成实际线下打款。确认后系统将同步入账机构收益至主场地，且不能直接改回未打款。是否继续？')) return;
             const url = '/api/pay/modifyPayoutStatus.php';  // 假设的修改状态接口
             const data = { id: id, status: newStatus };
             fetch(url, {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'
+                    'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                    'X-KWX-MCN-Request': '1'
                 },
                 body: new URLSearchParams(data).toString()
             })
@@ -1161,7 +1174,7 @@ function displayWithdrawalRecords(records) {
                         alert(accountName + "的打款状态修改成功");
                         loadWithdrawalRecords(); // 刷新提现记录
                     } else {
-                        alert('打款状态修改失败，请稍后重试');
+                        alert(data.msg || '打款状态修改失败，请稍后重试');
                     }
                 })
                .catch(error => {
@@ -1175,6 +1188,8 @@ function displayWithdrawalRecords(records) {
             if (!recordsForExport.length) return;
             try {
                 const records = recordsForExport;
+                const hasCommission = records.some(record => record.institution_commission_amount != null);
+                const totalCommission = records.reduce((sum, record) => sum + Number(record.institution_commission_amount || 0), 0).toFixed(2);
                 // 计算"实际打款"的总计值
                 const totalActualAmount = records.reduce((sum, record) => sum + parseFloat(record.actual_amount), 0).toFixed(2);
 
@@ -1191,7 +1206,8 @@ function displayWithdrawalRecords(records) {
                     '参与结算金额': `${record.settlement_amount ?? record.withdrawal_amount}`,
                     '退款扣减': `${record.refund_deduct_amount ?? 0}`,
                     '账户扣减总额': `${record.total_debit_amount ?? record.withdrawal_amount}`,
-                    '技术服务费': `${record.technical_service_fee}`, 
+                    '技术服务费': `${record.technical_service_fee}`,
+                    ...(hasCommission ? {'机构收益（10%）': record.institution_commission_amount ?? ''} : {}),
                     '提现手续费': `${record.withdrawal_fee}`, 
                     '申请时间': record.application_time,  
                     '申请状态': record.application_status == 0 ? '待处理' : (record.application_status == 1 ? '已处理' : (record.application_status == 2 ? '已打款' : '拒绝')),
@@ -1213,6 +1229,7 @@ function displayWithdrawalRecords(records) {
                     '退款扣减': '',
                     '账户扣减总额': '',
                     '技术服务费': '',
+                    ...(hasCommission ? {'机构收益（10%）': totalCommission} : {}),
                     '提现手续费': '',
                     '申请时间': '',
                     '申请状态': '',

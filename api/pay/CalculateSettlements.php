@@ -3,6 +3,7 @@ require_once '../Database.php';
 require_once '../lib/venue_scope.php';
 require_once '../lib/kwx_8899_policy.php';
 require_once __DIR__ . '/../lib/voice_room_fee.php';
+require_once __DIR__ . '/../lib/mcn_commission_display.php';
 require_once '../RedisHelper.php';   // ★ 新增
 
 // api/pay/CalculateSettlements.php
@@ -221,6 +222,20 @@ $quote = kwx8899Allocation(
     $deductions,
     $settlement_balance, 0, $platformDeductionRate, $withdrawalFeeRate
 );
+try {
+    $commissionPolicy = kwxMcnCommissionPolicyForVenue($database, (int)$venue_id);
+    $quote = kwxMcnCommissionQuote($quote, $settlement_balance,
+        $platformDeductionRate, $withdrawalFeeRate, $commissionPolicy);
+    $commissionActive = !empty($quote['commission_applied']);
+    if ($commissionActive) {
+        $actualPayoutRate = max(0.0, 1.0 - $platformDeductionRate - $withdrawalFeeRate - 0.10);
+    }
+} catch (Throwable $e) {
+    $database->rollBack();
+    error_log('提现分成额度计算失败: ' . $e->getMessage());
+    echo json_encode(['code' => 500, 'msg' => '暂时无法核对场地提现额度，请稍后重试。'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 $platform_deduction_amount = $quote['technical_fee'];
 $withdrawal_fee_amount = $quote['withdrawal_fee'];
 $available_balance = $quote['actual_amount'];
@@ -344,6 +359,9 @@ $response = [
   'total_refund' => $totalRefund,           // 新增退款金额
   'account_name' => $funds[0]['account_name']
 ];
+if ($commissionActive && kwxMcnCommissionCanSee($user, $commissionPolicy)) {
+    $response['institution_commission_amount'] = $quote['commission_amount'];
+}
 if ($promotion8899 !== null) {
     $response['promotion_8899'] = $promotion8899;
 }

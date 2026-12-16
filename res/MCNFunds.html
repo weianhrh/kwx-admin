@@ -5,6 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MCN机构资金汇总</title>
   <link rel="stylesheet" href="./common/mcn.css">
+  <style>
+    .commission-toggle { display:inline-flex; align-items:center; gap:6px; color:var(--mcn-accent); min-height:38px; padding:0 10px; border:1px solid var(--mcn-line); border-radius:7px; cursor:pointer; white-space:nowrap; }
+    .commission-toggle input { margin:0; width:16px; height:16px; accent-color:var(--mcn-accent); }
+    .commission-stat { border-color:var(--mcn-accent); background:var(--mcn-soft); }
+    #commission-note { margin-top:5px; line-height:1.65; }
+    .commission-breakdown { margin-top:10px; padding:10px 12px; border:1px solid var(--mcn-line); border-radius:8px; background:var(--mcn-soft); }
+    .commission-breakdown[hidden] { display:none; }
+    .commission-breakdown-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px 14px; }
+    .commission-breakdown-cell { min-width:0; }
+    .commission-breakdown-cell span { display:block; color:var(--mcn-muted); font-size:12px; }
+    .commission-breakdown-cell strong { font-size:15px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+    .commission-breakdown-cell.net strong { color:var(--mcn-accent); }
+    .commission-breakdown-warning { margin-top:8px; color:#92400e; font-size:13px; line-height:1.6; }
+    .commission-breakdown-warning[hidden] { display:none; }
+    .commission-toggle[hidden] { display:none; }
+    .demo-toggle { color:#92400e; border-color:#fdba74; background:#fff7ed; }
+    .demo-toggle input { accent-color:#b45309; }
+    .demo-panel { margin-top:14px; padding:12px 14px; border:1px dashed #f59e0b; border-radius:9px; background:#fffbeb; color:#78350f; }
+    .demo-panel[hidden] { display:none; }
+    .demo-panel h2 { font-size:16px; margin:0 0 7px; color:#92400e; }
+    .demo-panel .demo-note { font-size:13px; margin:0 0 12px; line-height:1.6; }
+    .demo-panel .stats { margin:0; }
+    .demo-panel .stat { background:#fff; border-color:#fed7aa; min-width:0; }
+    .demo-panel .stat strong { color:#92400e; }
+  </style>
 </head>
 <body>
 <main>
@@ -20,11 +45,27 @@
         <button type="button" data-range="week" aria-pressed="false">本周</button>
         <button type="button" data-range="month" aria-pressed="false">本月</button>
       </div>
+      <label id="commission-toggle" class="commission-toggle" hidden>
+        <input id="show-commission" type="checkbox"> <span id="commission-label">展示机构收益（10%）</span>
+      </label>
+      <label id="demo-toggle" class="commission-toggle demo-toggle" hidden>
+        <input id="show-demo" type="checkbox" checked> 展示模拟数据
+      </label>
       <button id="refresh" type="button">刷新</button>
     </div>
     <p id="report-status" class="status" role="status"></p>
     <div id="summary" class="stats"></div>
+    <section id="commission-breakdown" class="commission-breakdown" aria-label="预计净结算基数计算明细" hidden>
+      <div id="commission-breakdown-row" class="commission-breakdown-row"></div>
+      <p id="commission-breakdown-warning" class="commission-breakdown-warning" role="status" hidden></p>
+    </section>
+    <p id="commission-note" class="muted" hidden></p>
     <p id="balance-note" class="muted" hidden>账户余额按查询时点显示。提现按申请日期统计，有打款时间的已打款记录按打款日期统计。</p>
+    <section id="demo-panel" class="demo-panel" aria-labelledby="demo-heading" hidden>
+      <h2 id="demo-heading">7号场地模拟数据 · 不入账</h2>
+      <p id="demo-note" class="demo-note"></p>
+      <div id="demo-stats" class="stats"></div>
+    </section>
   </section>
   <section class="card" aria-labelledby="venue-heading">
     <h2 id="venue-heading">关联场地</h2>
@@ -55,7 +96,7 @@ const $ = id => document.getElementById(id);
 const api = '/api/mcn/funds.php';
 const dialog = $('detail');
 const yuan = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
-const money = value => value === null || value === undefined ? '—' : yuan.format(Number(value));
+const money = value => value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? '—' : yuan.format(Number(value));
 const metrics = [
   ['balance', '当前账户余额'], ['driving_income', '期内驾驶消费'], ['booked_income', '期内入账'],
   ['withdrawal_debit', '期内提现扣账'], ['pending', '期内待打款'], ['paid', '期内已打款'], ['unchecked', '期内未核对收益']
@@ -110,18 +151,134 @@ function tableHead(id, headings) {
   $(id).replaceChildren(row);
 }
 
-function renderStats(target, row) {
-  const boxes = metrics.map(([key, name]) => {
+function renderStats(target, row, commission = null) {
+  const entries = metrics.map(([key, name]) => ({name, value: row[key], isCommission: false}));
+  if (commission) {
+    const hasBreakdown = !!commission.breakdown;
+    entries.push({
+      name: hasBreakdown ? '期内预计机构收益（净结算×10%）' : '期内预计机构收益（旧口径参考）',
+      value: commission.net_estimate_available === false ? null : commission.amount,
+      isCommission: true
+    });
+    if (commission.credited !== null && commission.credited !== undefined) {
+      entries.push({name: '期内已划入主场地收益', value: commission.credited, isCommission: true});
+    }
+    if (commission.total_credited !== null && commission.total_credited !== undefined) {
+      entries.push({name: '累计已划入主场地收益', value: commission.total_credited, isCommission: true});
+    }
+  }
+  const boxes = entries.map(item => {
+    const card = document.createElement('div');
+    card.className = item.isCommission ? 'stat commission-stat' : 'stat';
+    const label = document.createElement('span');
+    label.textContent = item.name;
+    const value = document.createElement('strong');
+    value.textContent = money(item.value);
+    card.append(label, value);
+    return card;
+  });
+  $(target).replaceChildren(...boxes);
+}
+
+function renderDemo() {
+  const demo = report?.mcn_demo;
+  const allowed = report?.commission?.test === true
+    && report?.organization?.username === 'hrt123'
+    && Number(report?.organization?.admin_user_id) === 210
+    && demo?.enabled === true && Number(demo?.venue_id) === 7
+    && Number(demo?.main_venue_id) === 1;
+  $('demo-toggle').hidden = !allowed;
+  const visible = allowed && $('show-demo').checked;
+  $('demo-panel').hidden = !visible;
+  $('demo-note').textContent = '';
+  $('demo-stats').replaceChildren();
+  if (!visible) return;
+  $('demo-note').textContent = `所选时间：${windowLabel(report.window)}。模拟资金仅验证展示及70%／20%／10%计算；不会写入真实余额、订单、日结或提现记录，也不可提现。`;
+  const entries = [
+    ['模拟账户余额', demo.balance], ['模拟参与结算金额', demo.settlement],
+    ['模拟场地到账（70%）', demo.venue_payout], ['模拟平台扣除（20%）', demo.platform_fee],
+    ['模拟机构收益（10%，归1号场地）', demo.institution],
+    ['所选时段模拟收入', demo.income], ['所选时段预计机构收益（10%）', demo.expected]
+  ];
+  $('demo-stats').replaceChildren(...entries.map(([name, amount]) => {
     const card = document.createElement('div');
     card.className = 'stat';
     const label = document.createElement('span');
     label.textContent = name;
     const value = document.createElement('strong');
-    value.textContent = money(row[key]);
+    value.textContent = money(amount);
     card.append(label, value);
     return card;
-  });
-  $(target).replaceChildren(...boxes);
+  }));
+}
+
+function renderCommissionBreakdown(commission) {
+  const breakdown = commission?.breakdown;
+  $('commission-breakdown').hidden = !breakdown;
+  $('commission-breakdown-row').replaceChildren();
+  $('commission-breakdown-warning').textContent = '';
+  $('commission-breakdown-warning').hidden = true;
+  if (!breakdown) return;
+  const entries = [
+    ['参与分账收入（扣费前）', breakdown.gross_income],
+    ['减：退款', breakdown.refund_amount],
+    ['减：图传费用', breakdown.image_fee_amount],
+    ['减：语音房费用', breakdown.voice_room_fee_amount],
+    ['预计净结算基数', commission.net_estimate_available === false ? null : breakdown.net_base, true]
+  ];
+  $('commission-breakdown-row').replaceChildren(...entries.map(([name, amount, isNet]) => {
+    const cell = document.createElement('div');
+    cell.className = 'commission-breakdown-cell' + (isNet ? ' net' : '');
+    const label = document.createElement('span');
+    label.textContent = name;
+    const value = document.createElement('strong');
+    value.textContent = money(amount);
+    cell.append(label, value);
+    return cell;
+  }));
+  const warnings = [];
+  const missingDays = Number(breakdown.image_missing_days);
+  const unknownRefunds = Number(breakdown.refund_unknown_count);
+  if (missingDays > 0) warnings.push(`图传费用有 ${missingDays} 个场地日暂无图传日账，尚未计入`);
+  if (unknownRefunds > 0) warnings.push(`有 ${unknownRefunds} 笔有效退款金额未填或异常，尚未计入`);
+  if (commission.net_estimate_available === false) warnings.unshift('费用或收入数据不完整，暂无法计算预计净结算基数及10%收益（—）');
+  if (warnings.length) {
+    $('commission-breakdown-warning').textContent = warnings.join('；') + '。';
+    $('commission-breakdown-warning').hidden = false;
+  }
+}
+
+function renderSummary() {
+  renderDemo();
+  const commission = report?.commission;
+  const showCommission = !!commission && $('show-commission').checked;
+  const hasBreakdown = showCommission && !!commission.breakdown;
+  renderCommissionBreakdown(hasBreakdown ? commission : null);
+  $('commission-note').hidden = !showCommission;
+  const beneficiaryId = Number(commission?.beneficiary_venue_id || 0);
+  const beneficiary = beneficiaryId > 0 ? `主场地（ID：${beneficiaryId}）` : '主场地';
+  const basis = hasBreakdown
+    ? (commission.basis || '按所选时段完成订单收入减退款、图传与语音房费用，逐场地计算非负净结算基数；预计机构收益按净结算基数的10%计算。')
+    : '当前接口为旧统计口径，未提供退款、图传及语音房扣费后的净结算数据；旧口径收益仅供参考，不代表本期可分账收益。';
+  $('commission-note').textContent = showCommission
+    ? `${commission.test ? '测试机构（仅测试场地）。' : (commission.active === false ? '正式机构仅预览，尚未启用真实分账。' : '')}${basis}。${commission.active === false ? '启用后，' : ''}实际机构收益直接划入${beneficiary}原有余额，随该场地原提现流程提取，已划入部分不重复扣平台费。`
+    : '';
+  tableHead('venue-head', ['场地', ...metrics.map(([, label]) => label), ...(hasBreakdown ? ['预计净结算基数'] : []), ...(showCommission ? [hasBreakdown ? '预计机构收益（10%）' : '预计收益（旧口径参考）'] : []), '操作']);
+  $('venue-rows').replaceChildren();
+  if (!report?.organization) return;
+  renderStats('summary', report.totals, showCommission ? commission : null);
+  for (const venue of report.venues) {
+    const row = $('venue-rows').insertRow();
+    textCell(row, `${venue.venue_name || '场地'} · ${venue.id}`);
+    for (const [key] of metrics) textCell(row, money(venue[key]));
+    if (hasBreakdown) textCell(row, money(commission.venue_breakdown?.[venue.id]?.net_base));
+    if (showCommission) textCell(row, money(commission.venues?.[venue.id]));
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.venue = venue.id;
+    button.textContent = '场地明细';
+    row.insertCell().appendChild(button);
+  }
 }
 
 function renderAccounts() {
@@ -147,6 +304,12 @@ async function loadSummary() {
   $('venue-rows').replaceChildren();
   $('summary').replaceChildren();
   $('balance-note').hidden = true;
+  $('commission-note').hidden = true;
+  $('commission-note').textContent = '';
+  renderCommissionBreakdown(null);
+  $('commission-toggle').hidden = true;
+  renderDemo();
+  tableHead('venue-head', ['场地', ...metrics.map(([, label]) => label), '操作']);
   $('refresh').disabled = true;
   $('report-status').textContent = '正在读取机构资金…';
   try {
@@ -162,17 +325,11 @@ async function loadSummary() {
     }
     $('report-status').textContent = `${data.organization.mcn_name} · ${windowLabel(data.window)} · ${data.venues.length} 个场地`;
     $('balance-note').hidden = false;
-    renderStats('summary', data.totals);
-    for (const venue of data.venues) {
-      const row = $('venue-rows').insertRow();
-      textCell(row, `${venue.venue_name || '场地'} · ${venue.id}`);
-      for (const [key] of metrics) textCell(row, money(venue[key]));
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.dataset.venue = venue.id;
-      button.textContent = '场地明细';
-      row.insertCell().appendChild(button);
-    }
+    $('commission-toggle').hidden = !data.commission;
+    $('commission-label').textContent = data.commission?.test ? '展示机构收益（10% · 测试）'
+      : (data.commission?.active === false ? '展示机构收益（10% · 仅预览）' : '展示机构收益（10%）');
+    if (!data.commission) $('show-commission').checked = false;
+    renderSummary();
   } catch (error) {
     if (id === summaryRequest) $('report-status').textContent = error.message || '读取机构资金失败';
   } finally {
@@ -209,7 +366,14 @@ function markButtons(id, key, active) {
 }
 
 $('account-search').addEventListener('input', renderAccounts);
-$('account').addEventListener('change', event => { selectedId = event.target.value; loadSummary(); });
+$('account').addEventListener('change', event => {
+  selectedId = event.target.value;
+  $('show-commission').checked = false;
+  $('show-demo').checked = true;
+  loadSummary();
+});
+$('show-commission').addEventListener('change', renderSummary);
+$('show-demo').addEventListener('change', renderDemo);
 $('refresh').addEventListener('click', loadSummary);
 $('ranges').addEventListener('click', event => {
   const button = event.target.closest('button[data-range]');

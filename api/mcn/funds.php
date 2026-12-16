@@ -2,6 +2,9 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/_common.php';
+require_once __DIR__ . '/../lib/mcn_commission_display.php';
+require_once __DIR__ . '/../lib/mcn_commission_demo.php';
+require_once __DIR__ . '/../lib/mcn_commission_net_report.php';
 
 function kwx_mcn_fund_window(string $range): array
 {
@@ -156,6 +159,19 @@ try {
         $data = kwx_mcn_fund_details($db, $venue, $window, $kind, $page) + ['venue' => $venue];
     } else {
         $data = kwx_mcn_fund_summary($db, $venues, $window) + ['organizations' => $organizations, 'organization' => $organization];
+        // 展示独立的机构资金统计，保留既有场地资金汇总口径。仅经上方平台管理员校验后返回。
+        if ($organization) {
+            $commission = kwxMcnCommissionForOrganization($db, $organization, $venues, $range);
+            if ($commission !== null) {
+                $commission = kwxMcnCommissionNetReport($db, $commission);
+                $data['commission'] = $commission;
+                // 模拟金额只用于授权测试机构的只读预览。不可混入真实资金汇总、明细或提现金额。
+                if ((int)$organization['admin_user_id'] === 210 && (string)$organization['username'] === 'hrt123' && !empty($commission['test'])) {
+                    $demo = kwxMcnCommissionDemo($db, $commission);
+                    if ($demo !== null) $data['mcn_demo'] = $demo;
+                }
+            }
+        }
     }
 
     $connection->rollback();

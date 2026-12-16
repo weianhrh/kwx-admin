@@ -13,6 +13,10 @@ require_once __DIR__ . '/../auth/_common.php';
 require_once __DIR__ . '/../lib/venue_scope.php';
 require_once __DIR__ . '/../lib/vehicle_deletion.php';
 require_once __DIR__ . '/../lib/kwx_8899_policy.php';
+require_once __DIR__ . '/../lib/mcn_commission_display.php';
+require_once __DIR__ . '/../lib/mcn_commission_demo.php';
+require_once __DIR__ . '/../lib/mcn_commission_net_report.php';
+require_once __DIR__ . '/../lib/voice_room_fee.php';
 require_once __DIR__ . '/../RedisHelper.php';
 
 auth_json_headers();
@@ -288,7 +292,7 @@ function fvo_unchecked_amounts(Database $db, array $venueIds): array
     return [];
 }
 
-function fvo_apply_withdraw_overview(Database $db, array $rows, array $venueIds): array
+function fvo_apply_withdraw_overview(Database $db, array $rows, array $venueIds, ?array $commission = null, array $commissionPolicies = []): array
 {
     $venueIds = venue_scope_ints($venueIds);
     $ph = fvo_placeholders($venueIds);
@@ -344,6 +348,23 @@ function fvo_apply_withdraw_overview(Database $db, array $rows, array $venueIds)
 
     $frozenAmounts = fvo_frozen_amounts($venueIds);
 
+    // 专项子场地及领取免扣机构收益的主场地按提现详情考虑未结算语音房费。
+    // 其余卡片保持原有口径，不扩大此次改动。
+    $voiceFees = [];
+    if ($commissionPolicies || ($commission !== null && !empty($commission['active']))) {
+        $splitVenueIds = array_values(array_filter($venueIds, static function ($id) use ($commissionPolicies, $withdrawConfigRows) {
+            return isset($commissionPolicies[$id])
+                && abs((float)($withdrawConfigRows[$id]['withdraw_ratio'] ?? 20) - 20.0) < 0.00001
+                && abs((float)($withdrawConfigRows[$id]['withdrawal_fee_rate'] ?? 0)) < 0.00001;
+        }));
+        if ($commission !== null && !empty($commission['active'])) {
+            $mainVenueId = (int)($commission['beneficiary_venue_id'] ?? 0);
+            if ($mainVenueId > 0 && in_array($mainVenueId, $venueIds, true)) $splitVenueIds[] = $mainVenueId;
+        }
+        $splitVenueIds = array_values(array_unique($splitVenueIds));
+        if ($splitVenueIds) $voiceFees = kwxVoiceRoomFees($db, $splitVenueIds);
+    }
+
     $summaryTotalBalance = 0.0;
     $summaryAvailable = 0.0;
     $summaryPlatformDeduction = 0.0;
@@ -355,10 +376,14 @@ function fvo_apply_withdraw_overview(Database $db, array $rows, array $venueIds)
         $refundAmount = (float)($refundAmounts[$venueId] ?? 0);
         $lockAmount = (float)($lockAmounts[$venueId] ?? 0);
         $imageFeeAmount = (float)($imageFeeAmounts[$venueId] ?? 0);
+        $voiceFeeAmount = (float)($voiceFees[$venueId]['unsettled_fee'] ?? 0);
+        $deductions = $frozenAmount + $refundAmount + $lockAmount + $imageFeeAmount + $voiceFeeAmount;
 
         $settlementBalance = max(
             0.0,
-            $accountBalance - $frozenAmount - $refundAmount - $lockAmount - $imageFeeAmount
+            isset($voiceFees[$venueId]) || isset($commissionPolicies[$venueId])
+                ? round($accountBalance - $deductions, 2)
+                : $accountBalance - $deductions
         );
         $platformDeductionRate = max(
             0.0,
@@ -376,12 +401,14 @@ function fvo_apply_withdraw_overview(Database $db, array $rows, array $venueIds)
 
         // 所有场地与提现详情、审批汇总使用相同算法，分别取整费用后计算到账额。
         // 历史返还后的免扣台账净额为零，按场地配置正常扣费。
+        $feeExemptBalance = 0.0;
+        $legacyAvailable = $settlementBalance;
         if (isset($fundRows[$venueId])) {
             $feeExemptBalance = kwx8899ExemptBalance($db, $venueId);
             $quote = kwx8899Allocation(
                 $accountBalance,
                 $feeExemptBalance,
-                $frozenAmount + $refundAmount + $lockAmount + $imageFeeAmount,
+                $deductions,
                 $settlementBalance,
                 0,
                 $platformDeductionRate,
@@ -390,13 +417,13 @@ function fvo_apply_withdraw_overview(Database $db, array $rows, array $venueIds)
             $platformDeductionAmount = $quote['technical_fee'];
             $withdrawalFeeAmount = $quote['withdrawal_fee'];
             $availableBalance = $quote['actual_amount'];
+            $legacyAvailable = (float)$quote['legacy_available'];
             if ($feeExemptBalance > 0) {
                 $actualPayoutRateText = '分账后金额免重复扣费';
             }
         }
 
         $summaryTotalBalance += $accountBalance;
-        $summaryAvailable += $availableBalance;
         $summaryPlatformDeduction += $platformDeductionAmount;
 
         $row['overview_layout'] = 'layout-3';
@@ -417,6 +444,42 @@ function fvo_apply_withdraw_overview(Database $db, array $rows, array $venueIds)
                 'value_text' => fvo_money($platformDeductionAmount),
             ],
         ];
+        // 授权机构的80%款项拆为场地70%和机构10%；平台仍为20%。
+        // 本接口为只读资金总览，实际申请及机构收益记账由提现后端完成。
+        $split = null;
+        $canViewCommission = $commission !== null && array_key_exists($venueId, $commission['venues']);
+        if (isset($commissionPolicies[$venueId])) {
+            if (abs($platformDeductionRate - 0.20) > 0.00001 || abs($withdrawalFeeRate) > 0.00001) {
+                throw new RuntimeException('专项场地费率配置异常，请核对原80%费率');
+            }
+            $split = kwxMcnCommissionSplit([
+                'settlement_balance' => $settlementBalance,
+                'available_balance' => $availableBalance,
+                'platform_deduction_amount' => $platformDeductionAmount,
+                'withdrawal_fee_amount' => $withdrawalFeeAmount,
+                'actual_payout_rate' => $actualPayoutRate,
+                'fee_exempt_balance' => $feeExemptBalance,
+                'legacy_available' => $legacyAvailable,
+            ]);
+            if ($split === null) throw new RuntimeException('专项场地分账报价核对失败');
+            if ($split !== null) {
+                $availableBalance = $split['venue_amount'];
+                $actualPayoutRate = 0.70;
+                $row['overview_stats'][1] = [
+                    'label' => '可提现金额（' . $split['venue_rate_text'] . '）',
+                    'value' => $split['venue_amount'],
+                    'value_text' => fvo_money($split['venue_amount']),
+                ];
+                if ($canViewCommission) {
+                    $row['overview_stats'][] = [
+                        'label' => '机构收益（10%）',
+                        'value' => $split['commission_amount'],
+                        'value_text' => fvo_money($split['commission_amount']),
+                    ];
+                }
+            }
+        }
+        $summaryAvailable += $availableBalance;
         $row['finance_detail'] = [
             'account_balance' => round($accountBalance, 2),
             'settlement_balance' => round($settlementBalance, 2),
@@ -431,6 +494,11 @@ function fvo_apply_withdraw_overview(Database $db, array $rows, array $venueIds)
             'lock_amount' => round($lockAmount, 2),
             'image_fee_amount' => round($imageFeeAmount, 2),
         ];
+        if (isset($voiceFees[$venueId])) $row['finance_detail']['voice_room_fee_amount'] = round($voiceFeeAmount, 2);
+        if ($split !== null && $canViewCommission) {
+            $row['finance_detail']['mcn_commission_rate'] = 0.10;
+            $row['finance_detail']['mcn_commission_amount'] = $split['commission_amount'];
+        }
     }
     unset($row);
 
@@ -851,9 +919,59 @@ $summaryItems = [
     ['label' => '在线设备', 'value_text' => (int)$summary['online_devices'] . '/' . (int)$summary['total_devices']],
 ];
 $cardLayout = 'layout-4';
+$commission = null;
+$commissionDemo = null;
 
 if ($module === 'withdraw') {
-    $withdrawOverview = fvo_apply_withdraw_overview($db, $rows, $venueIds);
+    $range = $_GET['commission_range'] ?? 'today';
+    if (!is_string($range) || !in_array($range, ['today', 'yesterday', 'week', 'month'], true)) {
+        $db->close();
+        auth_out(1004, '请选择有效的机构收益统计时段');
+    }
+    try {
+        $commission = kwxMcnCommissionForViewer($db, $user, $visibleVenues, $range);
+    } catch (Throwable $e) {
+        error_log('[KWX MCN] 提现总览机构收益读取失败: ' . $e->getMessage());
+        $db->close();
+        auth_out(500, '机构收益查询失败，请稍后重试');
+    }
+    // 模拟数据只作为独立的只读展示字段；不参与任何真实余额、报价或提现计算。
+    // 再次核验登录用户和场地名单，避免其他加盟商获得测试机构的模拟数据。
+    if ($commission !== null && !empty($commission['test']) && !empty($commission['active'])
+        && (int)($user['role_id'] ?? 0) === 3 && (int)($user['id'] ?? 0) === 210
+        && (string)($user['username'] ?? '') === 'hrt123'
+        && in_array(1, $venueIds, true) && in_array(7, $venueIds, true)) {
+        try {
+            $commissionDemo = kwxMcnCommissionDemo($db, $commission);
+        } catch (Throwable $e) {
+            // 模拟数据不可用不应影响原有真实提现总览。
+            error_log('[KWX MCN] 模拟数据读取失败: ' . $e->getMessage());
+        }
+    }
+    $snapshot = false;
+    try {
+        // 70%到账比例由场地政策决定，与当前登录账号是否能查看机构收益无关。
+        $commissionPolicies = [];
+        foreach ($venueIds as $id) {
+            $policy = kwxMcnCommissionPolicyForVenue($db, $id);
+            if ($policy !== null) $commissionPolicies[$id] = $policy;
+        }
+        if ($commissionPolicies || ($commission !== null && !empty($commission['active']))) {
+            kwxVoiceRoomBeginRead($db);
+            $snapshot = true;
+        }
+        if ($commission !== null) {
+            // 在现有资金只读快照中计算净收益预计；真实提现卡仍用原报价。
+            $commission = kwxMcnCommissionNetReport($db, $commission);
+        }
+        $withdrawOverview = fvo_apply_withdraw_overview($db, $rows, $venueIds, $commission, $commissionPolicies);
+        if ($snapshot) $db->rollBack();
+    } catch (Throwable $e) {
+        if ($snapshot) $db->rollBack();
+        error_log('[KWX MCN] 提现总览资金计算失败: ' . $e->getMessage());
+        $db->close();
+        auth_out(500, '提现总览资金计算失败，请稍后重试');
+    }
     $rows = $withdrawOverview['rows'];
     $summary['finance'] = $withdrawOverview['summary_finance'];
     $summaryItems = $withdrawOverview['summary_items'];
@@ -888,4 +1006,5 @@ auth_out(0, 'ok', [
     'summary' => $summary,
     'summary_items' => $summaryItems,
     'venues' => $rows,
-]);
+] + ($commission === null ? [] : ['mcn_commission' => $commission])
+  + ($commissionDemo === null ? [] : ['mcn_demo' => $commissionDemo]));

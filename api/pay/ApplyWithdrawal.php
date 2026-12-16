@@ -3,6 +3,7 @@ require_once '../Database.php';
 require_once '../lib/venue_scope.php';
 require_once '../lib/kwx_8899_policy.php';
 require_once __DIR__ . '/../lib/voice_room_fee.php';
+require_once __DIR__ . '/../lib/mcn_commission_display.php';
 require_once '../RedisHelper.php';   // ★ 新增
 // api/pay/ApplyWithdrawal.php
 // 日志记录函数
@@ -275,6 +276,15 @@ try {
     $account_name = $fundsRows[0]['account_name'];
     $account_pay = $fundsRows[0]['account_type'];
 
+    // 分成由场地绑定机构决定，而非由申请者身份决定，防止其他场地账号绕过。
+    // 礼物提现已在上方单独返回，不参与本规则。
+    try {
+        $commissionPolicy = kwxMcnCommissionPolicyForVenue($database, (int)$venue_id);
+    } catch (Throwable $e) {
+        error_log('读取场地提现分成配置失败: ' . $e->getMessage());
+        throw new RuntimeException('场地提现配置暂不可用，请联系平台');
+    }
+
     $refundRecords = $database->query(
         'SELECT id, refund_amount FROM refund_records
          WHERE reservation_id = ? AND is_reduced != 1 FOR UPDATE',
@@ -326,6 +336,8 @@ try {
             $account_balance, $feeExemptBalance, $held, $availableBalance, 0,
             $technical_service_rate, $withdrawal_fee_rate
         );
+        $maximumQuote = kwxMcnCommissionQuote($maximumQuote, $availableBalance,
+            $technical_service_rate, $withdrawal_fee_rate, $commissionPolicy);
         $database->rollBack();
         logAccountWithdrawalAudit([
             "场地ID: {$venue_id}, UID: {$uid}, {$balanceLog}",
@@ -355,10 +367,45 @@ try {
         $account_balance, $feeExemptBalance, $held, $amount, $otherDebit,
         $technical_service_rate, $withdrawal_fee_rate
     );
+    $finalQuote = kwxMcnCommissionQuote($finalQuote, $settlementAmount,
+        $technical_service_rate, $withdrawal_fee_rate, $commissionPolicy);
+    // 以统一报价的实际命中结果为准，非80%原配置不分账。
+    $commissionActive = !empty($finalQuote['commission_applied']);
+    // 在申请阶段提前核验主场地资金账户，避免子场地线下打款后才发现机构收益无法转入。
+    // 真实打款登记时仍会在事务内锁行并再次核对。
+    if ($commissionActive && $finalQuote['commission_amount'] > 0) {
+        $beneficiaryFunds = $database->query(
+            'SELECT id, account_balance, withdrawal_account FROM venue_funds WHERE venue_id = ?',
+            [(int)$commissionPolicy['beneficiary_venue_id']]
+        );
+        if (!is_array($beneficiaryFunds) || count($beneficiaryFunds) !== 1
+            || $beneficiaryFunds[0]['account_balance'] === null
+            || trim((string)$beneficiaryFunds[0]['withdrawal_account']) === '') {
+            throw new RuntimeException('机构主场地资金账户未绑定或异常，请联系平台核对后再申请提现');
+        }
+        $beneficiaryBalance = (float)$beneficiaryFunds[0]['account_balance'];
+        $beneficiaryExempt = kwx8899ExemptBalance($database, (int)$commissionPolicy['beneficiary_venue_id']);
+        if ($beneficiaryExempt < 0 || $beneficiaryExempt > $beneficiaryBalance
+            || $beneficiaryBalance + $finalQuote['commission_amount'] > 99999999.99) {
+            throw new RuntimeException('机构主场地资金待核对，请联系平台');
+        }
+    }
     $technical_service_fee = $finalQuote['technical_fee'];
     $withdrawal_fee = $finalQuote['withdrawal_fee'];
     $actual_amount = $finalQuote['actual_amount'];
     $feeExemptSpent = $finalQuote['exempt_spent'];
+
+    // 新版页面会提交本人已确认的到账金额。新费率或免扣余额发生变化时拒绝静默少付。
+    // 老客户端不带该字段时仍按服务端现行结算规则计算。
+    $expectedAmount = $_POST['expected_actual_amount'] ?? null;
+    if ($expectedAmount !== null && $commissionActive) {
+        if (!is_scalar($expectedAmount) || !preg_match('/^\d+(?:\.\d{1,2})?$/D', (string)$expectedAmount)
+            || (int)round((float)$expectedAmount * 100) !== (int)round($actual_amount * 100)) {
+            $database->rollBack();
+            echo json_encode(['code' => 1013, 'msg' => '到账金额已变化，请刷新后重新确认。'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+    }
 
     $withdrawal_remark = sprintf(
         '提现配置快照：配置来源=%s，提现比例=%s%%，技术服务费率=%s%%，提现手续费率=%s%%，提现金额=%.2f，图传费用扣减=%.2f，语音房费用扣减=%.2f，参与提现结算金额=%.2f，退款扣减=%.2f，账户余额扣减=%.2f，技术服务费=%.2f，提现手续费=%.2f，实际到账=%.2f，图传IDs=%s，退款IDs=%s',
@@ -386,6 +433,16 @@ try {
     $withdrawalRequestId = (int)($idRows[0]['id'] ?? 0);
     if ($withdrawalRequestId <= 0) {
         throw new RuntimeException('未取得提现申请ID，已停止出账');
+    }
+    // 机构10%和提现申请一并入账；任何写入失败都必须回滚整笔，禁止重复转移或漏记。
+    // 不写入对加盟商公开的 remarks；管理员及获授权机构按独立台账读取原金额快照。
+    if ($commissionActive) {
+        try {
+            kwxMcnCommissionWrite($database, $commissionPolicy, $withdrawalRequestId, $finalQuote);
+        } catch (Throwable $e) {
+            error_log('场地提现分成写入失败: ' . $e->getMessage());
+            throw new RuntimeException('场地提现结算失败，请稍后重试');
+        }
     }
     kwxVoiceRoomRecordCharge($database, $venue_id, $withdrawalRequestId, $voiceQuote);
 
@@ -531,6 +588,8 @@ try {
     }
     $database->commit();
     logAccountWithdrawalAudit($auditLines);
+    $commissionResponse = $commissionActive && kwxMcnCommissionCanSee($user, $commissionPolicy)
+        ? ['institution_commission_amount' => $finalQuote['commission_amount']] : [];
     echo json_encode([
         'code' => 0,
         'msg'  => '提现申请成功',
@@ -548,7 +607,7 @@ try {
             'withdraw_ratio'     => $withdraw_ratio,
             'withdraw_ratio_text'=> ($withdraw_ratio * 100) . '%',
             'technical_service_rate' => $technical_service_rate
-        ]
+        ] + $commissionResponse
     ], JSON_UNESCAPED_UNICODE);
 
 } catch (Throwable $e) {

@@ -76,6 +76,28 @@ if (!is_string($keyword)) {
 }
 $keyword = trim($keyword);
 
+// 仅平台管理员、或申请时收益所属的指定机构账号可看该笔机构收益。
+// 历史记录不按当前分账开关、现时绑定关系或现时配置重新计算；台账账主 ID 为准。
+$isPlatformAdmin = in_array((int)$user['role_id'], [1, 2], true);
+$sessionAccountId = (int)($user['id'] ?? 0);
+$sessionUsername = (string)($user['username'] ?? '');
+$isCommissionAccount = (int)$user['role_id'] === 3 && (
+    ($sessionUsername === '17260945255' && $sessionAccountId === 165)
+    || ($sessionUsername === 'hrt123' && $sessionAccountId > 0)
+);
+$commissionColumns = '';
+$commissionJoin = '';
+$params = [];
+if (($isPlatformAdmin || $isCommissionAccount) && venue_scope_has_table($database, 'kwx_mcn_withdrawal_commissions')) {
+    $commissionJoin = ' LEFT JOIN kwx_mcn_withdrawal_commissions mc ON mc.withdrawal_request_id = wr.id';
+    if ($isPlatformAdmin) {
+        $commissionColumns = ', mc.commission_amount AS institution_commission_amount';
+    } else {
+        $commissionColumns = ', CASE WHEN mc.admin_user_id = ? THEN mc.commission_amount ELSE NULL END AS institution_commission_amount';
+        $params[] = $sessionAccountId;
+    }
+}
+
 // LEFT JOIN 保留场地已删除的历史提现记录。
 $sql = "SELECT 
             wr.id,
@@ -98,13 +120,12 @@ $sql = "SELECT
             wr.remarks,
             wr.withdrawal_type,
             vc.fee_amount AS voice_room_fee_amount,
-            v.venue_name
+            v.venue_name{$commissionColumns}
         FROM withdrawal_requests wr
         LEFT JOIN venues v ON v.id = wr.venue_id
         LEFT JOIN kwx_voice_room_fee_charges vc ON vc.withdrawal_request_id = wr.id
+        {$commissionJoin}
         WHERE 1=1";
-
-$params = [];
 // 管理员可查全部；加盟商、主播仍限制在绑定场地内。
 $sql .= venue_scope_apply_filter($database, $user, 'wr.venue_id', $params, $venue_id);
 
@@ -157,6 +178,12 @@ foreach ($results as &$row) {
     $remarks = $row['remarks'] ?? '';
 
     $row = kwxWithdrawalDisplayAmounts($row);
+    if (isset($row['institution_commission_amount'])) {
+        $row['institution_commission_amount'] = round((float)$row['institution_commission_amount'], 2);
+    } else {
+        // 非账主和未做分账的历史申请均不返回机构收益字段。
+        unset($row['institution_commission_amount']);
+    }
 
     $reversalAction = '';
     if ((int)($row['application_status'] ?? 0) === 3) {

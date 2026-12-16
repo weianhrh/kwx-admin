@@ -453,6 +453,28 @@ select.form-input,
   word-break: break-all;
 }
 
+.user-id-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary-dark);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.user-id-link:hover {
+  color: var(--primary);
+}
+
+.user-id-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
 .money {
   color: var(--primary-dark);
   font-weight: 900;
@@ -791,6 +813,28 @@ function refreshSummaryActive(){
         });
     }
 
+    // 与驾驶订单页共用 dashboard 的菜单跳转协议，保留侧栏及用户筛选。
+    function openRechargeOrderUser(uid) {
+      const userId = String(uid ?? '').trim();
+      if (!/^[1-9]\d{0,19}$/.test(userId)) return;
+
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({
+          type: 'kwx-dashboard-open-module',
+          jump: '/iframe/link/Balancerecharge',
+          params: { user_id: userId }
+        }, window.location.origin);
+      } else {
+        window.location.href = `Balancerecharge.html?user_id=${encodeURIComponent(userId)}`;
+      }
+    }
+
+    function rechargeOrderUserLink(uid) {
+      const userId = String(uid ?? '').trim();
+      if (!/^[1-9]\d{0,19}$/.test(userId)) return '-';
+      return `<button type="button" class="user-id-link" data-uid="${userId}" onclick="openRechargeOrderUser(this.dataset.uid)" title="查看用户 ${userId}">${userId}</button>`;
+    }
+
     function displayOrders() {
       const container = document.getElementById('orderCardsContainer');
       container.innerHTML = '';
@@ -829,7 +873,7 @@ function refreshSummaryActive(){
         const statusClass = (statusText === '支付成功') ? 'status-paid' : 'status-pending';
 
         let cardHTML = `
-          <div class="order-item"><span class="item-label">用户ID</span><span class="item-value">${order.uid ?? ''}</span></div>
+          <div class="order-item"><span class="item-label">用户ID</span><span class="item-value">${rechargeOrderUserLink(order.uid)}</span></div>
           <div class="order-item"><span class="item-label">订单编号</span><span class="item-value">${order.order_number ?? ''}</span></div>
           <div class="order-item"><span class="item-label">商品名称</span><span class="item-value">${order.product_name ?? ''}</span></div>
           <div class="order-item"><span class="item-label">订单类型</span><span class="item-value">${order.shop_type ?? ''}</span></div>

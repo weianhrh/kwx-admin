@@ -583,6 +583,10 @@ textarea {
                     ['提现金额', `${record.withdrawal_amount} 元`],
                     ...(!isGift ? [['申请时语音房费', record.voice_room_fee_amount == null ? '—' : `${Number(record.voice_room_fee_amount).toFixed(2)} 元`]] : []),
                     ['技术服务费', `${record.technical_service_fee} 元`],
+                    ...(record.institution_commission_amount == null ? [] : [[
+                        '申请时机构收益（10%）',
+                        `${Number(record.institution_commission_amount).toFixed(2)} 元${status === 3 ? '（已撤销）' : Number(record.payout_status) === 1 ? '（已入账）' : '（待入账）'}`
+                    ]]),
                     ['提现手续费', `${record.withdrawal_fee} 元`],
                     ['实际打款', `${record.actual_amount} 元`],
                     ['打款状态', Number(record.payout_status) === 0 ? '未打款' : '已打款'],

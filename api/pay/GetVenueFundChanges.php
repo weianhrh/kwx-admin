@@ -1,5 +1,6 @@
 <?php
 require_once '../Database.php';
+require_once __DIR__ . '/../lib/mcn_commission_display.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -107,6 +108,31 @@ try {
     $rows = $database->query($rows_sql, $params);
     if ($rows === false) {
         respond(500, '查询流水列表失败');
+    }
+
+    // 主场地金额、余额仍照原流水展示；专项归属、来源提现编号仅授权机构与平台管理员可见。
+    if (!in_array((int)$user['role_id'], [1, 2], true)) {
+        $account = kwxMcnCommissionAccount((string)($user['username'] ?? ''), (int)($user['id'] ?? 0));
+        foreach ($rows as &$row) {
+            if (($row['source_type'] ?? '') !== 'MCNCommission') continue;
+            $visible = false;
+            if ((int)$user['role_id'] === 3 && $account !== null && kwxMcnCommissionActive($account)
+                && venue_scope_has_table($database, 'kwx_mcn_withdrawal_commissions')) {
+                $ownership = $database->query(
+                    'SELECT admin_user_id FROM kwx_mcn_withdrawal_commissions WHERE withdrawal_request_id = ?
+                     AND admin_user_id = ? AND beneficiary_venue_id = ? LIMIT 1',
+                    [(int)$row['source_id'], (int)$user['id'], (int)$venue_id]
+                );
+                $visible = !empty($ownership);
+            }
+            if (!$visible) {
+                $row['change_reason'] = '收益入账';
+                $row['source_type'] = null;
+                $row['source_id'] = null;
+                $row['remarks'] = null;
+            }
+        }
+        unset($row);
     }
 
     respond(0, 'success', [

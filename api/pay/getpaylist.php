@@ -4,6 +4,7 @@ require_once '../RedisHelper.php';
 require_once __DIR__ . '/../lib/kwx_8899_policy.php';
 require_once __DIR__ . '/../lib/withdrawal_display.php';
 require_once __DIR__ . '/../lib/voice_room_fee.php';
+require_once __DIR__ . '/../lib/mcn_commission_display.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -152,9 +153,15 @@ if ($selectedVenue && !in_array($selectedVenue, array_map('intval', array_column
 [$requestWhere, $requestParams] = paylistRange('wr', 'application_time', $selectedVenue, $start, $end);
 [$fundWhere, $fundParams] = paylistRange('fc', 'change_date', $selectedVenue, $start, $end);
 
+// 机构收益以提现申请当时的独立快照为准，不能按当前机构关系重算旧记录。
+$hasCommissionLedger = venue_scope_has_table($database, 'kwx_mcn_withdrawal_commissions');
+$commissionColumn = $hasCommissionLedger ? 'mc.commission_amount' : 'NULL';
+$commissionJoin = $hasCommissionLedger ? 'LEFT JOIN kwx_mcn_withdrawal_commissions mc ON mc.withdrawal_request_id = wr.id' : '';
+
 // 查询未打款且仍可处理的申请列表，并关联 venue_funds 表获取 withdrawal_account，关联 venues 表获取 venue_name
 $query = "SELECT
     wr.*,
+    {$commissionColumn} AS institution_commission_amount,
     vc.fee_amount AS voice_room_fee_amount,
     vf.withdrawal_account,
     vf.bank_name,
@@ -167,6 +174,7 @@ JOIN
 JOIN
     venues v ON vf.venue_id  = v.id 
 LEFT JOIN kwx_voice_room_fee_charges vc ON vc.withdrawal_request_id = wr.id
+{$commissionJoin}
 WHERE
     wr.payout_status = 0
     AND wr.application_status IN (0, 1)";
@@ -182,6 +190,9 @@ $canReject = (int)$user['role_id'] === 1 ? 1 : 0;
 foreach ($result as &$row) {
     $row = kwxWithdrawalDisplayAmounts($row);
     $row['can_reject'] = $canReject;
+    if ($row['institution_commission_amount'] !== null) {
+        $row['institution_commission_amount'] = round((float)$row['institution_commission_amount'], 2);
+    }
 }
 unset($row);
 
@@ -314,6 +325,8 @@ if (is_array($summaryRows)) {
         'available_balance' => $quoteAvailable ? 0.0 : null,
         'platform_deduction_amount' => $quoteAvailable ? 0.0 : null,
         'withdrawal_fee_amount' => $quoteAvailable ? 0.0 : null,
+        'institution_commission_amount' => $quoteAvailable ? 0.0 : null,
+        'institution_commission_visible' => false,
         'settlement_balance' => $deductionsAvailable ? 0.0 : null,
         'frozen_amount' => $frozenSummary['available'] ? 0.0 : null,
         'frozen_amount_available' => $frozenSummary['available'],
@@ -340,6 +353,25 @@ if (is_array($summaryRows)) {
         $summary['refund_amount'] += $refundAmount;
         $summary['unsettled_image_amount'] += $imageAmount;
 
+        // 机构费率校验独立于 Redis；读取失败时绝不能继续按旧80%显示可打款总额。
+        $commissionPolicy = null;
+        $platformRate = max(0.0, min(1.0, (float)($summaryRow['withdraw_ratio'] ?? 20.00) / 100));
+        $withdrawalFeeRate = max(0.0, min(1.0, (float)($summaryRow['withdrawal_fee_rate'] ?? 0.00) / 100));
+        try {
+            $commissionPolicy = kwxMcnCommissionPolicyForVenue($database, $venueId);
+            if ($commissionPolicy !== null && abs($platformRate - 0.20) < 0.00001 && abs($withdrawalFeeRate) < 0.00001) {
+                $summary['institution_commission_visible'] = true;
+            }
+        } catch (Throwable $e) {
+            error_log('提现审批机构分账资格校验失败(场地 ' . $venueId . '): ' . $e->getMessage());
+            $feeCalculationAvailable = false;
+            $feeCalculationError = '部分场地机构分账校验失败，请先对账';
+            $summary['platform_deduction_amount'] = null;
+            $summary['withdrawal_fee_amount'] = null;
+            $summary['available_balance'] = null;
+            $summary['institution_commission_amount'] = null;
+        }
+
         if ($frozenSummary['available']) {
             $frozenAmount = (float)($frozenSummary['amounts'][$venueId] ?? 0);
             $summary['frozen_amount'] += $frozenAmount;
@@ -350,9 +382,6 @@ if (is_array($summaryRows)) {
                 0.0,
                 round($accountBalance - $deductions, 2)
             );
-            $platformRate = max(0.0, min(1.0, (float)($summaryRow['withdraw_ratio'] ?? 20.00) / 100));
-            $withdrawalFeeRate = max(0.0, min(1.0, (float)($summaryRow['withdrawal_fee_rate'] ?? 0.00) / 100));
-
             $summary['settlement_balance'] += $settlementBalance;
             if ($feeCalculationAvailable) {
                 try {
@@ -361,6 +390,8 @@ if (is_array($summaryRows)) {
                         $deductions,
                         $settlementBalance, 0, $platformRate, $withdrawalFeeRate
                     );
+                    $quote = kwxMcnCommissionQuote($quote, $settlementBalance, $platformRate, $withdrawalFeeRate, $commissionPolicy);
+                    $summary['institution_commission_amount'] += (float)($quote['commission_amount'] ?? 0.0);
                     $summary['platform_deduction_amount'] += $quote['technical_fee'];
                     $summary['withdrawal_fee_amount'] += $quote['withdrawal_fee'];
                     $summary['available_balance'] += $quote['actual_amount'];
@@ -372,6 +403,7 @@ if (is_array($summaryRows)) {
                     $summary['platform_deduction_amount'] = null;
                     $summary['withdrawal_fee_amount'] = null;
                     $summary['available_balance'] = null;
+                    $summary['institution_commission_amount'] = null;
                 }
             }
         }

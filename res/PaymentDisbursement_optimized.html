@@ -1265,7 +1265,7 @@
     }
 
     function getReceivedAmount(record) {
-      return record.actual_amount || (
+      return record.actual_amount ?? (
         parseFloat(record.withdrawal_amount || 0)
         - parseFloat(record.withdrawal_fee || 0)
         - parseFloat(record.technical_service_fee || 0)
@@ -1343,6 +1343,11 @@ const feeHelp = `
   <div class="amount-icon">%</div>
   <div class="amount-content"><div class="amount-label">平台扣除${data.platform_deduction_rate_text ? `（${esc(data.platform_deduction_rate_text)}）` : ''}:</div><div class="amount-value">${formatAmount(data.platform_deduction_amount)}</div></div>
 </div>
+${data.institution_commission_amount == null ? '' : `
+<div class="amount-item is-muted">
+  <div class="amount-icon">%</div>
+  <div class="amount-content"><div class="amount-label">机构收益（10%）:</div><div class="amount-value">${formatAmount(data.institution_commission_amount)}</div></div>
+</div>`}
 <div class="amount-item is-muted">
   <div class="amount-icon">%</div>
   <div class="amount-content"><div class="amount-label">提现手续费:</div><div class="amount-value">${formatAmount(data.withdrawal_fee_amount)}</div></div>
@@ -1433,6 +1438,25 @@ const feeHelp = `
       btn.disabled = !(withdrawAmount > 0 && withdrawAmount <= maxWithdrawAmount);
     }
 
+    // 80%拆分为场地70%、平台20%、机构10%之后，两个费用必须分别按分舍入。
+    // 直接以70%反算可能出现1分钱差异。仅对这种分账费率使用精确的整数分反算。
+    function getSettlementCentsForSplit(receivedCents, maxSettlementCents, exemptCents) {
+      const payoutCents = (settlement) => {
+        const legacy = Math.max(0, settlement - exemptCents);
+        const platform = Math.floor((legacy * 20 + 50) / 100);
+        const share = Math.floor((legacy * 10 + 50) / 100);
+        return settlement - platform - share;
+      };
+      let lo = 0;
+      let hi = maxSettlementCents;
+      while (lo < hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (payoutCents(mid) < receivedCents) lo = mid + 1;
+        else hi = mid;
+      }
+      return payoutCents(lo) === receivedCents ? lo : null;
+    }
+
     function applyWithdrawal() {
       const withdrawButton = document.getElementById('withdraw-button');
       const statusMessage = document.getElementById('status-message');
@@ -1468,12 +1492,29 @@ const feeHelp = `
       const fullSettlementAmount = parseFloat(accountCache.settlement_balance || 0);
       const isFullWithdrawal = Math.abs(withdrawAmount - maxWithdrawAmount) < 0.01;
       const netPart = Math.min(withdrawAmount, exemptAvailable);
-      const settlementAmount = isFullWithdrawal && fullSettlementAmount > 0 && payoutRate > 0
+      let settlementAmount = isFullWithdrawal && fullSettlementAmount > 0 && payoutRate > 0
         ? Math.round(fullSettlementAmount * 100) / 100
         : Math.round((netPart + (payoutRate > 0 ? (withdrawAmount - netPart) / payoutRate : 0)) * 100) / 100;
+      const splitMode = Math.abs(payoutRate - 0.70) < 0.000001
+        && Math.abs(Number(accountCache.platform_deduction_rate) - 0.20) < 0.000001
+        && Math.abs(Number(accountCache.withdrawal_fee_rate)) < 0.000001;
+      if (splitMode && !isFullWithdrawal) {
+        const settlementCents = getSettlementCentsForSplit(
+          Math.round(withdrawAmount * 100), Math.round(fullSettlementAmount * 100),
+          Math.round(exemptAvailable * 100)
+        );
+        if (settlementCents == null) {
+          showCustomModal('提现提示', '到账金额已变化，请刷新页面重试。');
+          statusMessage.style.display = 'none';
+          loadAccountInfo();
+          return;
+        }
+        settlementAmount = settlementCents / 100;
+      }
 
       const data = {
         amount: settlementAmount,
+        expected_actual_amount: Number(withdrawAmount).toFixed(2),
         unsettled_image_transmission_fee: document.getElementById('unsettled-image-fee-total').value || 0,
         unsettled_image_ids: document.getElementById('unsettled-image-ids').value || '[]'
       };
@@ -1499,6 +1540,9 @@ const feeHelp = `
               '超过可提现额度',
               `额度已更新，请核对最新余额后重新提交。\n账户余额：${money(data.data.account_balance)} 元\n可提现：${money(data.data.available_balance)} 元`
             );
+            loadAccountInfo();
+          } else if (data.code === 1013) {
+            showCustomModal('到账金额更新', data.msg || '到账金额已变化，请重新确认。');
             loadAccountInfo();
           } else {
             showCustomModal('提现失败', data.msg || '提现申请失败，请稍后重试。');
@@ -1725,6 +1769,7 @@ function listStatusBadgeClass(record) {
           <div class="detail-row"><div class="detail-label">结算金额:</div><div class="detail-value">${money(settlementAmount)} 元</div></div>
 
           <div class="detail-row"><div class="detail-label">技术服务费:</div><div class="detail-value">${money(record.technical_service_fee)} 元</div></div>
+          ${record.institution_commission_amount == null ? '' : `<div class="detail-row"><div class="detail-label">机构收益（10%）:</div><div class="detail-value">${money(record.institution_commission_amount)} 元</div></div>`}
           <div class="detail-row"><div class="detail-label">提现手续费:</div><div class="detail-value">${money(record.withdrawal_fee)} 元</div></div>
           <div class="detail-row"><div class="detail-label">实际到账金额:</div><div class="detail-value">${money(receivedAmount)} 元</div></div>
 
@@ -1736,7 +1781,7 @@ function listStatusBadgeClass(record) {
           ${reversalRow}
         </div>
         <div class="detail-note">
-          普通提现先扣除本次图传费和语音房费，再按剩余结算金额计算技术服务费和提现手续费。
+          普通提现先扣除本次图传费和语音房费，再按剩余结算金额计算技术服务费和提现手续费。${record.institution_commission_amount == null ? '' : ' 机构收益按参与分账的普通结算金额计算，不重复扣减免扣部分。'}
         </div>
       `;
 
