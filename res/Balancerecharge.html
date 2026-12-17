@@ -415,6 +415,22 @@ select.form-input {
   background: #fff1f3;
 }
 
+.btn-phone-blacklist {
+  color: #b52d45;
+  border-color: rgba(210, 63, 87, .30);
+  background: #fff;
+  text-decoration: none;
+}
+
+.btn-phone-blacklist.is-blocked {
+  background: #fff1f3;
+  font-weight: 700;
+}
+
+#phone-blacklist-link[hidden] {
+  display: none !important;
+}
+
 .btn-blacklist-complete {
   color: #52646b;
   border-color: var(--line);
@@ -923,6 +939,7 @@ select.form-input {
         </button>
         <a href="Rechargeinquiry.html" class="czcx-btn">充值查询</a>
         <a href="rankings.html" class="czcx-btn">排行榜</a>
+        <a href="phone_blacklist.html" class="czcx-btn" id="phone-blacklist-link" hidden>手机号黑名单</a>
       </div>
     </div>
 
@@ -1001,6 +1018,7 @@ let venueFilterEventsBound = false;
     credentials: 'same-origin', cache: 'no-store'
   }).then(r => r.json()).then(d => d.code === 0 && [1, 2].includes(Number(d.data?.role_id))).catch(() => false);
   let canResetUserPassword = false;
+  blockUserPermission.then(canView => { document.getElementById('phone-blacklist-link').hidden = !canView; });
 
   async function resetUserPassword(uid, button) {
     if (!canResetUserPassword || button.disabled) return;
@@ -1227,6 +1245,22 @@ async function fetchBlacklistStatus(uids) {
     throw new Error(result.msg || '读取用户拉黑状态失败');
   }
   return result.data;
+}
+
+async function getPhoneBlacklistStatuses(users) {
+  const uids = users.map(user => String(user.id)).filter(uid => /^[1-9]\d{0,9}$/.test(uid));
+  if (!uids.length) return new Map();
+  try {
+    const query = new URLSearchParams({ action: 'status', uids: uids.join(',') });
+    const response = await fetch('/api/user/phone_blacklist.php?' + query, { credentials: 'same-origin', cache: 'no-store' });
+    const result = await response.json();
+    if (!response.ok || result.code !== 0 || !Array.isArray(result.data?.users)) throw new Error('手机号拉黑状态未加载');
+    return new Map(result.data.users.map(row => [String(row.uid), row]));
+  } catch (error) {
+    // 手机号黑名单尚未部署时，不阻塞原有用户列表或其他管理功能。
+    console.warn('手机号拉黑状态未加载');
+    return new Map();
+  }
 }
 
 async function getFullyBlockedUids(users) {
@@ -1653,7 +1687,9 @@ async function loadTableData(params = {}) {
 
         if (data.code === 0) {
           const users = data.data || [];
-          const fullyBlockedUids = canBlockUsers ? await getFullyBlockedUids(users) : new Set();
+          const [fullyBlockedUids, phoneStatuses] = canBlockUsers
+            ? await Promise.all([getFullyBlockedUids(users), getPhoneBlacklistStatuses(users)])
+            : [new Set(), new Map()];
           if (requestId !== userListRequestId) return;
           loading.style.display = 'none';
           userList.innerHTML = '';
@@ -1667,6 +1703,7 @@ async function loadTableData(params = {}) {
           users.forEach(item => {
             const isDeleted = Number(item.deleted) === 1;
             const allVenuesBlocked = fullyBlockedUids.has(String(item.id));
+            const phoneStatus = phoneStatuses.get(String(item.id));
             const terraceMap = {
               mobile: '手机号',
               wx: '微信',
@@ -1696,6 +1733,7 @@ async function loadTableData(params = {}) {
                         }
                       ${item.username || '-'}
                       ${isDeleted ? '<span class="badge-deleted">已注销</span>' : ''}
+                      ${phoneStatus?.current_blocked ? '<span class="badge-deleted">手机号已拉黑</span>' : ''}
                     </span>
                   <span>ID: ${item.id}</span>
                   <span>手机号: ${item.phone || '未设置'}</span>
@@ -1772,6 +1810,14 @@ async function loadTableData(params = {}) {
     <button class="action-btn btn-blacklist${allVenuesBlocked ? ' btn-blacklist-complete' : ''}" type="button" data-block-uid="${item.id}">
       <i class="fas fa-ban" aria-hidden="true"></i> <span class="block-button-label">${allVenuesBlocked ? fullBlockLabel : '拉黑'}</span>
     </button>
+  ` : ''}
+  ${canBlockUsers && isBlockUid(item.id) ? `
+    <a class="action-btn btn-phone-blacklist${phoneStatus?.current_blocked ? ' is-blocked' : ''}"
+       href="phone_blacklist.html?uid=${encodeURIComponent(String(item.id))}"
+       title="查看或管理当前账号及其他关联手机号">
+      <i class="fas fa-mobile-alt" aria-hidden="true"></i>
+      手机号黑名单${Number(phoneStatus?.count) > 0 ? ' (' + Number(phoneStatus.count) + ')' : ''}
+    </a>
   ` : ''}
 </div>
 

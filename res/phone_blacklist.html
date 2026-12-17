@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>手机号黑名单</title>
+  <style>
+    :root{color-scheme:light;--ink:#172033;--muted:#697587;--line:#d9e1ec;--primary:#0f9f8f;--danger:#b83745;--surface:#fff}
+    *{box-sizing:border-box}
+    body{margin:0;padding:18px;background:#f4f7fb;color:var(--ink);font:14px/1.55 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+    [hidden]{display:none!important}
+    main{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--primary);border-radius:10px;box-shadow:0 8px 25px #1827460d;padding:20px;min-height:calc(100vh - 36px)}
+    h1,h2{margin:0;line-height:1.35} h1{font-size:22px} h2{font-size:16px}
+    p{margin:6px 0}
+    .muted{color:var(--muted)}
+    .header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid var(--line)}
+    .links{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+    .link{text-decoration:none;color:#087d70;font-weight:600;white-space:nowrap}
+    .panel{padding:15px;border:1px solid #dbe6ef;border-radius:8px;background:#fbfcfe;margin-top:16px}
+    .notice{border-left:3px solid #d7952f;background:#fff8ea;padding:10px 12px;color:#805b19;border-radius:4px;margin-top:14px}
+    .identity{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:9px}
+    .identity span{overflow-wrap:anywhere}
+    .blocked{color:var(--danger);font-weight:700}
+    .available{color:#0b826b;font-weight:600}
+    label{display:block;font-weight:600;margin-bottom:5px}
+    input,textarea,button{font:inherit}
+    input,textarea{width:100%;border:1px solid #ccd7e2;border-radius:6px;padding:9px 11px;outline:none;color:var(--ink);background:#fff}
+    input:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 2px #0f9f8f18}
+    textarea{resize:vertical;min-height:83px;display:block}
+    .fields{display:grid;grid-template-columns:1.15fr 1fr;gap:15px;margin-top:13px}
+    .hint{font-size:12px;color:var(--muted);margin-top:5px}
+    button{background:var(--primary);padding:8px 16px;border:1px solid var(--primary);border-radius:6px;color:white;cursor:pointer;font-weight:600;white-space:nowrap}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    button.outline{background:#fff;border-color:var(--line);color:#40516a}
+    button.danger{background:#fff;border-color:#e7b9bb;color:var(--danger)}
+    .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:16px 0 12px}
+    .toolbar input{min-width:160px;max-width:420px;flex:1}
+    .form-actions{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:12px}
+    .table-wrap{overflow:auto;border:1px solid var(--line);border-radius:7px}
+    table{width:100%;border-collapse:collapse;min-width:760px;table-layout:auto;text-align:left}
+    th{background:#f3f7fb;color:#526174;font-weight:600;white-space:nowrap}
+    th,td{padding:11px 12px;vertical-align:middle;border-bottom:1px solid #eaf0f5}
+    tbody tr:last-child td{border-bottom:0}
+    tbody tr:hover{background:#f9fcfb}
+    td.note{max-width:390px;min-width:140px;overflow-wrap:anywhere;white-space:pre-wrap}
+    td.phone{font-size:15px;font-variant-numeric:tabular-nums;font-weight:700}
+    .pager{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center;margin-top:14px}
+    .pager .muted{margin-right:auto}
+    .message{padding:10px 12px;border-radius:5px;margin-top:14px;white-space:pre-line;overflow-wrap:anywhere}
+    .message.error{color:#a3212a;background:#ffefef}
+    .message.success{color:#087d70;background:#e7fbf4}
+    @media(max-width:700px){body{padding:8px}main{padding:13px;min-height:calc(100vh - 16px)}.fields{grid-template-columns:1fr}.header{gap:10px}.form-actions{justify-content:stretch}.form-actions button{flex:1}.toolbar input{max-width:100%}}
+  </style>
+</head>
+<body>
+<main>
+  <header class="header">
+    <div>
+      <h1>手机号黑名单</h1>
+      <p class="muted">全平台 APP 注册、登录与账号使用限制，与场地拉黑独立管理。</p>
+    </div>
+    <nav class="links">
+      <a href="Balancerecharge.html" class="link" id="userBack">返回用户管理</a>
+      <a href="black_user_gmt.html" class="link">场地拉黑管理</a>
+      <a href="phone_blacklist.html" class="link" id="viewAll" hidden>全部手机号黑名单</a>
+    </nav>
+  </header>
+  <div id="message" class="message" role="status" aria-live="polite" hidden></div>
+  <section id="targetPanel" class="panel" hidden>
+    <h2>该用户关联的号码</h2>
+    <div class="identity">
+      <span>UID：<strong id="targetUid">—</strong></span>
+      <span>昵称：<strong id="targetName">—</strong></span>
+      <span>当前手机号：<strong id="targetPhone">—</strong></span>
+      <span id="targetStatus"></span>
+    </div>
+    <p class="notice" id="targetNotice"></p>
+  </section>
+  <p class="notice" id="readOnlyNotice" hidden>当前账号仅有查看权限。全局手机号新增及解除操作仅限一级管理员。</p>
+  <section id="addPanel" class="panel" hidden>
+    <h2>添加手机号黑名单</h2>
+    <form id="addForm" autocomplete="off">
+      <div class="fields">
+        <div>
+          <label for="phones" id="phonesLabel">手机号（支持批量）</label>
+          <textarea id="phones" rows="3" maxlength="2000" spellcheck="false" placeholder="每行一个号码，或使用逗号分隔"></textarea>
+          <p class="hint" id="phoneHint">一次最多 50 个号码；重复号码自动去重。</p>
+        </div>
+        <div>
+          <label for="note">拉黑原因 *</label>
+          <textarea id="note" rows="3" maxlength="255" required placeholder="填写原因，便于后续查询和解除"></textarea>
+        </div>
+      </div>
+      <div class="form-actions">
+        <span class="hint">添加后无法注册、登录或继续使用对应账号；不会删除余额、订单及原账号资料。</span>
+        <button id="addButton" type="submit" disabled>确认拉黑</button>
+      </div>
+    </form>
+  </section>
+  <form id="searchForm" class="toolbar">
+    <input id="kw" type="search" placeholder="按手机号、来源 UID 或原因搜索" maxlength="80" aria-label="搜索黑名单">
+    <button type="submit" class="outline">搜索</button>
+    <button type="button" class="outline" id="refresh">刷新</button>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>手机号</th><th>来源 UID</th><th>拉黑原因</th><th>添加时间</th><th>操作人</th><th id="actionTitle">操作</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="muted">加载中…</td></tr></tbody>
+    </table>
+  </div>
+  <div class="pager">
+    <span id="pageInfo" class="muted">—</span>
+    <button class="outline" id="prev" type="button" disabled>上一页</button>
+    <button class="outline" id="next" type="button" disabled>下一页</button>
+  </div>
+</main>
+<script>
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const api = '/api/user/phone_blacklist.php';
+  const uid = new URLSearchParams(location.search).get('uid') || '';
+  const state = { page: 1, limit: 20, count: 0, csrf: '', canManage: false, loaded: false, busy: false, target: null };
+
+  if (uid) {
+    $('userBack').href = 'Balancerecharge.html?uid=' + encodeURIComponent(uid);
+    $('viewAll').hidden = false;
+  }
+  function message(text = '', error = true) {
+    $('message').textContent = text;
+    $('message').className = 'message ' + (error ? 'error' : 'success');
+    $('message').hidden = !text;
+  }
+  function setBusy(busy) {
+    state.busy = busy;
+    for (const id of ['phones', 'note', 'kw', 'refresh']) $(id).disabled = busy;
+    $('addButton').disabled = !state.loaded || !state.canManage || busy ||
+      !state.csrf || Boolean(state.target?.protected);
+    $('prev').disabled = busy || state.page <= 1;
+    $('next').disabled = busy || state.page * state.limit >= state.count;
+    for (const button of $('rows').querySelectorAll('button')) button.disabled = busy || !state.canManage;
+  }
+  async function request(action, data) {
+    const params = new URLSearchParams({ action });
+    const init = { credentials: 'same-origin', cache: 'no-store' };
+    if (data) {
+      init.method = 'POST';
+      init.headers = { 'Content-Type': 'application/json', 'X-Phone-Blacklist-CSRF': state.csrf };
+      init.body = JSON.stringify({ action, confirmed: true, ...data });
+    } else {
+      params.set('page', state.page); params.set('limit', state.limit);
+      if (uid) params.set('uid', uid);
+      if ($('kw').value.trim()) params.set('q', $('kw').value.trim());
+    }
+    const response = await fetch(api + '?' + params, init);
+    let json;
+    try { json = await response.json(); } catch (_) { throw new Error('接口响应异常，请核对后台 PHP 和数据库迁移。'); }
+    if (!response.ok || Number(json.code) !== 0) {
+      if ([401, 403, 419].includes(response.status)) { state.canManage = false; state.csrf = ''; }
+      throw new Error(json.msg || '操作失败，请稍后重试');
+    }
+    return json;
+  }
+  function renderTarget(target) {
+    state.target = target || null;
+    $('targetPanel').hidden = !target;
+    if (!target) return;
+    $('targetUid').textContent = target.uid;
+    $('targetName').textContent = target.nickname || '—';
+    $('targetPhone').textContent = target.phone_number || '未绑定手机号';
+    $('targetStatus').textContent = target.canonical_phone
+      ? (target.current_blocked ? '当前手机号已拉黑' : '当前手机号未拉黑')
+      : '无有效绑定手机号';
+    $('targetStatus').className = target.current_blocked ? 'blocked' : 'muted';
+    if (target.protected) {
+      $('targetNotice').textContent = '此 UID 为受保护账号，不允许新增手机号拉黑。';
+    } else if (target.canonical_phone) {
+      $('targetNotice').textContent = '提交时自动包含当前绑定手机号 ' + target.canonical_phone + '。下方可补充该用户的其他号码。';
+      $('phonesLabel').textContent = '其他手机号（选填，可多条）';
+      $('phoneHint').textContent = '不填则仅拉黑当前绑定手机号，含当前号码一次最多 50 个。';
+    } else {
+      $('targetNotice').textContent = '该 UID 无有效绑定手机号，只会拉黑你新增的号码；不会直接注销此 UID 或禁用未绑定手机号的第三方账号。';
+      $('phonesLabel').textContent = '待拉黑的手机号（必填，可多条）';
+    }
+  }
+  function appendCell(tr, text, cls) {
+    const td = document.createElement('td'); td.textContent = text;
+    if (cls) td.className = cls;
+    tr.appendChild(td); return td;
+  }
+  function renderRows(rows) {
+    $('rows').replaceChildren();
+    $('actionTitle').hidden = !state.canManage;
+    if (!rows.length) {
+      const tr = document.createElement('tr');
+      const td = appendCell(tr, '暂未找到手机号黑名单记录', 'muted');
+      td.colSpan = state.canManage ? 6 : 5; $('rows').appendChild(tr); return;
+    }
+    for (const row of rows) {
+      const tr = document.createElement('tr');
+      appendCell(tr, row.phone, 'phone');
+      const uidTd = appendCell(tr, '');
+      if (row.source_uid) {
+        const link = document.createElement('a'); link.className = 'link';
+        link.href = 'phone_blacklist.html?uid=' + encodeURIComponent(row.source_uid);
+        link.textContent = row.source_uid; uidTd.appendChild(link);
+      } else uidTd.textContent = '—';
+      appendCell(tr, row.note || '—', 'note');
+      appendCell(tr, row.created_at || '—');
+      appendCell(tr, row.operator_name || (row.created_by ? '管理员 #' + row.created_by : '历史导入'));
+      if (state.canManage) {
+        const cell = appendCell(tr, '');
+        const button = document.createElement('button'); button.type = 'button';
+        button.className = 'danger'; button.textContent = '解除拉黑'; button.dataset.remove = row.phone;
+        cell.appendChild(button);
+      }
+      $('rows').appendChild(tr);
+    }
+  }
+  async function load(keepMessage = false) {
+    if (state.busy) return;
+    setBusy(true);
+    if (!keepMessage) message();
+    try {
+      const json = await request('list');
+      const data = json.data;
+      state.count = Number(data.count) || 0;
+      state.page = Number(data.page) || 1;
+      state.limit = Number(data.limit) || 20;
+      state.canManage = data.can_manage === true;
+      state.csrf = data.csrf_token || '';
+      state.loaded = true;
+      renderTarget(data.target);
+      $('readOnlyNotice').hidden = state.canManage;
+      $('addPanel').hidden = !state.canManage || Boolean(state.target?.protected);
+      renderRows(data.list || []);
+      $('pageInfo').textContent = '共 ' + state.count + ' 个号码 · 第 ' + state.page + ' / ' + Math.max(1, Math.ceil(state.count / state.limit)) + ' 页';
+    } catch (e) {
+      state.loaded = false; state.csrf = ''; state.canManage = false;
+      $('addPanel').hidden = true;
+      $('rows').replaceChildren();
+      const tr = document.createElement('tr');
+      const td = appendCell(tr, '名单未加载，请重试。', 'muted');
+      td.colSpan = 6; $('rows').appendChild(tr);
+      message(e.message);
+    } finally { setBusy(false); }
+  }
+  function normalizePhone(value) {
+    let phone = value.replace(/[ \t\r\n\-()+]/g, '');
+    const mainland = phone.match(/^(?:86|0086)(1[0-9]{10})$/);
+    if (mainland) phone = mainland[1];
+    return /^[0-9]{7,15}$/.test(phone) ? phone : null;
+  }
+  $('addForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (state.busy || !state.canManage || !state.loaded || !state.csrf) return;
+    const raw = $('phones').value.trim().split(/[,，;；\r\n]+/).map(s => s.trim()).filter(Boolean);
+    if (raw.length > 50) { message('每次最多提交 50 个号码'); return; }
+    const list = [];
+    for (let i = 0; i < raw.length; i++) {
+      const number = normalizePhone(raw[i]);
+      if (!number) { message('第 ' + (i + 1) + ' 个手机号格式错误'); return; }
+      list.push(number);
+    }
+    const current = state.target?.canonical_phone || null;
+    const all = Array.from(new Set(current ? [...list, current] : list));
+    if (!all.length || all.length > 50) { message('请输入 1–50 个有效手机号（含当前绑定号码）'); return; }
+    const note = $('note').value.trim();
+    if (!note) { message('请填写拉黑原因'); return; }
+    const scope = uid ? ('用户 UID：' + uid + '\n') : '';
+    if (!confirm(scope + '确认全局拉黑以下 ' + all.length + ' 个手机号？\n' + all.join('\n') + '\n\n这些号码将不能登录、注册或继续使用 APP，对应账号的现有登录态会失效。')) return;
+    message(); setBusy(true);
+    let success = false;
+    try {
+      const data = { phones: raw, note };
+      if (uid) { data.uid = uid; data.expected_phone = current; }
+      const json = await request('add', data);
+      const d = json.data;
+      $('phones').value = ''; $('note').value = ''; $('kw').value = ''; state.page = 1;
+      message('添加成功：新增 ' + d.added + ' 个，已存在 ' + d.duplicates + ' 个，已令 ' + d.revoked_accounts + ' 个现有账号的登录态失效。', false);
+      success = true;
+    } catch (e) { message(e.message + '（如果账号状态变化，请先刷新核对。）'); }
+    finally { setBusy(false); }
+    if (success) await load(true);
+  });
+  $('rows').addEventListener('click', async event => {
+    const button = event.target.closest('[data-remove]');
+    if (!button || state.busy || !state.canManage || !state.csrf) return;
+    const phone = button.dataset.remove;
+    if (!confirm('确认解除手机号 ' + phone + ' 的全平台限制？\n此号码可重新注册或登录，但不会恢复已注销账号，也不会取消原场地拉黑。')) return;
+    message(); setBusy(true);
+    let success = false;
+    try { const json = await request('remove', { phone }); message(json.msg, false); success = true; }
+    catch (e) { message(e.message); }
+    finally { setBusy(false); }
+    if (success) await load(true);
+  });
+  $('searchForm').addEventListener('submit', event => { event.preventDefault(); if (!state.busy) { state.page = 1; load(); } });
+  $('refresh').addEventListener('click', () => load());
+  $('prev').addEventListener('click', () => { if (!state.busy && state.page > 1) { state.page--; load(); } });
+  $('next').addEventListener('click', () => { if (!state.busy && state.page * state.limit < state.count) { state.page++; load(); } });
+  load();
+</script>
+</body>
+</html>

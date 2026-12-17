@@ -83,6 +83,7 @@ function menu_admin_tree(int $roleId): array
         menu_leaf(9201, 9004, 'user-blacklist', '用户拉黑管理', '/iframe/link/black_user_gmt', 'user', 9201),
     ];
     if (in_array($roleId, [1, 2], true)) {
+        $userMenus[] = menu_leaf(9202, 9004, 'phone-blacklist', '手机号黑名单', '/iframe/link/phone_blacklist', 'user', 9202);
         $userMenus[] = menu_leaf(9240, 9004, 'mcn-management', 'MCN机构管理', '/iframe/link/MCNManagement', 'user', 9240);
         $userMenus[] = menu_leaf(9241, 9004, 'mcn-funds', 'MCN机构资金汇总', '/iframe/link/MCNFunds', 'finance', 9241);
     }

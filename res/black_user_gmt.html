@@ -721,6 +721,7 @@ textarea.input {
         <button id="btnBatchUnblock" class="btn btn-danger">一键取消</button>
         <!-- 仅 role_id == 1 可见 -->
         <button id="btnAssign" class="btn btn-outline" hidden>指定添加</button>
+        <a id="phoneBlacklistLink" class="btn btn-outline" href="phone_blacklist.html" style="text-decoration:none" hidden>手机号黑名单</a>
       </div>
 
       <!-- 卡片列表 -->
@@ -1315,6 +1316,7 @@ $('#confirmAssign').addEventListener('click', async ()=>{
          const admin = isPlatformAdmin();
          configureScreenPermissions(admin);
          $('#btnAssign').hidden = !admin;
+         $('#phoneBlacklistLink').hidden = !admin;
          $('#venueFilter').hidden = !admin;
          $('#confirmAddAll').hidden = !admin;
          $('#confirmUidAllVenues').hidden = !admin;
