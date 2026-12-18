@@ -994,7 +994,13 @@ select.edit-select {
 
 }
 
+.venue-code-error {
+  color: var(--danger);
+}
 
+.edit-input[aria-invalid="true"] {
+  border-color: var(--danger) !important;
+}
 
 .live-ban-box {
 
@@ -2953,13 +2959,14 @@ function renderLocksUI() {
 
                   <div class="field full" id="venue-subtitle-field" style="display:none;">
 
-                    <div class="label">场地副标题</div>
+                    <div class="label">大区（场地副标题）</div>
 
                     <div class="value">
 
                       <input id="venue-subtitle-input" class="edit-input edit-control" maxlength="4"
-                        inputmode="numeric" pattern="\d{4}" title="请输入4位纯数字，允许与其他场地重复"
-                        placeholder="请输入4位纯数字" disabled>
+                        inputmode="numeric" pattern="[0-9]{4}" title="大区（副标题）可以重复，但不得与其他场地的唯一标识相同；与本场地唯一标识可以相同"
+                        aria-describedby="venue-subtitle-error" placeholder="4位数字（大区可重复）" disabled>
+                      <div id="venue-subtitle-error" class="hint venue-code-error" role="alert" hidden></div>
 
                     </div>
 
@@ -2972,8 +2979,9 @@ function renderLocksUI() {
                     <div class="value">
 
                       <input id="venue-unique-subtitle-input" class="edit-input edit-control" maxlength="4"
-                        inputmode="numeric" pattern="\d{4}" title="请输入4位纯数字；每个场地必须唯一，用于引流归因"
-                        placeholder="例如 8801（每场地唯一）" disabled>
+                        inputmode="numeric" pattern="[0-9]{4}" title="唯一标识全平台不得重复，也不得与其他场地的大区（副标题）相同；与本场地大区可以相同，用于引流归因"
+                        aria-describedby="venue-unique-subtitle-error" placeholder="4位数字（全平台唯一）" disabled>
+                      <div id="venue-unique-subtitle-error" class="hint venue-code-error" role="alert" hidden></div>
 
                     </div>
 
@@ -3247,11 +3255,17 @@ function renderLocksUI() {
 
       const venueSubtitleInput = document.getElementById('venue-subtitle-input');
 
-      if (venueSubtitleInput) venueSubtitleInput.value = venue.venue_subtitle || '';
+      if (venueSubtitleInput) {
+        venueSubtitleInput.value = venue.venue_subtitle || '';
+        venueSubtitleInput.addEventListener('input', () => setVenueCodeError('venue_subtitle', ''));
+      }
 
       const venueUniqueSubtitleInput = document.getElementById('venue-unique-subtitle-input');
 
-      if (venueUniqueSubtitleInput) venueUniqueSubtitleInput.value = venue.venue_unique_subtitle || '';
+      if (venueUniqueSubtitleInput) {
+        venueUniqueSubtitleInput.value = venue.venue_unique_subtitle || '';
+        venueUniqueSubtitleInput.addEventListener('input', () => setVenueCodeError('venue_unique_subtitle', ''));
+      }
 
       const descInput = document.getElementById('venue-description-input');
       if (descInput) descInput.value = venue.venue_description || '';
@@ -3782,6 +3796,25 @@ function clearVenueLock(type) {
 
 
 
+// 后端全库校验负责防重；这里只显示具体冲突字段并保留尚未提交的编辑内容。
+function setVenueCodeError(field, message) {
+  const prefix = field === 'venue_subtitle' ? 'venue-subtitle'
+    : field === 'venue_unique_subtitle' ? 'venue-unique-subtitle' : '';
+  if (!prefix) return false;
+  const input = document.getElementById(prefix + '-input');
+  const hint = document.getElementById(prefix + '-error');
+  if (!input || !hint) return false;
+  hint.hidden = !message;
+  hint.textContent = message || '';
+  if (message) {
+    input.setAttribute('aria-invalid', 'true');
+    input.focus();
+  } else {
+    input.removeAttribute('aria-invalid');
+  }
+  return true;
+}
+
 function saveChanges() {
 
   const giftRatioCard = document.getElementById('energy-gift-ratio-card');
@@ -3827,34 +3860,30 @@ if (changingVoiceRoomBg) {
 
 if (ROLE_ID === 1 || ROLE_ID === 2 || ROLE_ID === 3) {
 
-  const venueSubtitleInput = document.getElementById('venue-subtitle-input');
+  const venueCodes = [
+    ['venue_subtitle', 'venue-subtitle-input', '大区（场地副标题）'],
+    ['venue_unique_subtitle', 'venue-unique-subtitle-input', '唯一标识（副标题）']
+  ];
 
-  if (venueSubtitleInput && includeField(venueSubtitleInput) && (!submittingForReview || venueSubtitleInput.value.trim() !== String(venue.venue_subtitle || '').trim())) {
-    const venueSubtitle = venueSubtitleInput.value.trim();
+  for (const [field, inputId, label] of venueCodes) {
+    const input = document.getElementById(inputId);
+    setVenueCodeError(field, '');
+    if (!input || input.disabled) continue;
+    const value = input.value.trim();
 
-    if (!/^\d{4}$/.test(venueSubtitle)) {
-      alert('场地副标题必须是4位纯数字');
-      venueSubtitleInput.focus();
+    // 只提交实际变动的值：保留现有重复、未设置场地，不影响其他信息的正常保存。
+    if (value === String(venue[field] || '').trim()) continue;
+
+    if (!/^[0-9]{4}$/.test(value)) {
+      const msg = label + '必须是4位纯数字';
+      setVenueCodeError(field, msg);
+      alert(msg);
       return;
     }
-
-    payload.venue_subtitle = venueSubtitle;
-
+    payload[field] = value;
   }
 
-  const venueUniqueSubtitleInput = document.getElementById('venue-unique-subtitle-input');
-
-  if (venueUniqueSubtitleInput && includeField(venueUniqueSubtitleInput) && (!submittingForReview || venueUniqueSubtitleInput.value.trim() !== String(venue.venue_unique_subtitle || '').trim())) {
-    const venueUniqueSubtitle = venueUniqueSubtitleInput.value.trim();
-
-    if (!/^\d{4}$/.test(venueUniqueSubtitle)) {
-      alert('唯一标识（副标题）必须是4位纯数字');
-      venueUniqueSubtitleInput.focus();
-      return;
-    }
-
-    payload.venue_unique_subtitle = venueUniqueSubtitle;
-  }
+  // 本场地两个字段可以相同；全平台其他场地的编号冲突由后端校验。
 }
 
 if (ROLE_ID === 1 || ROLE_ID === 2) {
@@ -3972,6 +4001,17 @@ if (ROLE_ID === 1 || ROLE_ID === 2) {
   .then(r => r.json())
 
   .then(res => {
+
+    // 场地编码校验失败：保留输入和其他未提交的修改。先处理字段错误，
+    // 避免唯一标识格式错误（1008）被当成提交审核成功（同为历史状态码1008）。
+    const errorField = res.field || (res.data && res.data.field);
+    if (Number(res.code) !== 0 && errorField) {
+      const msg = res.msg || '场地编号校验失败，请重新填写';
+      if (setVenueCodeError(errorField, msg)) {
+        alert(msg);
+        return;
+      }
+    }
 
     if (res.code === 0 || res.code === 1008) {
       IS_EDITING = false;

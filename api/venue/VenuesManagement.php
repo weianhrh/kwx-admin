@@ -2,6 +2,7 @@
 //  /api/venue/VenuesManagement.php
 require_once '../Database.php';  
 require_once '../lib/venue_scope.php';
+require_once __DIR__ . '/_venue_code_uniqueness.php';
  
 // 创建数据库连接 
 $database = new Database(); 
@@ -27,35 +28,6 @@ if (!$user || !$user['role_id']) {
     if ($n < 100) return "10" . $n;       // 55 => 1055
     if ($n < 1000) return "1" . $n;       // 555 => 1555
     return substr(strval($n), -4);        // >=1000 取后4位
-}
-
-/**
- * 为新场地随机生成四位纯数字副标题。
- * 业务允许不同场地使用相同副标题，因此不做数据库查重。
- */
-function generateVenueSubtitle()
-{
-    return (string)random_int(1000, 9999);
-}
-
-/**
- * 为新场地生成全局唯一的四位纯数字引流标识。
- * venue_unique_subtitle 与公共 venue_subtitle 分离：前者用于归因，后者用于分组搜索。
- */
-function generateUniqueVenueSubtitle($database)
-{
-    for ($i = 0; $i < 200; $i++) {
-        $candidate = (string)random_int(1000, 9999);
-        $exists = $database->query(
-            'SELECT id FROM venues WHERE venue_unique_subtitle = ? LIMIT 1',
-            [$candidate]
-        );
-        if (!$exists) {
-            return $candidate;
-        }
-    }
-
-    throw new RuntimeException('无法生成唯一场地标识，请稍后重试');
 }
 
 // ================================
@@ -261,10 +233,6 @@ if ($method === 'POST') {
     if ($action === 'addvenues') { 
         // 获取请求参数 
         $venue_name = $_POST['venue_name'] ?? ''; 
-        // 添加场地时由后端随机分配四位纯数字副标题，允许重复，不采用前端传值。
-        $venue_subtitle = generateVenueSubtitle();
-        $venue_unique_subtitle = generateUniqueVenueSubtitle($database);
-
         $image_url = $_POST['image_url'] ?? ''; 
         $venue_description = $_POST['venue_description'] ?? null; 
         $venue_tags = $_POST['venue_tags'] ?? null; 
@@ -300,11 +268,22 @@ if ($method === 'POST') {
             ? intval($_POST['venue_room_id'])
             : null;
         
-        // 自动生成场地id（当前最大id + 1） 
-        $getMaxIdSql = "SELECT MAX(id) as max_id FROM venues"; 
-        $result = $database->query($getMaxIdSql); 
-        $maxId = $result ? $result[0]['max_id'] : 0; 
-        $id = $maxId + 1; 
+        // 与 setVenue.php 共用锁，避免并发新增/编辑时分配相同编码。
+        $venueCodeLockHeld = false;
+        try {
+            kwxVenueCodeAcquire($database);
+            $venueCodeLockHeld = true;
+            // 大区、唯一标识从两字段合并的空闲池选取不同的编号。
+            [$venue_subtitle, $venue_unique_subtitle] = kwxVenueCodeGeneratePair($database);
+
+            // 继承原后台当前最大ID加1的逻辑，同样在锁内执行。
+            $getMaxIdSql = "SELECT MAX(id) as max_id FROM venues";
+            $result = $database->query($getMaxIdSql);
+            if (!is_array($result) || count($result) !== 1 || !array_key_exists('max_id', $result[0])) {
+                throw new RuntimeException('Cannot read maximum venue ID');
+            }
+            $maxId = (int)($result[0]['max_id'] ?? 0);
+            $id = $maxId + 1;
          // 新增场地默认房间ID：120000 + 主键id
         $venue_room_id = 120000 + intval($id);
         // 插入新场地数据 
@@ -349,7 +328,29 @@ if ($method === 'POST') {
             $venue_level,
             $zego_config['appid']
         ];
-   if ($database->query($insertSql, $params, true)) {
+            $insertResult = $database->query($insertSql, $params, true);
+            if ($insertResult !== 1) {
+                throw new RuntimeException('Cannot insert venue');
+            }
+        } catch (KwxVenueCodeBusyException $e) {
+            kwxVenueCodeReply(409, '其他场地编码正在保存，请稍后重试');
+        } catch (Throwable $e) {
+            error_log('KWX add venue code assignment or insert failed');
+            if ($venueCodeLockHeld) {
+                kwxVenueCodeRelease($database);
+                $venueCodeLockHeld = false;
+            }
+            echo json_encode(['code' => 1, 'msg' => '场地添加失败：暂时无法分配不重复的场地编码或保存场地，请稍后重试', 'data' => []], JSON_UNESCAPED_UNICODE);
+            $database->close();
+            exit;
+        } finally {
+            if ($venueCodeLockHeld) {
+                kwxVenueCodeRelease($database);
+                $venueCodeLockHeld = false;
+            }
+        }
+
+   if ($insertResult === 1) {
 
     // ✅【新增】生成邀请码
     $invite_code = genInviteCode($id);

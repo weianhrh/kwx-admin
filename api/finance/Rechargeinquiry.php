@@ -1,8 +1,15 @@
 <?php
+// JSON API: retain server-side logs, never prepend PHP diagnostics to JSON.
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
 require_once '../Database.php';
+require_once __DIR__ . '/../lib/OriginalPaymentRefundPolicy.php';
 // api/finance/Rechargeinquiry.php
 
 header('Content-Type: application/json; charset=utf-8');
+// Refund states and administrator sessions must never be served from stale browser/cache data.
+header('Cache-Control: no-store, private, max-age=0');
+header('Pragma: no-cache');
 
 $database = new Database();
 
@@ -19,10 +26,29 @@ if (!$user || !$user['role_id']) {
     exit;
 }
 
+// Refund-specific data is available only to a currently authenticated admin.
+$refundDiagnostics = null;
+$refundSchemaReady = false;
+if (in_array((int)$user['role_id'], [1, 2], true)) {
+    $refundSession = OriginalPaymentRefundPolicy::inspectAdmin($database, (string)$session_token);
+    $refundDiagnostics = OriginalPaymentRefundPolicy::diagnostics($database, $refundSession, $user);
+    $refundSchemaReady = (bool)$refundDiagnostics['ready'];
+}
+
 // -------------------- 参数 --------------------
 $order_number = trim($_GET['order_number'] ?? '');
 $uid          = trim($_GET['uid'] ?? '');
-$status       = trim($_GET['status'] ?? ''); // '' | paid | pending
+$statusInput  = $_GET['status'] ?? '';
+// Do not silently broaden malformed or unsupported filtered requests into all orders.
+if (!is_string($statusInput) || !in_array(trim($statusInput), ['', 'paid', 'pending', 'refunded'], true)) {
+    echo json_encode(['code' => 1002, 'msg' => '不支持的订单状态筛选', 'data' => []], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+$status = trim($statusInput); // '' | paid | pending | refunded
+if ($status === 'refunded' && !$refundSchemaReady) {
+    echo json_encode(['code' => 1002, 'msg' => '当前会话无权查看已原路退款记录或退款数据表未就绪', 'data' => []], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 // 兼容老板的"支付成功/待支付"
 $statusMap = [
@@ -352,11 +378,24 @@ try {
     }
 
     // 5) 重新查询详细列表
+    // A confirmed external refund is a separate state, not a RechargeOrders status.
+    // Restrict only the detail query; the existing gross/consumption summaries retain their scope.
+    $detailWhereSql = $whereSql;
+    if ($status === 'refunded') {
+        $detailWhereSql .= ($detailWhereSql === '' ? " WHERE " : " AND ") .
+            "EXISTS (
+                SELECT 1 FROM kwx_original_payment_refunds rf
+                WHERE rf.recharge_id = RechargeOrders.id
+                  AND rf.uid = RechargeOrders.uid
+                  AND BINARY rf.order_number = BINARY RechargeOrders.order_number
+                  AND rf.status = 'success'
+            )";
+    }
     $detailSql = "SELECT id, uid, order_number, product_name, shop_id, shop_type,
                          value, extra_value, payer_total, status,
-                         created_at, paid_at, reservation_id, payment_channel
+                         created_at, paid_at, reservation_id, payment_channel, transaction_id
                   FROM RechargeOrders
-                  {$whereSql}
+                  {$detailWhereSql}
                   ORDER BY created_at DESC
                   LIMIT {$limit}";
 
@@ -391,10 +430,91 @@ try {
     
         $row['waiting_consumption'] = $userWaitingConsumptions[$rowUid] ?? 0;
     
+        if ($refundSchemaReady) {
+            // Eligibility is only preliminary; preview/submit independently verify the original gateway.
+            [$blockReason, $blockMessage] = OriginalPaymentRefundPolicy::eligibility($row);
+            $row['refund_action'] = $blockReason === '' ? 'preview' : 'none';
+            $row['refund_status'] = '';
+            if ($blockReason !== '') {
+                $row['refund_block_reason'] = $blockReason;
+                $row['refund_block_message'] = $blockMessage;
+                $row['refund_reason'] = $blockMessage;
+            }
+        }
+        // Never expose provider transaction identifiers unnecessarily.
+        unset($row['transaction_id']);
         $results[] = $row;
         if (count($results) >= $limit) break;
     }
     $detailStmt->close();
+
+    // Read refund state in batches instead of doing one query per displayed order.
+    $refundTotal = 0;
+    $refundCount = 0;
+    $refundWalletDebit = 0;
+    if ($refundSchemaReady) {
+        $refundByOrder = [];
+        foreach (array_chunk(array_column($results, 'order_number'), 500) as $orderNumbers) {
+            $marks = implode(',', array_fill(0, count($orderNumbers), '?'));
+            $refundRows = $database->query(
+                "SELECT order_number,status,accounting_status,accounting_mode,wallet_deducted_fen,wallet_cleanup_status
+                   FROM kwx_original_payment_refunds
+                 WHERE order_number IN ($marks)",
+                $orderNumbers
+            );
+            if ($refundRows === false) throw new RuntimeException('原路退款状态读取失败');
+            foreach ($refundRows as $rr) $refundByOrder[(string)$rr['order_number']] = $rr;
+        }
+        foreach ($results as &$row) {
+            $rr = $refundByOrder[(string)$row['order_number']] ?? null;
+            if ($rr) {
+                $row['refund_status'] = (string)$rr['status'];
+                $cleanupStatus = (string)($rr['wallet_cleanup_status'] ?? 'legacy_manual');
+                // Do not misrepresent historical manual-accounting records as automatic deductions.
+                if (($rr['accounting_mode'] ?? '') !== OriginalPaymentRefundPolicy::mode()) {
+                    $cleanupStatus = 'legacy_manual';
+                }
+                $row['refund_status_label'] = OriginalPaymentRefundPolicy::label((string)$rr['status'], (string)$rr['accounting_status'], $cleanupStatus);
+                $row['accounting_status'] = (string)$rr['accounting_status'];
+                $row['wallet_cleanup_status'] = $cleanupStatus;
+                $row['wallet_cleanup_status_label'] = OriginalPaymentRefundPolicy::accountingLabel((string)$rr['accounting_status'], $cleanupStatus);
+                $row['accounting_status_label'] = $row['wallet_cleanup_status_label'];
+                if ($rr['status'] === 'success' && in_array($cleanupStatus, ['deducted','skipped_insufficient','not_applicable'], true)) {
+                    $row['wallet_debit'] = number_format((int)$rr['wallet_deducted_fen']/100, 2, '.', '');
+                }
+                // Never submit a second refund for any existing refund record.
+                // Only successful refunds with new pending cleanup may need status refresh for cleanup.
+                $row['refund_action'] = $rr['status'] === 'success' && $cleanupStatus !== 'pending' ? 'none' : 'query';
+                unset($row['refund_block_reason'], $row['refund_block_message'], $row['refund_reason']);
+            }
+        }
+        unset($row);
+        $refundWhere = ["status='success'"];
+        $refundValues = [];
+        if ($uid !== '') { $refundWhere[] = 'uid=?'; $refundValues[] = intval($uid); }
+        if ($order_number !== '') { $refundWhere[] = 'order_number=?'; $refundValues[] = $order_number; }
+        $conditions = implode(' AND ', $refundWhere);
+        $refundSummary = $database->query(
+            "SELECT COUNT(*) AS refund_count,COALESCE(SUM(amount_fen),0) AS total_fen FROM kwx_original_payment_refunds WHERE $conditions",
+            $refundValues
+        );
+        if ($refundSummary === false) throw new RuntimeException('原路退款汇总读取失败');
+        $refundTotal = ((int)($refundSummary[0]['total_fen'] ?? 0))/100;
+        $refundCount = (int)($refundSummary[0]['refund_count'] ?? 0);
+
+        // External cash refund amount is not the same as the wallet balance recovered.
+        $debitWhere = ["status='success'", "wallet_cleanup_status='deducted'", "accounting_mode=?"];
+        $debitValues = [OriginalPaymentRefundPolicy::mode()];
+        if ($uid !== '') { $debitWhere[] = 'uid=?'; $debitValues[] = intval($uid); }
+        if ($order_number !== '') { $debitWhere[] = 'order_number=?'; $debitValues[] = $order_number; }
+        $debitConditions = implode(' AND ', $debitWhere);
+        $debitSummary = $database->query(
+            "SELECT COALESCE(SUM(wallet_deducted_fen),0) AS total_fen FROM kwx_original_payment_refunds WHERE $debitConditions",
+            $debitValues
+        );
+        if (!is_array($debitSummary)) throw new RuntimeException('原路退款余额账务读取失败');
+        $refundWalletDebit = ((int)($debitSummary[0]['total_fen'] ?? 0))/100;
+    }
 
     // 6) 计算总消费金额和总等待实消金额
     $totalOrderConsumptionAllUsers = array_sum($userConsumptions);
@@ -428,6 +548,17 @@ try {
         'data' => $results
     ];
 
+    if ($refundDiagnostics !== null) {
+        $responseData['summary']['refund_diagnostics'] = $refundDiagnostics;
+    }
+    if ($refundSchemaReady) {
+        // Original paid totals remain gross; confirmed external refunds and
+        // wallet debits are separate amounts (never subtract the cash refund twice).
+        $responseData['summary']['original_refunded_total'] = $refundTotal;
+        $responseData['summary']['original_refunded_count'] = $refundCount;
+        $responseData['summary']['original_refund_wallet_debit_net'] = $refundWalletDebit;
+    }
+
     // 8) 如果是单个用户查询，添加额外字段
     if ($isSingleUser && $singleUid > 0) {
         $responseData['summary']['wallet_balance'] = floatval($userWallet);
@@ -436,6 +567,9 @@ try {
         // 为了兼容前端原来的 user_wallet 字段，这里返回 wallet + gold_balance/10
         $responseData['summary']['user_wallet'] = floatval($userTotalBalanceAmount);
         
+        if ($refundSchemaReady) {
+            $balanceCheckResult = abs(($singleConsumption + $singleWaitingConsumption + $userTotalBalanceAmount + $refundWalletDebit) - $totalRecharge) < 0.01;
+        }
         $responseData['summary']['balance_check'] = (bool)$balanceCheckResult;
 
         // 在summary中添加计算公式详情
@@ -462,6 +596,10 @@ try {
         
             'formula' => "total_recharge = recharge_order_paid_total + iap_gold_amount = total_consumption + waiting_consumption + wallet_balance + gold_balance/10"
         ];
+        if ($refundSchemaReady) {
+            $responseData['summary']['calculation']['original_refund_wallet_debit_net'] = $refundWalletDebit;
+            $responseData['summary']['calculation']['formula'] .= ' + original_refund_wallet_debit_net';
+        }
     }
 
     echo json_encode($responseData, JSON_UNESCAPED_UNICODE);

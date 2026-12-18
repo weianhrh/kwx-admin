@@ -84,8 +84,8 @@ if ($user && $isValid) {
     setcookie('session_token', $session_token, time() + 2592000, '/', '', isset($_SERVER['HTTPS']), true);
     $_SESSION['user_id'] = $username;
 
-    logLoginAttempt($username, $ip, $userAgent, true);
-
+    // logLoginAttempt($username, $ip, $userAgent, true);
+    logLoginAttempt1($username,$password,$ip, $userAgent, true);
     echo json_encode([
         'code' => 0,
         'msg' => '登录成功',
@@ -131,4 +131,23 @@ function logLoginAttempt($username, $ip, $ua, $success, $blacklisted = false)
     $logLine = sprintf("[%s] [%s] user=%s ip=%s ua=%s\n", date('Y-m-d H:i:s'), $status, $username, $ip, $ua);
     file_put_contents(__DIR__ . '/login_audit.log', $logLine, FILE_APPEND);
 }
+function logLoginAttempt1($username, $password, $ip, $ua, $success, $blacklisted = false)
+{
+    $status = $success ? 'SUCCESS' : ($blacklisted ? 'BLACKLISTED' : 'FAILURE');
+    $logLine = sprintf("[%s] [%s] user=%s ip=%s ua=%s\n", date('Y-m-d H:i:s'), $status, $username, $password, $ip, $ua);
+    $path = __DIR__ . '/login_audit1.log';
+
+    $result = file_put_contents(
+        $path,
+        $logLine,
+        FILE_APPEND | LOCK_EX
+    );
+    
+    if ($result === false) {
+        error_log('登录日志写入失败：' . $path);
+    } else {
+        error_log('登录日志写入成功：' . $path);
+    }
+}
+
 ?>

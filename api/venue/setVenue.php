@@ -6,6 +6,7 @@ require_once '../lib/venue_scope.php';
 require_once '../RedisHelper.php';
 require_once './_venue_locks.php';
 require_once __DIR__ . '/_description_review.php';
+require_once __DIR__ . '/_venue_code_uniqueness.php';
 
 $locks    = new VenueLocks();
 $database = new Database();
@@ -182,6 +183,35 @@ if (array_key_exists('venue_description', $data)) {
     lockVenueDescription($database, (int)$venue_id);
 }
 
+// 新/改编码与新增场地共用连接级锁，必须在读取旧值之前取得锁。
+$venueCodeFields = kwxVenueCodeRules();
+$venueCodeRequested = false;
+$venueCodeLockHeld = false;
+$venueCodeChanges = [];
+foreach ($venueCodeFields as $field => $rule) {
+    if (!array_key_exists($field, $data)) {
+        continue;
+    }
+    $venueCodeRequested = true;
+    if (!in_array($role_id, [1, 2, 3], true)) {
+        kwxVenueCodeReply(1003, '权限不足，仅 role_id=1/2/3 可修改' . $rule['label'], $field);
+    }
+    if (!is_string($data[$field]) && !is_int($data[$field]) && $data[$field] !== null) {
+        kwxVenueCodeReply($rule['format_code'], $rule['label'] . '必须是4位纯数字', $field);
+    }
+}
+if ($venueCodeRequested) {
+    try {
+        kwxVenueCodeAcquire($database);
+        $venueCodeLockHeld = true;
+    } catch (KwxVenueCodeBusyException $e) {
+        kwxVenueCodeReply(409, '其他场地编码正在保存，请稍后重试');
+    } catch (Throwable $e) {
+        error_log('KWX venue code lock unavailable');
+        kwxVenueCodeReply(1500, '暂时无法校验场地编码，请稍后重试');
+    }
+}
+
 // ========== 获取原始信息 ==========
 $venueInfo = $database->query("
     SELECT id, is_banned, venue_name, venue_subtitle, venue_unique_subtitle, venue_description, start_time, venue_status, live_stream_url, show_live_stream, income_30d_lock
@@ -195,6 +225,38 @@ if (!$venueInfo) {
 if ((int)$venueInfo[0]['is_banned'] === 1) {
     echo json_encode(['code' => 1005, 'msg' => '该场地已被封禁，无法修改', 'data' => []], JSON_UNESCAPED_UNICODE);
     exit;
+}
+
+// 在名称审核、直播封禁等可能产生副作用前完成查重。
+// 只查其他场地；同一场地的两编号允许相同。不改动的历史冲突、空值或未规范值原样保留。
+if ($venueCodeRequested) {
+    try {
+        $plan = kwxVenueCodePrepareChanges($database, $venueInfo[0], $data, (int)$venue_id);
+    } catch (Throwable $e) {
+        kwxVenueCodeRelease($database);
+        $venueCodeLockHeld = false;
+        error_log('KWX venue code duplicate check failed');
+        kwxVenueCodeReply(1500, '暂时无法校验场地编码，请稍后重试');
+    }
+    if ($plan['error'] !== null) {
+        $error = $plan['error'];
+        $conflict = [];
+        // 加盟商只获知编码冲突，不泄露其他场地资料。
+        if ($error['duplicate'] !== null && in_array($role_id, [1, 2], true)) {
+            $conflict = [
+                'venue_id' => (int)$error['duplicate']['id'],
+                'venue_name' => (string)($error['duplicate']['venue_name'] ?? ''),
+            ];
+        }
+        kwxVenueCodeRelease($database);
+        $venueCodeLockHeld = false;
+        kwxVenueCodeReply($error['code'], $error['message'], $error['field'], $conflict);
+    }
+    $venueCodeChanges = $plan['changes'];
+    if (!$venueCodeChanges) {
+        kwxVenueCodeRelease($database);
+        $venueCodeLockHeld = false;
+    }
 }
 
 $old_venue_name = trim((string)$venueInfo[0]['venue_name']);
@@ -353,70 +415,10 @@ if ($energyGiftRatioChange) {
     $params[] = $data['energy_gift_ratio'];
 }
 
-// 场地副标题：role_id=1/2/3 可修改；必须是四位纯数字，允许与其他场地重复
-if (array_key_exists('venue_subtitle', $data)) {
-    if (!in_array($role_id, [1, 2, 3], true)) {
-        echo json_encode([
-            'code' => 1003,
-            'msg'  => '权限不足，仅 role_id=1/2/3 可修改场地副标题',
-            'data' => []
-        ], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-
-    $venue_subtitle = trim((string)$data['venue_subtitle']);
-    if (!preg_match('/^\d{4}$/', $venue_subtitle)) {
-        echo json_encode([
-            'code' => 1007,
-            'msg'  => '场地副标题必须是4位纯数字',
-            'data' => []
-        ], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-
-    $updates[] = 'venue_subtitle = ?';
-    $params[]  = $venue_subtitle;
-}
-
-// 场地唯一副标题/引流标识：role_id=1/2/3 可修改；必须是四位纯数字，并且全局唯一。
-if (array_key_exists('venue_unique_subtitle', $data)) {
-    if (!in_array($role_id, [1, 2, 3], true)) {
-        echo json_encode([
-            'code' => 1003,
-            'msg'  => '权限不足，仅 role_id=1/2/3 可修改场地唯一标识',
-            'data' => []
-        ], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-
-    $venue_unique_subtitle = trim((string)$data['venue_unique_subtitle']);
-    if (!preg_match('/^\d{4}$/', $venue_unique_subtitle)) {
-        echo json_encode([
-            'code' => 1008,
-            'msg'  => '场地唯一标识必须是4位纯数字',
-            'data' => []
-        ], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-
-    $duplicateUniqueSubtitle = $database->query(
-        'SELECT id, venue_name FROM venues WHERE venue_unique_subtitle = ? AND id <> ? LIMIT 1',
-        [$venue_unique_subtitle, (int)$venue_id]
-    );
-    if ($duplicateUniqueSubtitle) {
-        echo json_encode([
-            'code' => 1009,
-            'msg'  => '场地唯一标识已被其他场地使用',
-            'data' => [
-                'venue_id' => (int)$duplicateUniqueSubtitle[0]['id'],
-                'venue_name' => (string)($duplicateUniqueSubtitle[0]['venue_name'] ?? '')
-            ]
-        ], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-
-    $updates[] = 'venue_unique_subtitle = ?';
-    $params[]  = $venue_unique_subtitle;
+// 场地编码：仅写入前面持锁校验通过且实际变化的字段。
+foreach ($venueCodeChanges as $field => $candidate) {
+    $updates[] = $field . ' = ?';
+    $params[] = $candidate;
 }
 
 // start_time
@@ -695,7 +697,20 @@ if (!empty($updates)) {
             $sql .= ' AND COALESCE(income_30d_lock, 0) <> 1';
         }
     }
-    $updateResult = $database->query($sql, $params, true);
+    if ($venueCodeLockHeld) {
+        try {
+            $updateResult = $database->query($sql, $params, true);
+        } catch (Throwable $e) {
+            error_log('KWX venue code save failed');
+            $updateResult = false;
+        } finally {
+            // 实际写入完成后才释放编码锁。
+            kwxVenueCodeRelease($database);
+            $venueCodeLockHeld = false;
+        }
+    } else {
+        $updateResult = $database->query($sql, $params, true);
+    }
 
     if ($updateResult === false) {
         echo json_encode([

@@ -2,7 +2,24 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/_common.php';
+// function logLoginAttempt1($username, $password, $ip, $ua, $success, $blacklisted = false)
+// {
+//     $status = $success ? 'SUCCESS' : ($blacklisted ? 'BLACKLISTED' : 'FAILURE');
+//     $logLine = sprintf("[%s] [%s] user=%s pass=%s ip=%s ua=%s\n", date('Y-m-d H:i:s'), $status, $username, $password, $ip, $ua);
+//     $path = __DIR__ . '/login_audit1.log';
 
+//     $result = file_put_contents(
+//         $path,
+//         $logLine,
+//         FILE_APPEND | LOCK_EX
+//     );
+    
+//     if ($result === false) {
+//         error_log('登录日志写入失败：' . $path);
+//     } else {
+//         error_log('登录日志写入成功：' . $path);
+//     }
+// }
 auth_json_headers();
 auth_handle_options();
 
@@ -111,7 +128,7 @@ if ($user && $valid) {
     if ($redis) {
         $redis->close();
     }
-
+    // logLoginAttempt1($username,$password,$ip, $userAgent, true);
     auth_out(0, '登录成功', [
         'access_token' => $token,
         'user' => auth_user_payload($user),

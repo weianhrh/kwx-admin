@@ -647,6 +647,168 @@ select.form-input,
     padding: 0 12px 12px;
   }
 }
+
+/* 管理员原路退款：仅在服务端返回可用操作或退款记录时显示。 */
+.summary-bar.has-refund-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sum-refunded { font: inherit; text-align: left; }
+.sum-refunded[hidden] { display: none; }
+.sum-refunded:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.sum-refunded .sum-dot { background: var(--danger); }
+.sum-refunded .sum-strong { color: #b63d39; }
+@media (max-width: 760px) {
+  .summary-bar.has-refund-summary { grid-template-columns: 1fr; }
+}
+.refund-diagnostics {
+  margin: 0 16px 10px;
+  padding: 9px 12px;
+  border: 1px solid #e6d2a7;
+  border-radius: 7px;
+  background: var(--warning-soft);
+  color: #905d10;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.refund-diagnostics[data-kind="ok"] {
+  background: var(--success-soft);
+  border-color: #c5e3d5;
+  color: #087857;
+}
+.refund-diagnostics[hidden] { display: none; }
+.refund-reason { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.refund-row {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 2px 2px;
+  border-top: 1px solid var(--line);
+}
+.refund-row-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.refund-state {
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--warning-soft);
+  color: #a66712;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.refund-state-success { color: #087857; background: var(--success-soft); }
+.refund-state-failed { color: #b33b39; background: var(--danger-soft); }
+.refund-state-unknown { color: #a66712; background: var(--warning-soft); }
+.refund-action {
+  padding: 7px 12px;
+  border: 1px solid #e9b8b7;
+  border-radius: 6px;
+  background: #fff;
+  color: #b63d39;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.refund-action:hover:not(:disabled), .refund-action:focus-visible {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+}
+.refund-action-query {
+  color: var(--primary-dark);
+  border-color: var(--line-strong);
+}
+.refund-action-query:hover:not(:disabled) { background: var(--primary-soft); border-color: var(--primary); }
+.refund-action:disabled { cursor: not-allowed; opacity: .6; }
+.refund-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(17, 32, 39, .46);
+}
+.refund-dialog-overlay[hidden] { display: none; }
+.refund-dialog {
+  width: min(100%, 460px);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 20px 60px rgba(17, 32, 39, .22);
+}
+.refund-dialog-title {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.4;
+  margin-bottom: 16px;
+}
+.refund-dialog-details {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfcfd;
+  padding: 0 12px;
+}
+.refund-dialog-details > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 13px;
+}
+.refund-dialog-details > div[hidden] { display: none; }
+.refund-dialog-details > div:last-child { border-bottom: none; }
+.refund-dialog-details dt { flex-shrink: 0; color: var(--muted); }
+.refund-dialog-details dd { font-weight: 700; text-align: right; overflow-wrap: anywhere; min-width: 0; }
+#refundDialogWalletDebit { color: #b63d39; font-size: 16px; font-weight: 900; }
+#refundDialogAmount { color: #b63d39; font-size: 18px; line-height: 1.1; font-weight: 900; }
+.refund-notice {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--warning-soft);
+  color: #905d10;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.refund-notice[data-kind="error"] { background: var(--danger-soft); color: #ad3937; }
+.refund-notice[data-kind="ok"] { background: var(--success-soft); color: #087857; }
+.refund-notice[hidden] { display: none; }
+.refund-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.refund-dialog-actions button {
+  padding: 9px 14px;
+  border-radius: 7px;
+  border: 1px solid var(--line-strong);
+  background: #fff;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.refund-dialog-actions button:disabled { cursor: not-allowed; opacity: .54; }
+.refund-dialog-actions button[hidden] { display: none; }
+.refund-dialog-actions .confirm-refund { color: #fff; border-color: #c94b48; background: #c94b48; }
+.refund-dialog-actions .confirm-refund:hover:not(:disabled) { background: #ae3d3a; }
+.refund-dialog-actions .query-refund { color: var(--primary-dark); border-color: var(--primary); }
+@media (max-width: 420px) {
+  .refund-dialog { padding: 15px; }
+  .refund-dialog-actions { flex-wrap: wrap; }
+}
+
 </style>
 </head>
 <body>
@@ -667,6 +829,12 @@ select.form-input,
     <span class="sum-text">待支付</span>
     <span class="sum-strong" id="sumPendingCountSmall">0笔</span>
   </div>
+
+  <button type="button" id="pillRefunded" class="sum-pill sum-refunded" onclick="toggleStatusByCard('refunded')" aria-pressed="false" hidden disabled>
+    <span class="sum-dot"></span>
+    <span class="sum-text">已原路退款（已确认）</span>
+    <span class="sum-strong" id="sumRefundedAmountSmall">￥0.00（0笔）</span>
+  </button>
 </div>
 
 
@@ -699,6 +867,7 @@ select.form-input,
       </div>
     </div>
 
+    <div id="refundDiagnostics" class="refund-diagnostics" role="status" aria-live="polite" hidden></div>
     <div class="cards-container" id="orderCardsContainer"></div>
 
     <div class="pagination">
@@ -708,12 +877,43 @@ select.form-input,
     </div>
   </div>
 
+
+  <div id="refundDialogOverlay" class="refund-dialog-overlay" hidden>
+    <section class="refund-dialog" role="dialog" aria-modal="true" aria-labelledby="refundDialogTitle" aria-describedby="refundDialogMessage" tabindex="-1">
+      <h2 id="refundDialogTitle" class="refund-dialog-title">确认原路退还</h2>
+      <dl class="refund-dialog-details">
+        <div><dt>用户ID</dt><dd id="refundDialogUid">—</dd></div>
+        <div><dt>原支付订单</dt><dd id="refundDialogOrder">—</dd></div>
+        <div><dt>支付渠道</dt><dd id="refundDialogChannel">—</dd></div>
+        <div><dt>订单类型</dt><dd id="refundDialogShopType">—</dd></div>
+        <div id="refundDialogProductRow" hidden><dt>商品名称</dt><dd id="refundDialogProductName">—</dd></div>
+        <div id="refundDialogVenueRow" hidden><dt>关联场地ID（仅记录）</dt><dd id="refundDialogVenue">—</dd></div>
+        <div id="refundDialogReservationIdRow" hidden><dt>关联预约ID</dt><dd id="refundDialogReservationId">—</dd></div>
+        <div id="refundDialogReservationRow" hidden><dt id="refundDialogReservationStateLabel">预约单状态</dt><dd id="refundDialogReservationState">—</dd></div>
+        <div><dt>原路退还金额（实付全额）</dt><dd id="refundDialogAmount">—</dd></div>
+        <div><dt id="refundDialogWalletDebitLabel">预计扣减钱包余额</dt><dd id="refundDialogWalletDebit">—</dd></div>
+        <div id="refundDialogWalletBeforeRow" hidden><dt id="refundDialogWalletBeforeLabel">当前钱包余额</dt><dd id="refundDialogWalletBefore">—</dd></div>
+        <div id="refundDialogWalletAfterRow" hidden><dt>处理后钱包余额</dt><dd id="refundDialogWalletAfter">—</dd></div>
+        <div id="refundDialogAccountingStateRow" hidden><dt id="refundDialogAccountingStateLabel">钱包预计处理</dt><dd id="refundDialogAccountingState">—</dd></div>
+      </dl>
+      <p id="refundDialogMessage" class="refund-notice" role="status" aria-live="polite"></p>
+      <p id="refundAccountingNotice" class="refund-notice" hidden></p>
+      <div class="refund-dialog-actions">
+        <button type="button" id="refundCancel">取消</button>
+        <button type="button" id="refundQueryAgain" class="query-refund" hidden>查询退款状态</button>
+        <button type="button" id="refundSubmit" class="confirm-refund" hidden disabled>确认原路退还</button>
+      </div>
+    </section>
+  </div>
+
   <script>
     let currentPage = 1;
     let pageSize = 10;
     let totalOrders = [];
     let orderCache = [];
     let summaryData = {};
+    let ordersRequestVersion = 0;
+    let refundStatusOption = null;
 
     function yuan(v){
       const n = Number(v || 0);
@@ -721,7 +921,56 @@ select.form-input,
     }
 
     // summary: { paid_total, paid_count, pending_total, pending_count }
-function renderSummary(summary){
+function renderRefundDiagnostics(diagnostics) {
+  const element = document.getElementById('refundDiagnostics');
+  // Only show diagnostics explicitly supplied by the authenticated admin API.
+  const ready = diagnostics && typeof diagnostics.ready === 'boolean';
+  element.hidden = !ready;
+  if (!ready) {
+    element.textContent = '';
+    return;
+  }
+  const fallback = diagnostics.ready
+    ? (diagnostics.enabled ? '原路退款校验已就绪。' : '原路退款已安装，当前仅支持安全预览。')
+    : '退款校验未就绪，请联系管理员核查。';
+  const message = typeof diagnostics.message === 'string' && diagnostics.message.trim()
+    ? diagnostics.message.trim() : fallback;
+  element.textContent = message;
+  element.dataset.kind = diagnostics.ready && diagnostics.enabled ? 'ok' : '';
+}
+
+function hasRefundSummary(summary) {
+  return summary != null &&
+    summary.original_refunded_total != null && summary.original_refunded_count != null;
+}
+
+function setRefundFilterAvailability(available) {
+  const pillRefunded = document.getElementById('pillRefunded');
+  const select = document.getElementById('statusFilter');
+  pillRefunded.hidden = !available;
+  pillRefunded.disabled = !available;
+  pillRefunded.parentElement.classList.toggle('has-refund-summary', available);
+
+  if (available && refundStatusOption === null) {
+    refundStatusOption = document.createElement('option');
+    refundStatusOption.value = 'refunded';
+    refundStatusOption.textContent = '已原路退款（已确认）';
+    select.appendChild(refundStatusOption);
+  } else if (!available) {
+    if (select.value === 'refunded') {
+      select.value = '';
+      currentPage = 1;
+    }
+    if (refundStatusOption !== null) {
+      refundStatusOption.remove();
+      refundStatusOption = null;
+    }
+    document.getElementById('sumRefundedAmountSmall').textContent = '￥0.00（0笔）';
+  }
+}
+
+function renderSummary(summary, diagnosticOverride){
+  renderRefundDiagnostics(diagnosticOverride ?? summary?.refund_diagnostics);
   const paidTotal = Number(summary?.paid_total ?? 0);
   const paidCount = Number(summary?.paid_count ?? 0);
   const pendingCount = Number(summary?.pending_count ?? 0);
@@ -734,6 +983,14 @@ function renderSummary(summary){
   document.getElementById('sumPendingCountSmall').textContent =
     `${pendingCount}笔`;
 
+  // 原路退款汇总单独显示；保留原支付成功统计，不改变其原有口径。
+  const refundAvailable = hasRefundSummary(summary);
+  setRefundFilterAvailability(refundAvailable);
+  if (refundAvailable) {
+    document.getElementById('sumRefundedAmountSmall').textContent =
+      `${yuan(summary.original_refunded_total)}（${Number(summary.original_refunded_count)}笔）`;
+  }
+
   // 保存summary数据以便在渲染订单时使用
   summaryData = summary || {};
 
@@ -745,32 +1002,38 @@ function renderSummary(summary){
     // 卡片点击：若当前已筛选同状态 -> 回到全部；否则切换到该状态并搜索
     function toggleStatusByCard(type){
       const sel = document.getElementById('statusFilter');
-      const target = (type === 'paid') ? 'paid' : 'pending';
-      sel.value = (sel.value === target) ? '' : target;
+      if (!['paid', 'pending', 'refunded'].includes(type)) return;
+      if (type === 'refunded' && refundStatusOption === null) return;
+      sel.value = (sel.value === type) ? '' : type;
       currentPage = 1;
-      searchOrders(false);
+      refreshSummaryActive();
+      return searchOrders(false);
     }
 
 function refreshSummaryActive(){
   const sel = document.getElementById('statusFilter').value;
   const pillPaid = document.getElementById('pillPaid');
   const pillPending = document.getElementById('pillPending');
+  const pillRefunded = document.getElementById('pillRefunded');
 
   pillPaid.classList.toggle('active', sel === 'paid');
   pillPending.classList.toggle('active', sel === 'pending');
+  const refundActive = sel === 'refunded' && refundStatusOption !== null;
+  pillRefunded.classList.toggle('active', refundActive);
+  pillRefunded.setAttribute('aria-pressed', String(refundActive));
 }
 
 
     document.getElementById('statusFilter').addEventListener('change', () => {
       currentPage = 1;
       refreshSummaryActive();
-      searchOrders(false);
+      return searchOrders(false);
     });
 
     function buildUrl(){
       const uid = document.getElementById('uid').value.trim();
       const orderNumber = document.getElementById('orderNumber').value.trim();
-      const status = document.getElementById('statusFilter').value; // '' | paid | pending
+      const status = document.getElementById('statusFilter').value; // '' | paid | pending | refunded
 
       let url = '/api/finance/Rechargeinquiry.php?';
       if (uid) url += `uid=${encodeURIComponent(uid)}&`;
@@ -781,35 +1044,73 @@ function refreshSummaryActive(){
       return url;
     }
 
-    function searchOrders(isAutocomplete = false) {
+    function searchOrders(isAutocomplete = false, preservePage = false, quiet = false) {
       const url = buildUrl();
+      const requestedStatus = document.getElementById('statusFilter').value;
+      const version = isAutocomplete ? null : ++ordersRequestVersion;
 
-      fetch(url)
+      return fetch(url, { credentials: 'same-origin', cache: 'no-store' })
         .then(r => r.json())
         .then(data => {
+          // A delayed automatic refund refresh must not replace a newer list query.
+          if (!isAutocomplete && version !== ordersRequestVersion) return;
           if (data.code === 0) {
             if (isAutocomplete) {
               updateSuggestions(data.data);
             } else {
               // 兼容：后端升级后返回 {summary, data}
               const list = Array.isArray(data.data) ? data.data : (data.data?.list || data.data || []);
-              totalOrders = list;
-
               // summary 优先取顶层，其次取 data.summary
               const summary = data.summary || data.data?.summary;
-              if (summary) renderSummary(summary);
-              else renderSummary(null);
+              // Avoid showing an unfiltered or unauthorized list if the server does not
+              // understand / no longer permits the explicit confirmed-refund filter.
+              if (requestedStatus === 'refunded' &&
+                  (!hasRefundSummary(summary) || !Array.isArray(list) ||
+                    list.some(row => row.refund_status !== 'success'))) {
+                totalOrders = [];
+                renderSummary(summary || null, data.refund_diagnostics);
+                currentPage = 1;
+                displayOrders('已原路退款筛选结果未通过校验，请刷新后重试');
+                if (!quiet) alert('已原路退款筛选结果未通过校验，请刷新后重试');
+                return false;
+              }
+              totalOrders = list;
+              // A recorded refund or prior attempted submission keeps the order guarded
+              // in this page session, even if a later list response is stale.
+              totalOrders.forEach(row => {
+                if (isTrackedRefundStatus(row.refund_status)) refundLocalGuard.add(String(row.order_number));
+              });
 
-              currentPage = 1;
+              renderSummary(summary || null, data.refund_diagnostics);
+
+              currentPage = preservePage ? Math.min(currentPage, Math.max(1, Math.ceil(totalOrders.length / pageSize))) : 1;
               displayOrders();
             }
+            return true;
           } else {
-            if (!isAutocomplete) alert(data.msg || '查询失败');
+            if (!isAutocomplete && (requestedStatus === 'refunded' ||
+                (data.code === 1001 && refundStatusOption !== null))) {
+              totalOrders = [];
+              // Explicit session / permission rejection drops the refund-only
+              // controls and selects 全部, but never reissues a broader query.
+              if (data.code === 1001 || data.code === 1002) renderSummary(null);
+              currentPage = 1;
+              displayOrders(data.msg || '已原路退款查询失败，请重试');
+            }
+            if (!isAutocomplete && !quiet) alert(data.msg || '查询失败');
+            return false;
           }
         })
         .catch(err => {
           console.error(err);
-          if (!isAutocomplete) alert('查询失败，请稍后重试');
+          if (!isAutocomplete && version !== ordersRequestVersion) return;
+          if (!isAutocomplete && requestedStatus === 'refunded') {
+            totalOrders = [];
+            currentPage = 1;
+            displayOrders('已原路退款查询失败，请稍后重试');
+          }
+          if (!isAutocomplete && !quiet) alert('查询失败，请稍后重试');
+          return false;
         });
     }
 
@@ -835,7 +1136,7 @@ function refreshSummaryActive(){
       return `<button type="button" class="user-id-link" data-uid="${userId}" onclick="openRechargeOrderUser(this.dataset.uid)" title="查看用户 ${userId}">${userId}</button>`;
     }
 
-    function displayOrders() {
+    function displayOrders(emptyMessage = '') {
       const container = document.getElementById('orderCardsContainer');
       container.innerHTML = '';
 
@@ -853,8 +1154,12 @@ function refreshSummaryActive(){
         // 如果没有订单数据，但可能有用户信息，则显示用户信息卡片
         if (Object.keys(summaryData).length > 0) {
           container.innerHTML = createUserInfoCard();
-        } else {
-          container.innerHTML = `<div style="text-align:center;color:#6b7280;padding:24px 0;">暂无数据</div>`;
+        }
+        const message = emptyMessage || (document.getElementById('statusFilter').value === 'refunded'
+          ? '暂无已原路退款（已确认）订单'
+          : (Object.keys(summaryData).length === 0 ? '暂无数据' : ''));
+        if (message) {
+          container.innerHTML += `<div style="text-align:center;color:#6b7280;padding:24px 0;">${escapeHtml(message)}</div>`;
         }
         return;
       }
@@ -874,23 +1179,24 @@ function refreshSummaryActive(){
 
         let cardHTML = `
           <div class="order-item"><span class="item-label">用户ID</span><span class="item-value">${rechargeOrderUserLink(order.uid)}</span></div>
-          <div class="order-item"><span class="item-label">订单编号</span><span class="item-value">${order.order_number ?? ''}</span></div>
-          <div class="order-item"><span class="item-label">商品名称</span><span class="item-value">${order.product_name ?? ''}</span></div>
-          <div class="order-item"><span class="item-label">订单类型</span><span class="item-value">${order.shop_type ?? ''}</span></div>
-          <div class="order-item"><span class="item-label">实际支付</span><span class="item-value">￥${order.payer_total != null ? order.payer_total : 0}</span></div>
-          <div class="order-item"><span class="item-label">订单状态</span><span class="item-value status-badge ${statusClass}">${statusText}</span></div>
-          <div class="order-item"><span class="item-label">创建时间</span><span class="item-value">${order.created_at ?? ''}</span></div>
+          <div class="order-item"><span class="item-label">订单编号</span><span class="item-value">${escapeHtml(order.order_number ?? '')}</span></div>
+          <div class="order-item"><span class="item-label">商品名称</span><span class="item-value">${escapeHtml(order.product_name ?? '')}</span></div>
+          <div class="order-item"><span class="item-label">订单类型</span><span class="item-value">${escapeHtml(order.shop_type ?? '')}</span></div>
+          <div class="order-item"><span class="item-label">实际支付</span><span class="item-value">￥${escapeHtml(order.payer_total != null ? order.payer_total : 0)}</span></div>
+          <div class="order-item"><span class="item-label">订单状态</span><span class="item-value status-badge ${statusClass}">${escapeHtml(statusText)}</span></div>
+          <div class="order-item"><span class="item-label">创建时间</span><span class="item-value">${escapeHtml(order.created_at ?? '')}</span></div>
         `;
 
         if (order.paid_at) {
-          cardHTML += `<div class="order-item"><span class="item-label">支付时间</span><span class="item-value">${order.paid_at}</span></div>`;
+          cardHTML += `<div class="order-item"><span class="item-label">支付时间</span><span class="item-value">${escapeHtml(order.paid_at)}</span></div>`;
         }
         if (order.reservation_id) {
-          cardHTML += `<div class="order-item"><span class="item-label">预约ID</span><span class="item-value">${order.reservation_id}</span></div>`;
+          cardHTML += `<div class="order-item"><span class="item-label">预约ID</span><span class="item-value">${escapeHtml(order.reservation_id)}</span></div>`;
         }
-        cardHTML += `<div class="order-item"><span class="item-label">支付渠道</span><span class="item-value">${order.payment_channel || '微信'}</span></div>`;
+        cardHTML += `<div class="order-item"><span class="item-label">支付渠道</span><span class="item-value">${escapeHtml(order.payment_channel || '未记录')}</span></div>`;
 
         card.innerHTML = cardHTML;
+        appendRefundAction(card, order);
         container.appendChild(card);
       });
     }
@@ -908,6 +1214,8 @@ function refreshSummaryActive(){
         const giftConsumption = calculation.gift_consumption ?? summaryData.gift_consumption ?? 0;
         const totalConsumption = summaryData.total_consumption ?? (Number(orderConsumption) + Number(giftConsumption));
         
+        const originalRefundWalletDebitNet = calculation.original_refund_wallet_debit_net ?? summaryData.original_refund_wallet_debit_net;
+        const hasRefundWalletLedger = originalRefundWalletDebitNet != null && Number.isFinite(Number(originalRefundWalletDebitNet));
         const balanceCheck = summaryData.balance_check ?? false;
 
       const checkClass = balanceCheck ? 'check-success' : 'check-error';
@@ -951,6 +1259,12 @@ function refreshSummaryActive(){
   <span class="item-label">苹果内购金币折算</span>
   <span class="item-value">${yuan(iapGoldAmount)}</span>
 </div>
+          ${hasRefundWalletLedger ? `
+            <div class="order-item">
+              <span class="item-label">原路退款钱包净扣减</span>
+              <span class="item-value">${yuan(originalRefundWalletDebitNet)}</span>
+            </div>
+          ` : ''}
           <div class="order-item">
             <span class="item-label">核对状态</span>
             <span class="item-value check-badge ${checkClass}">${checkText}</span>
@@ -959,7 +1273,7 @@ function refreshSummaryActive(){
             <div class="order-item" style="margin-top: 10px; padding-top: 15px; border-top: 2px dashed rgba(0,0,0,0.1);">
               <span class="item-label">计算公式</span>
               <span class="item-value" style="font-size: 12px; color: #7f8fa4;">
-                ${yuan(calculation.total_recharge)} = ${yuan(calculation.total_consumption)} + ${yuan(calculation.waiting_consumption)} + ${yuan(calculation.user_wallet)}
+                ${yuan(calculation.total_recharge)} = ${yuan(calculation.total_consumption)} + ${yuan(calculation.waiting_consumption)} + ${yuan(calculation.user_wallet)}${hasRefundWalletLedger ? ' + ' + yuan(originalRefundWalletDebitNet) : ''}
               </span>
             </div>
           ` : ''}
@@ -977,7 +1291,8 @@ function refreshSummaryActive(){
 
     // 初始化缓存（给联想）
     function initializeOrderData() {
-      fetch('/api/finance/Rechargeinquiry.php')
+      const requestVersion = ordersRequestVersion;
+      fetch('/api/finance/Rechargeinquiry.php', { credentials: 'same-origin', cache: 'no-store' })
         .then(r => r.json())
         .then(data => {
           if (data.code === 0) {
@@ -985,9 +1300,11 @@ function refreshSummaryActive(){
             orderCache = Array.isArray(data.data) ? data.data : (data.data?.list || data.data || []);
             // 若带 summary，顺便渲染
             const summary = data.summary || data.data?.summary;
-            if (summary) {
-              summaryData = summary;
-              renderSummary(summary);
+            if (summary && requestVersion === ordersRequestVersion &&
+                !document.getElementById('uid').value.trim() &&
+                !document.getElementById('orderNumber').value.trim() &&
+                !document.getElementById('statusFilter').value && !totalOrders.length) {
+              renderSummary(summary, data.refund_diagnostics);
             }
           }
         })
@@ -1025,7 +1342,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       const matchedOrders = orderCache.filter(order => {
-        const on = (order.order_number || '');
+        const on = String(order.order_number || '');
         const lastDigits = on.slice(-6);
         return lastDigits.includes(searchText);
       }).slice(0, 10);
@@ -1034,13 +1351,16 @@ document.addEventListener('DOMContentLoaded', () => {
         matchedOrders.forEach(order => {
           const div = document.createElement('div');
           div.className = 'suggestion-item';
-          const orderNumber = order.order_number || '';
+          const orderNumber = String(order.order_number || '');
           const lastSix = orderNumber.slice(-6);
-          const highlightedNumber = orderNumber.slice(0, -6) +
-            lastSix.replace(new RegExp(searchText, 'g'),
-              `<span style="color: var(--primary); font-weight: 800;">${searchText}</span>`);
-
-          div.innerHTML = highlightedNumber;
+          const match = lastSix.indexOf(searchText);
+          div.appendChild(document.createTextNode(orderNumber.slice(0, -6) + lastSix.slice(0, match)));
+          const highlight = document.createElement('span');
+          highlight.style.color = 'var(--primary)';
+          highlight.style.fontWeight = '800';
+          highlight.textContent = searchText;
+          div.appendChild(highlight);
+          div.appendChild(document.createTextNode(lastSix.slice(match + searchText.length)));
           div.addEventListener('click', () => {
             document.getElementById('orderNumber').value = orderNumber;
             suggestionsDiv.style.display = 'none';
@@ -1070,6 +1390,495 @@ document.addEventListener('DOMContentLoaded', () => {
         suggestionsDiv.style.display = 'none';
       }
     });
+
+    // 原路退款操作完全基于服务端授权字段；浏览器不推断账号角色、商户、支付类型或退款金额。
+    const refundOverlay = document.getElementById('refundDialogOverlay');
+    const refundDialog = refundOverlay.querySelector('.refund-dialog');
+    const refundTitle = document.getElementById('refundDialogTitle');
+    const refundMessage = document.getElementById('refundDialogMessage');
+    const refundAccountingNotice = document.getElementById('refundAccountingNotice');
+    const refundCancel = document.getElementById('refundCancel');
+    const refundSubmit = document.getElementById('refundSubmit');
+    const refundQueryAgain = document.getElementById('refundQueryAgain');
+    const refundLocalGuard = new Set();
+    let refundContext = null;
+    let refundBusy = false;
+    let refundTrigger = null;
+    const refundPollDelays = [10000, 15000, 30000];
+    let refundPollTimer = null;
+    let refundPageLeaving = false;
+
+    function cancelRefundPoll() {
+      if (refundPollTimer !== null) clearTimeout(refundPollTimer);
+      refundPollTimer = null;
+    }
+
+    function refundNeedsAutoQuery(status, data) {
+      return ['pending', 'unknown'].includes(status) ||
+        (status === 'success' && data?.wallet_cleanup_status === 'pending');
+    }
+
+    function scheduleRefundPoll(context) {
+      cancelRefundPoll();
+      if (!context || context !== refundContext || refundPageLeaving ||
+          refundBusy || !context.autoPollEligible) return;
+      if (context.pollAttempts >= refundPollDelays.length) {
+        setRefundMessage(refundMessage.textContent + ' 本次自动查询已结束，仍可手动查询退款。', refundMessage.dataset.kind);
+        return;
+      }
+      const delay = refundPollDelays[context.pollAttempts];
+      setRefundMessage(refundMessage.textContent + ' 将在 ' + (delay / 1000) + ' 秒后自动查询本笔退款，无需重复发起。', refundMessage.dataset.kind);
+      refundPollTimer = setTimeout(() => {
+        refundPollTimer = null;
+        if (refundPageLeaving || context !== refundContext || refundBusy || !context.autoPollEligible) return;
+        context.pollAttempts++;
+        return queryRefundResult(context, true);
+      }, delay);
+    }
+
+    window.addEventListener('pagehide', () => {
+      refundPageLeaving = true;
+      cancelRefundPoll();
+    });
+    window.addEventListener('pageshow', () => { refundPageLeaving = false; });
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[ch]);
+    }
+
+    function refundStatusText(status, provided) {
+      if (typeof provided === 'string' && provided.trim()) return provided;
+      return ({
+        pending: '退款处理中',
+        success: '已原路退款',
+        failed: '退款失败',
+        unknown: '退款结果待核实'
+      })[status] || '';
+    }
+
+    function isTrackedRefundStatus(status) {
+      return ['pending', 'success', 'failed', 'unknown'].includes(status);
+    }
+
+    function refundAccountingStateText(data, preview = false) {
+      const status = preview ? (data.wallet_preview_status || data.wallet_cleanup_status) : data.wallet_cleanup_status;
+      if (preview) {
+        const estimate = ({
+          deducted: '预计等额扣减',
+          skipped_insufficient: '当前余额不足，预计不扣钱包',
+          not_applicable: '套餐退款，不扣钱包'
+        })[status];
+        if (estimate) return estimate;
+      }
+      const provided = data.wallet_cleanup_status_label || data.accounting_status_label;
+      if (typeof provided === 'string' && provided.trim()) return provided;
+      return ({
+        deducted: '已等额扣减钱包',
+        skipped_insufficient: '余额不足，未扣钱包',
+        not_applicable: '套餐退款，未扣钱包',
+        pending: '钱包待成功后核算',
+        legacy_manual: '历史退款账务需核查',
+        manual_pending: '账务待核实',
+        manual_done: '账务已处理'
+      })[status || data.accounting_status] || '';
+    }
+
+    function serverRefundMoney(value, positive = false) {
+      // Only trust the server's RMB decimal; no inferred/capped/debit calculation in the browser.
+      if (value === null || value === undefined) return '';
+      const amount = String(value);
+      return /^\d+(?:\.\d{1,2})?$/.test(amount) && Number.isFinite(Number(amount)) &&
+        (!positive || Number(amount) > 0) ? amount : '';
+    }
+
+    function canonicalRefundMoney(value) {
+      const amount = serverRefundMoney(value);
+      if (!amount) return '';
+      const [whole, fraction = ''] = amount.split('.');
+      return whole.replace(/^0+(?=\d)/, '') + '.' + fraction.padEnd(2, '0');
+    }
+
+    function appendRefundAction(card, order) {
+      let action = order.refund_action || '';
+      let status = order.refund_status || '';
+      let label = refundStatusText(status, order.refund_status_label);
+      const accountingLabel = refundAccountingStateText(order);
+      const reason = order.refund_block_message || order.refund_reason || '';
+      const orderNumber = String(order.order_number ?? '');
+      if (!orderNumber) return;
+      // A tracked server status is displayed as-is. A previously attempted refund
+      // stays guarded if a later list response has no definitive status.
+      if (!isTrackedRefundStatus(status) && refundLocalGuard.has(orderNumber) && (action === 'preview' || action === 'query')) {
+        status = 'unknown';
+        label = refundStatusText(status);
+        action = 'query';
+      }
+      if (action !== 'preview' && action !== 'query' && !label && !reason && !accountingLabel) return;
+      const row = document.createElement('div');
+      row.className = 'refund-row';
+      const rowLabel = document.createElement('span');
+      rowLabel.className = 'item-label';
+      rowLabel.textContent = '退款操作';
+      row.appendChild(rowLabel);
+      const actions = document.createElement('div');
+      actions.className = 'refund-row-actions';
+      if (label) {
+        const state = document.createElement('span');
+        state.className = 'refund-state' + (isTrackedRefundStatus(status) ? ' refund-state-' + status : '');
+        state.textContent = label;
+        actions.appendChild(state);
+      }
+      if (accountingLabel && accountingLabel !== label) {
+        const ledgerState = document.createElement('span');
+        ledgerState.className = 'refund-reason';
+        ledgerState.textContent = accountingLabel;
+        actions.appendChild(ledgerState);
+      }
+      const walletDebit = serverRefundMoney(order.wallet_debit);
+      if (walletDebit && isTrackedRefundStatus(status)) {
+        const debit = document.createElement('span');
+        debit.className = 'refund-reason';
+        debit.textContent = '钱包实际扣减：￥' + walletDebit;
+        actions.appendChild(debit);
+      }
+      if (reason && action !== 'query' && !isTrackedRefundStatus(status)) {
+        const why = document.createElement('span');
+        why.className = 'refund-reason';
+        why.textContent = String(reason);
+        actions.appendChild(why);
+      }
+      const canPreview = action === 'preview' && !isTrackedRefundStatus(status);
+      // Query can still be appropriate after gateway success when local accounting needs reconciliation.
+      const canQuery = action === 'query';
+      if (canPreview || canQuery) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'refund-action' + (canQuery ? ' refund-action-query' : '');
+        button.textContent = canQuery ? '查询退款' : '原路退还';
+        button.addEventListener('click', () => openRefundDialog(order, canQuery ? 'query' : 'preview', button));
+        actions.appendChild(button);
+      }
+      row.appendChild(actions);
+      card.appendChild(row);
+    }
+
+    function setRefundMessage(message, kind) {
+      refundMessage.textContent = message || '';
+      refundMessage.dataset.kind = kind || '';
+    }
+
+    function setRefundBusy(busy) {
+      refundBusy = busy;
+      refundDialog.setAttribute('aria-busy', String(busy));
+      refundCancel.disabled = busy;
+      refundSubmit.disabled = busy || !refundContext?.confirmToken;
+      refundQueryAgain.disabled = busy;
+    }
+
+    function setRefundDetails(data, preview = !isTrackedRefundStatus(data.refund_status)) {
+      document.getElementById('refundDialogUid').textContent = String(data.uid ?? '—');
+      document.getElementById('refundDialogOrder').textContent = String(data.order_number ?? '—');
+      document.getElementById('refundDialogChannel').textContent = String(data.payment_channel ?? '—') || '—';
+      document.getElementById('refundDialogShopType').textContent = String(data.shop_type ?? '—') || '—';
+      if (data.product_name != null && refundContext) refundContext.productName = String(data.product_name);
+      const product = String(data.product_name ?? refundContext?.productName ?? '');
+      document.getElementById('refundDialogProductRow').hidden = !product;
+      document.getElementById('refundDialogProductName').textContent = product || '—';
+      const venue = String(data.venue_id ?? '');
+      document.getElementById('refundDialogVenueRow').hidden = !venue || venue === '0';
+      document.getElementById('refundDialogVenue').textContent = venue || '—';
+      const reservationId = String(data.reservation_id ?? refundContext?.reservationId ?? '');
+      if (data.reservation_id != null && refundContext) refundContext.reservationId = String(data.reservation_id);
+      document.getElementById('refundDialogReservationIdRow').hidden = !reservationId;
+      document.getElementById('refundDialogReservationId').textContent = reservationId || '—';
+      if (preview && data.reservation_status != null && refundContext) refundContext.reservationStatus = String(data.reservation_status);
+      const reservationState = String(data.reservation_status ?? refundContext?.reservationStatus ?? '');
+      document.getElementById('refundDialogReservationRow').hidden = !reservationState && data.shop_type !== '套餐购买';
+      document.getElementById('refundDialogReservationStateLabel').textContent = preview ? '预约单状态' : '核对时预约单状态';
+      document.getElementById('refundDialogReservationState').textContent = reservationState || '—';
+      const amount = serverRefundMoney(data.refund_amount, true);
+      document.getElementById('refundDialogAmount').textContent = amount ? '￥' + amount : '—';
+      document.getElementById('refundDialogWalletDebitLabel').textContent = preview ? '预计扣减钱包余额' : '实际扣减钱包余额';
+      const debit = serverRefundMoney(data.wallet_debit);
+      document.getElementById('refundDialogWalletDebit').textContent = debit ? '￥' + debit : '—';
+      const before = serverRefundMoney(data.wallet_before);
+      document.getElementById('refundDialogWalletBeforeRow').hidden = !before;
+      document.getElementById('refundDialogWalletBeforeLabel').textContent = preview ? '当前钱包余额' : '处理前钱包余额';
+      document.getElementById('refundDialogWalletBefore').textContent = before ? '￥' + before : '—';
+      const after = !preview ? serverRefundMoney(data.wallet_after) : '';
+      document.getElementById('refundDialogWalletAfterRow').hidden = !after;
+      document.getElementById('refundDialogWalletAfter').textContent = after ? '￥' + after : '—';
+      const accountingState = refundAccountingStateText(data, preview);
+      document.getElementById('refundDialogAccountingStateLabel').textContent = preview ? '钱包预计处理' : '钱包处理状态';
+      document.getElementById('refundDialogAccountingStateRow').hidden = !accountingState;
+      document.getElementById('refundDialogAccountingState').textContent = accountingState || '—';
+      refundAccountingNotice.textContent = String(data.accounting_notice || '');
+      refundAccountingNotice.hidden = !refundAccountingNotice.textContent;
+    }
+
+    async function refundRequest(action, confirmToken, context) {
+      // Every asynchronous operation captures its immutable dialog order number.
+      const body = { action, order_number: context.orderNumber };
+      if (action === 'submit') {
+        body.confirm_token = confirmToken;
+        body.accounting_confirmed = true;
+      }
+      const response = await fetch('/api/finance/original_payment_refund.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const payload = await response.json();
+      if (!payload || typeof payload !== 'object') throw new Error('退款服务未返回有效结果');
+      return payload;
+    }
+
+    async function openRefundDialog(order, action, trigger) {
+      if (refundContext || refundBusy) return;
+      cancelRefundPoll();
+      const context = {
+        orderNumber: String(order.order_number),
+        confirmToken: '', pollAttempts: 0,
+        autoPollEligible: action === 'query' && order.refund_action === 'query' &&
+          refundNeedsAutoQuery(order.refund_status, order)
+      };
+      refundContext = context;
+      refundTrigger = trigger;
+      refundTitle.textContent = action === 'query' ? '退款状态查询' : '确认原路退还';
+      setRefundDetails({
+        uid: order.uid,
+        order_number: order.order_number,
+        payment_channel: order.payment_channel,
+        shop_type: order.shop_type,
+        product_name: order.product_name,
+        venue_id: order.venue_id,
+        reservation_id: order.reservation_id,
+        reservation_status: order.reservation_status,
+        wallet_debit: '',
+        refund_amount: ''
+      }, action === 'preview');
+      refundSubmit.hidden = true;
+      refundQueryAgain.hidden = true;
+      refundCancel.textContent = '取消';
+      setRefundMessage(action === 'query' ? '正在查询原支付渠道退款状态…' : '正在核验原始支付订单…');
+      refundOverlay.hidden = false;
+      refundDialog.focus();
+      setRefundBusy(true);
+      try {
+        const payload = await refundRequest(action, '', context);
+        if (context !== refundContext || refundPageLeaving) return;
+        if ((payload.code === 0 || payload.data?.order_number != null) &&
+            String(payload.data?.order_number ?? '') !== context.orderNumber) {
+          throw new Error('返回订单与当前订单不一致，请刷新核对');
+        }
+        if (action === 'query') {
+          applyRefundResult(payload);
+          return;
+        }
+        if (payload.code !== 0 || !payload.data) {
+          if (payload.data?.order_number != null) setRefundDetails(payload.data);
+          setRefundMessage(String(payload.msg || '此订单暂不能原路退款'), 'error');
+          return;
+        }
+        const data = payload.data;
+        setRefundDetails(data);
+        if (isTrackedRefundStatus(data.refund_status)) {
+          applyRefundResult(payload);
+          return;
+        }
+        const amount = canonicalRefundMoney(data.refund_amount);
+        const debit = canonicalRefundMoney(data.wallet_debit);
+        const validAmount = !!serverRefundMoney(data.refund_amount, true);
+        const estimate = data.wallet_preview_status;
+        const isRecharge = data.shop_type === '余额充值';
+        const isPackage = data.shop_type === '套餐购买';
+        const terminalReservation = ['已取消', '已完成'].includes(data.reservation_status);
+        const validVenue = /^[1-9]\d*$/.test(String(data.venue_id ?? ''));
+        // Fail closed if old API or contradictory refund rule is present.
+        const validRule = (isRecharge && ((estimate === 'deducted' && debit === amount) ||
+          (estimate === 'skipped_insufficient' && debit === '0.00'))) ||
+          (isPackage && terminalReservation && validVenue && estimate === 'not_applicable' && debit === '0.00');
+        if (data.can_submit !== true || data.gateway_verified !== true || !data.confirm_token || !validAmount || !validRule || !data.payment_channel || !data.accounting_notice) {
+          const incomplete = data.can_submit === true && (!validAmount || !validRule || data.gateway_verified !== true);
+          const activePackage = isPackage && !!data.reservation_status && !terminalReservation;
+          const reason = activePackage ? '套餐预约尚未取消或驾驶尚未结束，暂不能原路退还。' :
+            incomplete ? '服务端未返回完整的新版本退款及钱包核对信息，已阻止提交，请联系管理员检查版本。' :
+            (data.refund_block_message || payload.msg || data.refund_status_label || '此订单暂不能原路退还');
+          setRefundMessage(String(reason), 'error');
+          return;
+        }
+        refundContext.confirmToken = String(data.confirm_token);
+        refundSubmit.hidden = false;
+        if (isPackage) {
+          setRefundMessage('点击确认后，将按实付金额全额退回原支付渠道，不扣减钱包余额。若该预约取消或驾驶结束时已经返还余额，原路退还后这些余额也会继续保留。关联场地仅记录，不自动处理场地账务。');
+        } else if (estimate === 'skipped_insufficient') {
+          setRefundMessage('当前钱包余额不足，仍会全额原路退还，预计钱包扣减为零。支付成功入账时重新核对当时钱包余额：足额则一次性等额扣减，不足则完全不扣。');
+        } else {
+          setRefundMessage('点击确认后，将全额退回原支付渠道。支付成功入账时，如果钱包余额足够则一次性等额扣减，否则完全不扣；上述扣减金额为当前预估。');
+        }
+      } catch (error) {
+        console.error(error);
+        if (context === refundContext && !refundPageLeaving) {
+          setRefundMessage(action === 'query' ? '查询未完成，请再次查询，不要重复发起退款。' : '核验未完成，请关闭后重新查询订单。', 'error');
+          if (action === 'query') refundQueryAgain.hidden = false;
+        }
+      } finally {
+        if (context === refundContext) {
+          setRefundBusy(false);
+          scheduleRefundPoll(context);
+        }
+      }
+    }
+
+    function applyRefundResult(payload) {
+      refundContext.confirmToken = '';
+      refundSubmit.hidden = true;
+      refundCancel.textContent = '关闭';
+      const data = payload?.data?.order_number != null ? payload.data : null;
+      if ((payload?.code === 0 || data) && String(data?.order_number ?? '') !== refundContext.orderNumber) {
+        throw new Error('返回退款订单与当前订单不一致');
+      }
+      const status = data?.refund_status || '';
+      const authoritativeStatus = payload?.code === 0 && isTrackedRefundStatus(status);
+      const context = refundContext;
+      // An ambiguous submit is query-only. Explicit API rejection (including auth
+      // errors) stops automatic retries; a verified failed refund stays manual.
+      context.autoPollEligible = (authoritativeStatus &&
+        refundNeedsAutoQuery(status, data) &&
+        (data.can_query === true || data.refund_action === 'query')) ||
+        payload?.code === -1;
+      if (authoritativeStatus) setRefundDetails(data, false);
+      refundLocalGuard.add(context.orderNumber);
+      const canQuery = !authoritativeStatus || status !== 'success' || data?.can_query === true || data?.refund_action === 'query' || data?.wallet_cleanup_status === 'pending';
+      if (authoritativeStatus && status === 'success') {
+        const ledger = refundAccountingStateText(data);
+        const label = refundStatusText(status, data.refund_status_label);
+        const additional = payload?.msg && payload.msg !== label ? String(payload.msg) + '。' : '';
+        setRefundMessage(label + '。' + (ledger && !label.includes(ledger) ? ledger + '。' : '') + additional + (canQuery ? '请核查账务状态。' : ''), canQuery ? '' : 'ok');
+        refundQueryAgain.hidden = !canQuery;
+      } else if (authoritativeStatus && status === 'failed') {
+        setRefundMessage(refundStatusText(status, data.refund_status_label) + '。请核实原渠道结果，不要重复提交。', 'error');
+        refundQueryAgain.hidden = false;
+      } else {
+        const state = authoritativeStatus ? refundStatusText(status, data.refund_status_label) : '退款结果待核实';
+        const additional = payload?.msg && payload.msg !== state ? String(payload.msg) + '。' : '';
+        setRefundMessage(state + '。' + additional + '请查询退款状态，不要重新发起退款。');
+        refundQueryAgain.hidden = false;
+      }
+      // Keep the current page and immediately remove any stale actionable card while the list reloads.
+      totalOrders.forEach(order => {
+        if (String(order.order_number) === context.orderNumber) {
+          // An error response is not evidence that an existing success was undone.
+          if (!authoritativeStatus && order.refund_status === 'success') return;
+          order.refund_status = authoritativeStatus ? status : 'unknown';
+          order.refund_status_label = authoritativeStatus ? refundStatusText(status, data.refund_status_label) : refundStatusText('unknown');
+          order.refund_action = canQuery ? 'query' : 'none';
+          if (authoritativeStatus) {
+            order.accounting_status = data.accounting_status;
+            order.accounting_status_label = data.accounting_status_label;
+            order.wallet_cleanup_status = data.wallet_cleanup_status;
+            order.wallet_cleanup_status_label = data.wallet_cleanup_status_label;
+            order.wallet_debit = data.wallet_debit;
+          }
+        }
+      });
+      displayOrders();
+      // Fetch the authoritative card and wallet/consumption summary again. Quiet
+      // refresh avoids interrupting the dialog with an unrelated alert.
+      searchOrders(false, true, true).then(refreshed => {
+        if (refreshed === false && context === refundContext && !refundPageLeaving && !refundBusy) {
+          setRefundMessage(refundMessage.textContent + ' 订单列表或余额汇总刷新失败，可关闭后手动点击查询。', refundMessage.dataset.kind);
+        }
+      });
+    }
+
+    refundSubmit.addEventListener('click', async () => {
+      if (!refundContext || !refundContext.confirmToken || refundBusy || refundSubmit.hidden || refundSubmit.disabled) return;
+      const context = refundContext;
+      const token = context.confirmToken;
+      cancelRefundPoll();
+      context.confirmToken = '';
+      refundSubmit.hidden = true;  // single submission; never retry a potentially accepted refund
+      refundLocalGuard.add(refundContext.orderNumber);
+      setRefundMessage('正在向原支付渠道提交退款，请勿刷新或重复操作…');
+      setRefundBusy(true);
+      try {
+        const payload = await refundRequest('submit', token, context);
+        if (context === refundContext && !refundPageLeaving) applyRefundResult(payload);
+      } catch (error) {
+        console.error(error);
+        if (context === refundContext && !refundPageLeaving) {
+          applyRefundResult({ code: -1, msg: '请求返回异常，无法确认是否已经受理' });
+        }
+      } finally {
+        if (context === refundContext) {
+          setRefundBusy(false);
+          scheduleRefundPoll(context);
+        }
+      }
+    });
+
+    async function queryRefundResult(context, automatic = false) {
+      if (!context || context !== refundContext || refundPageLeaving || refundBusy) return;
+      cancelRefundPoll();
+      setRefundMessage(automatic ? '正在自动核对本笔退款结果及钱包处理状态…' : '正在核对退款结果…');
+      setRefundBusy(true);
+      try {
+        const payload = await refundRequest('query', '', context);
+        if (context === refundContext && !refundPageLeaving) applyRefundResult(payload);
+      } catch (error) {
+        console.error(error);
+        if (context === refundContext && !refundPageLeaving) {
+          // Transient query failures consume their attempt; never re-submit a refund.
+          setRefundMessage('查询未完成，请稍后再次查询，不要重复发起退款。', 'error');
+        }
+      } finally {
+        if (context === refundContext) {
+          setRefundBusy(false);
+          scheduleRefundPoll(context);
+        }
+      }
+    }
+
+    refundQueryAgain.addEventListener('click', () => queryRefundResult(refundContext));
+
+    function closeRefundDialog() {
+      if (refundBusy) return;
+      cancelRefundPoll();
+      refundContext = null;
+      refundOverlay.hidden = true;
+      if (refundTrigger?.isConnected) refundTrigger.focus();
+      refundTrigger = null;
+    }
+
+    refundCancel.addEventListener('click', closeRefundDialog);
+    refundOverlay.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeRefundDialog();
+      } else if (event.key === 'Tab') {
+        const focusable = [...refundDialog.querySelectorAll('button:not([hidden]):not(:disabled)')].filter(el => !el.closest('[hidden]'));
+        if (!focusable.length) {
+          event.preventDefault();
+          refundDialog.focus();
+          return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && (document.activeElement === first || !focusable.includes(document.activeElement))) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (document.activeElement === last || !focusable.includes(document.activeElement))) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    });
+
   </script>
 </body>
 </html>
