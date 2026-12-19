@@ -21,11 +21,22 @@ if (!$user || !in_array((int)($user['role_id'] ?? 0), [1, 2], true)) {
     jsonOut(1001, '用户未登录或无权访问');
 }
 
-$uid = intval($_GET['uid'] ?? 0);
-$type = intval($_GET['type'] ?? -1); // 0隐藏APP后台选项，1显示APP后台选项，2保留旧管理员类型
-if ($uid <= 0) {
+// 身份变更是写操作，必须 POST。避免通过链接或预加载意外修改。
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    jsonOut(1002, '请使用 POST 请求');
+}
+
+$uid = filter_var($_POST['uid'] ?? null, FILTER_VALIDATE_INT, [
+    'options' => ['min_range' => 1, 'max_range' => 2147483647]
+]);
+$type = $_POST['type'] ?? null;
+if ($uid === false) {
     jsonOut(1003, '缺少有效的 uid');
 }
+if (!in_array($type, ['0', '1'], true)) {
+    jsonOut(1005, '只支持设置或取消主播身份');
+}
+$type = (int)$type;
 
 $info = $database->query(
     "SELECT uid, IFNULL(is_streamer, 0) AS is_streamer, streamer_venue FROM users WHERE uid = ?",
@@ -35,39 +46,45 @@ $info = $database->query(
 if (!$info) {
     jsonOut(1004, '用户不存在');
 }
-if (!in_array($type, [0, 1, 2], true)) {
-    jsonOut(1005, '身份类型错误');
+
+// 旧管理员身份（2）不属于主播设置功能，不允许转换或取消。
+$currentType = (int)$info[0]['is_streamer'];
+if (!in_array($currentType, [0, 1], true)) {
+    jsonOut(1008, '该用户不是普通用户或主播，不能修改其身份');
 }
 
 if ($type === 0) {
     $affected = $database->query(
-        "UPDATE users SET is_streamer = 0, streamer_venue = NULL WHERE uid = ?",
-        [$uid],
+        "UPDATE users SET is_streamer = 0, streamer_venue = NULL, last_login = last_login
+         WHERE uid = ? AND IFNULL(is_streamer, 0) = ?",
+        [$uid, $currentType],
         true
     );
-
-    if ($affected === false) {
-        jsonOut(1006, '取消身份失败');
-    }
-
-    jsonOut(0, '已隐藏该用户APP后台选项', [
-        'uid' => $uid,
-        'is_streamer' => 0,
-        'streamer_venue' => null
-    ]);
+} else {
+    $affected = $database->query(
+        "UPDATE users SET is_streamer = 1, last_login = last_login
+         WHERE uid = ? AND IFNULL(is_streamer, 0) = ?",
+        [$uid, $currentType],
+        true
+    );
 }
-
-$affected = $database->query(
-    "UPDATE users SET is_streamer = ? WHERE uid = ?",
-    [$type, $uid],
-    true
-);
 
 if ($affected === false) {
-    jsonOut(1007, '设置身份失败');
+    jsonOut(1006, '主播身份设置失败');
 }
 
-jsonOut(0, $type === 1 ? '已显示该用户APP后台选项' : '已设为管理员', [
-    'uid' => $uid,
-    'is_streamer' => $type
-]);
+if ($affected === 0) {
+    // 已是目标身份时 MySQL 也可能返回 0；重新核对，兼顾重复提交和并发变化。
+    $latest = $database->query(
+        "SELECT IFNULL(is_streamer, 0) AS is_streamer, streamer_venue FROM users WHERE uid = ?",
+        [$uid]
+    );
+    if (!$latest || (int)$latest[0]['is_streamer'] !== $type
+        || ($type === 0 && $latest[0]['streamer_venue'] !== null)) {
+        jsonOut(1007, '用户身份已变更，请刷新列表后重试');
+    }
+}
+
+$data = ['uid' => $uid, 'is_streamer' => $type];
+if ($type === 0) $data['streamer_venue'] = null;
+jsonOut(0, $type === 1 ? '已设置为主播' : '已取消主播身份，所属场地已清空', $data);

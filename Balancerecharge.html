@@ -122,7 +122,7 @@ select {
 
 .search-area {
   display: grid;
-  grid-template-columns: repeat(6, minmax(135px, 1fr));
+  grid-template-columns: repeat(7, minmax(135px, 1fr));
   gap: 12px;
   align-items: end;
   width: 100%;
@@ -135,6 +135,10 @@ select {
 
 .venue-filter-item {
   width: auto;
+}
+
+.streamer-only-filter[hidden] {
+  display: none !important;
 }
 
 .form-label {
@@ -227,6 +231,12 @@ select.form-input {
   background: var(--primary-soft) !important;
 }
 
+#streamer_only_toggle[aria-pressed="true"] {
+  border-color: var(--primary) !important;
+  background: var(--primary) !important;
+  color: #fff !important;
+}
+
 #user-list {
   display: grid;
   gap: 12px;
@@ -279,6 +289,24 @@ select.form-input {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.user-gold-balance {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #8a5a00;
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.user-gold-balance:hover,
+.user-gold-balance:focus-visible {
+  text-decoration: underline;
 }
 
 .user-info .user-name {
@@ -394,6 +422,22 @@ select.form-input {
 .btn-assign:hover,
 .btn-nickname:hover {
   background: var(--primary-dark);
+}
+
+.btn-gold-recharge {
+  color: #865800;
+  background: #fff4db;
+  border-color: #eed7a5;
+}
+
+.btn-gold-recharge:hover {
+  color: #754900;
+  background: #ffe9b6;
+}
+
+.btn-gold-recharge:disabled {
+  opacity: .6;
+  cursor: not-allowed;
 }
 
 .btn-consume {
@@ -898,7 +942,16 @@ select.form-input {
           <label class="form-label">邀请码</label>
           <input type="text" name="invitation_code" placeholder="请输入邀请码" autocomplete="off" class="form-input">
         </div>
-        <div class="form-item venue-filter-item">
+        <div class="form-item streamer-only-filter" hidden>
+          <label class="form-label" for="streamer_role_filter">身份</label>
+          <select id="streamer_role_filter" name="is_streamer" class="form-input">
+            <option value="">全部身份</option>
+            <option value="0">普通用户</option>
+            <option value="1">主播</option>
+            <option value="2">管理员</option>
+          </select>
+        </div>
+        <div class="form-item venue-filter-item streamer-only-filter" hidden>
           <label class="form-label">场地搜索</label>
           <input type="text"
                  id="venue_search_filter"
@@ -907,8 +960,8 @@ select.form-input {
                  class="form-input">
         </div>
         
-        <div class="form-item venue-filter-item">
-          <label class="form-label">场地</label>
+        <div class="form-item venue-filter-item streamer-only-filter" hidden>
+          <label class="form-label" for="streamer_venue_filter">主播所属场地</label>
           <select id="streamer_venue_filter"
                   name="streamer_venue"
                   class="form-input">
@@ -918,6 +971,9 @@ select.form-input {
       </div>
 
       <div class="button-group">
+        <button class="czcx-btn streamer-only-filter" id="streamer_only_toggle" type="button" aria-pressed="false" hidden>
+          <i class="fas fa-user-check" aria-hidden="true"></i> 只查看主播
+        </button>
         <button class="form-button" type="submit">
           <i class="fas fa-search"></i> 搜索
         </button>
@@ -991,8 +1047,8 @@ select.form-input {
   const loading = document.getElementById('loading');
 const venueSearchFilter = document.getElementById('venue_search_filter');
 const streamerVenueFilter = document.getElementById('streamer_venue_filter');
-
-let venueFilterEventsBound = false;
+const streamerRoleFilter = document.getElementById('streamer_role_filter');
+const streamerOnlyToggle = document.getElementById('streamer_only_toggle');
 
   const resetPasswordPermission = fetch('/api/user/resetUserPassword.php', {
     credentials: 'same-origin', cache: 'no-store'
@@ -1001,6 +1057,12 @@ let venueFilterEventsBound = false;
     credentials: 'same-origin', cache: 'no-store'
   }).then(r => r.json()).then(d => d.code === 0 && [1, 2].includes(Number(d.data?.role_id))).catch(() => false);
   let canResetUserPassword = false;
+  let canManageStreamer = false;
+  blockUserPermission.then(canManage => {
+    canManageStreamer = canManage;
+    document.querySelectorAll('.streamer-only-filter').forEach(element => { element.hidden = !canManage; });
+    syncStreamerQuickFilter();
+  });
 
   async function resetUserPassword(uid, button) {
     if (!canResetUserPassword || button.disabled) return;
@@ -1027,6 +1089,8 @@ let venueFilterEventsBound = false;
   let totalPages = 1;
   let userListRequestId = 0;
   let lastParams = {}; // ✅ 记住搜索条件，翻页时也带上
+  const goldRechargeBusy = new Set();
+  const goldRechargeUnconfirmed = new Map();
 
   function viewConsume(uid) {
     // 你原页面没有消费查询，这里沿用第一个页面的跳转（需要就保留，不需要就删）
@@ -1049,9 +1113,15 @@ function goDriveRecord(uid){
       .join('&');
   }
 function collectSearchParams() {
+  // 顶部场地用于查找主播，使用 service 已支持的两个独立筛选条件。
+  if (canManageStreamer && streamerVenueFilter.value) {
+    streamerRoleFilter.value = '1';
+  }
+  syncStreamerQuickFilter();
   const params = {};
 
   searchInputs.forEach(input => {
+    if (input.closest('.streamer-only-filter')?.hidden) return;
     const name = input.getAttribute('name');
     const v = (input.value || '').trim();
 
@@ -1065,8 +1135,7 @@ function collectSearchParams() {
 }
 function fetchVenueList() {
   if (venueList.length > 0) {
-    renderVenueFilterOptions(venueSearchFilter ? venueSearchFilter.value : '');
-    bindTopVenueFilterEvents();
+    // 场地列表已经加载；翻页、修改用户和重新查询时保留顶部选中的场地。
     return Promise.resolve(venueList);
   }
 
@@ -1086,8 +1155,7 @@ function fetchVenueList() {
 
               venueList.sort((a, b) => Number(a.id || 0) - Number(b.id || 0));
 
-              renderVenueFilterOptions('');
-              bindTopVenueFilterEvents();
+              renderVenueFilterOptions(venueSearchFilter.value);
             }
           }
         } catch (e) {
@@ -1128,56 +1196,98 @@ function renderVenueFilterOptions(keyword = '') {
     streamerVenueFilter.appendChild(option);
   });
 
-  // 如果原来选中的场地还在搜索结果里，保留选中
+  // 保留仍然匹配的选项；输入关键词时只缩小下拉选择范围，不擅自选择第一个场地。
   if (oldValue && matchedVenues.some(v => String(v.id) === String(oldValue))) {
     streamerVenueFilter.value = oldValue;
-    return;
-  }
-
-  // 输入搜索时，自动选中第一个匹配场地
-  if (key && matchedVenues.length > 0) {
-    streamerVenueFilter.value = String(matchedVenues[0].id);
   }
 }
 
-function bindTopVenueFilterEvents() {
-  if (venueFilterEventsBound) return;
-  venueFilterEventsBound = true;
+function syncStreamerQuickFilter() {
+  const active = canManageStreamer && streamerRoleFilter.value === '1';
+  streamerOnlyToggle.setAttribute('aria-pressed', String(active));
+  streamerOnlyToggle.classList.toggle('filter-active', active);
+  streamerOnlyToggle.title = active ? '点击恢复全部身份和场地' : '点击查询全部主播';
+}
 
-  // 下拉框变化后，自动刷新列表
-  if (streamerVenueFilter) {
-    streamerVenueFilter.addEventListener('change', function () {
-      currentPage = 1;
-      const params = collectSearchParams();
-      lastParams = params;
-      loadTableData(params);
-    });
+function clearTopVenueFilter() {
+  venueSearchFilter.value = '';
+  streamerVenueFilter.value = '';
+  renderVenueFilterOptions('');
+}
+
+function searchTopFilters() {
+  currentPage = 1;
+  return loadTableData(collectSearchParams());
+}
+
+// 场地搜索框只是查找下拉选项；仅当明确点击搜索且匹配唯一时自动选中。
+function resolveVenueKeyword() {
+  if (!canManageStreamer || streamerVenueFilter.value || !venueSearchFilter.value.trim()) return true;
+  const matched = filterVenues(venueSearchFilter.value);
+  if (matched.length === 1) {
+    streamerVenueFilter.value = String(matched[0].id);
+    return true;
   }
+  alert(matched.length ? '请选择要查询的场地' : '未找到匹配场地，请调整搜索词');
+  streamerVenueFilter.focus();
+  return false;
+}
 
-  // 输入场地名称/ID，只过滤下拉框，不立刻请求接口
-  if (venueSearchFilter) {
-    venueSearchFilter.addEventListener('input', function () {
-      renderVenueFilterOptions(this.value);
-    });
+streamerOnlyToggle.addEventListener('click', function () {
+  if (!canManageStreamer) return;
+  const active = streamerRoleFilter.value === '1';
+  streamerRoleFilter.value = active ? '' : '1';
+  // 快捷开关从全场地开始；关掉时也清除场地条件，避免继续隐式筛选主播。
+  clearTopVenueFilter();
+  searchTopFilters();
+});
 
-    // 输入后按回车，直接搜索
-    venueSearchFilter.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        currentPage = 1;
-        const params = collectSearchParams();
-        lastParams = params;
-        loadTableData(params);
-      }
-    });
+streamerRoleFilter.addEventListener('change', function () {
+  if (!canManageStreamer) return;
+  if (this.value !== '1') clearTopVenueFilter();
+  searchTopFilters();
+});
+
+streamerVenueFilter.addEventListener('change', function () {
+  if (!canManageStreamer) return;
+  if (this.value) {
+    streamerRoleFilter.value = '1';
+  } else {
+    // 从指定场地切回全部场地时，保留主播模式；清空搜索词以便重新选择。
+    clearTopVenueFilter();
   }
+  searchTopFilters();
+});
+
+venueSearchFilter.addEventListener('input', function () {
+  if (canManageStreamer) renderVenueFilterOptions(this.value);
+});
+venueSearchFilter.addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter' || !canManageStreamer) return;
+  e.preventDefault();
+  if (resolveVenueKeyword()) searchTopFilters();
+});
+
+function escapeStreamerText(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
+function formatUserGoldBalance(value) {
+  // API 返回 BIGINT 的字符串，保留准确的整数余额；空值不伪装为真实 0。
+  const text = value === null || value === undefined ? '' : String(value);
+  return /^-?\d+$/.test(text) ? text : '未记录';
 }
 
 function buildVenueOptions(selectedId = '') {
-  let html = '<option value="">请选择场地</option>';
+  let html = `<option value="">${venueList.length ? '请选择场地' : '暂无可选场地'}</option>`;
+  if (selectedId && !venueList.some(v => String(v.id) === String(selectedId))) {
+    html += `<option value="" selected disabled>场地ID:${escapeStreamerText(selectedId)}（未在列表中）</option>`;
+  }
   venueList.forEach(venue => {
     const selected = String(venue.id) === String(selectedId) ? 'selected' : '';
-    html += `<option value="${venue.id}" ${selected}>${venue.id} - ${venue.venue_name}</option>`;
+    html += `<option value="${escapeStreamerText(venue.id)}" ${selected}>${escapeStreamerText(venue.id)} - ${escapeStreamerText(venue.venue_name)}</option>`;
   });
   return html;
 }
@@ -1533,31 +1643,50 @@ blockForm.addEventListener('submit', async event => {
   }
 });
 
-async function toggleUserStreamer(uid, type) {
-  const tip = Number(type) === 0
-    ? '确认要隐藏该用户APP后台选项吗？'
-    : '确认要显示该用户APP后台选项吗？';
-  if (!confirm(tip)) return;
-
+// 同一卡片的主播操作在请求期间禁用，避免重复提交或交叉操作。
+async function withStreamerControls(button, action) {
+  if (!canManageStreamer || !button || button.disabled) return;
+  const controls = Array.from(button.closest('.user-actions').querySelectorAll('.btn-streamer, .btn-assign, .streamer-select'));
+  const oldStates = controls.map(control => control.disabled);
+  controls.forEach(control => { control.disabled = true; });
   try {
-    const r = await fetch(`/api/user/setUserStreamer.php?uid=${encodeURIComponent(uid)}&type=${encodeURIComponent(type)}`, {
-      method: 'GET',
-      credentials: 'include'
-    });
-
-    const d = await r.json();
-    alert(d.msg || '操作完成');
-
-    if (Number(d.code) === 0) {
-      loadTableData(lastParams);
-    }
-  } catch (e) {
-    console.error(e);
-    alert('APP后台选项设置失败，请稍后再试');
+    await action();
+  } finally {
+    controls.forEach((control, index) => { control.disabled = oldStates[index]; });
   }
 }
 
-async function saveStreamerVenue(uid) {
+async function toggleUserStreamer(uid, type, button) {
+  if (!canManageStreamer || button.disabled) return;
+  const tip = Number(type) === 0
+    ? '确认取消该用户的主播身份吗？所属场地将同时清空。'
+    : '确认将该用户设为主播吗？设置成功后，请为主播分配所属场地。';
+  if (!confirm(tip)) return;
+
+  await withStreamerControls(button, async () => {
+    const form = new FormData();
+    form.append('uid', String(uid));
+    form.append('type', String(type));
+    try {
+      const r = await fetch('/api/user/setUserStreamer.php', {
+        method: 'POST',
+        body: form,
+        credentials: 'same-origin'
+      });
+
+      const d = await r.json();
+      alert(d.msg || '操作失败，请稍后再试');
+
+      if (r.ok && Number(d.code) === 0) await loadTableData(lastParams);
+    } catch (e) {
+      console.error(e);
+      alert('主播身份设置结果未确认，请刷新列表核对');
+    }
+  });
+}
+
+async function saveStreamerVenue(uid, button) {
+  if (!canManageStreamer || button.disabled) return;
   const select = document.getElementById(`streamer_venue_${uid}`);
   if (!select) {
     alert('未找到场地下拉框');
@@ -1570,27 +1699,29 @@ async function saveStreamerVenue(uid) {
     return;
   }
 
-  const form = new FormData();
-  form.append('uid', String(uid));
-  form.append('streamer_venue', String(streamerVenue));
+  const venue = venueList.find(v => String(v.id) === streamerVenue);
+  if (!venue || !confirm(`确认将用户 UID ${uid} 的所属场地分配为「${venue.id} - ${venue.venue_name}」吗？`)) return;
 
-  try {
-    const r = await fetch('/api/user/updateStreamerVenue.php', {
-      method: 'POST',
-      body: form,
-      credentials: 'include'
-    });
+  await withStreamerControls(button, async () => {
+    const form = new FormData();
+    form.append('uid', String(uid));
+    form.append('streamer_venue', streamerVenue);
+    try {
+      const r = await fetch('/api/user/updateStreamerVenue.php', {
+        method: 'POST',
+        body: form,
+        credentials: 'same-origin'
+      });
 
-    const d = await r.json();
-    alert(d.msg || '操作完成');
+      const d = await r.json();
+      alert(d.msg || '分配场地失败，请稍后再试');
 
-    if (Number(d.code) === 0) {
-      loadTableData(lastParams);
+      if (r.ok && Number(d.code) === 0) await loadTableData(lastParams);
+    } catch (e) {
+      console.error(e);
+      alert('场地分配结果未确认，请刷新列表核对');
     }
-  } catch (e) {
-    console.error(e);
-    alert('分配场地失败，请稍后再试');
-  }
+  });
 }
   // ✅ 读取 URL 参数
   function getQueryParam(name) {
@@ -1632,8 +1763,9 @@ async function loadTableData(params = {}) {
   const requestedPage = currentPage;
   lastParams = params;
   canResetUserPassword = await resetPasswordPermission;
-  await fetchVenueList();
   const canBlockUsers = await blockUserPermission;
+  canManageStreamer = canBlockUsers;
+  if (canManageStreamer) await fetchVenueList();
   if (requestId !== userListRequestId) return;
 
     const p = { ...params };
@@ -1643,7 +1775,7 @@ async function loadTableData(params = {}) {
     const url = `/api/user/getUserList.php?${buildQuery(p)}`;
 
     loading.style.display = 'block';
-    fetch(url)
+    return fetch(url)
       .then(r => {
         if (!r.ok) throw new Error('网络响应异常');
         return r.json();
@@ -1659,10 +1791,21 @@ async function loadTableData(params = {}) {
           userList.innerHTML = '';
 
           totalPages = Math.max(1, Math.ceil((Number(data.count) || 0) / p.limit));
+          if (currentPage > totalPages) {
+            currentPage = totalPages;
+            return loadTableData(lastParams);
+          }
           pageInfo.textContent = `第 ${currentPage} 页，共 ${totalPages} 页`;
 
           prevPageButton.disabled = currentPage === 1;
           nextPageButton.disabled = currentPage === totalPages;
+
+          if (!users.length) {
+            const empty = document.createElement('div');
+            empty.className = 'loading';
+            empty.textContent = p.is_streamer === '1' ? '当前条件下暂无主播' : '当前条件下暂无用户';
+            userList.appendChild(empty);
+          }
 
           users.forEach(item => {
             const isDeleted = Number(item.deleted) === 1;
@@ -1690,9 +1833,9 @@ async function loadTableData(params = {}) {
                 <div class="user-info">
                     <span class="user-name">
                         ${
-                          Number(item.is_streamer) === 1
-                            ? '<span class="badge-streamer">APP后台已显示</span>'
-                            : (Number(item.is_streamer) === 2 ? '<span class="badge-streamer">管理员</span>' : '')
+                          canManageStreamer && Number(item.is_streamer) === 1
+                            ? '<span class="badge-streamer">主播</span>'
+                            : (canManageStreamer && Number(item.is_streamer) === 2 ? '<span class="badge-streamer">管理员</span>' : '')
                         }
                       ${item.username || '-'}
                       ${isDeleted ? '<span class="badge-deleted">已注销</span>' : ''}
@@ -1700,48 +1843,47 @@ async function loadTableData(params = {}) {
                   <span>ID: ${item.id}</span>
                   <span>手机号: ${item.phone || '未设置'}</span>
                   <span>邀请码: ${invitation}</span>
-                  <span>分配场地: ${getVenueName(item.streamer_venue)}</span>
+                  ${canManageStreamer && [1, 2].includes(Number(item.is_streamer)) ? `<span>所属场地: ${escapeStreamerText(getVenueName(item.streamer_venue))}</span>` : ''}
                   <span>注册方式: ${registerWay}</span>
                   <span>用户余额: ¥${item.wallet || '0.00'}</span>
+                  ${canManageStreamer ? `<a class="user-gold-balance" href="/res/Comsumquery_v2.html?user_id=${encodeURIComponent(String(item.id))}&amp;mode=gold" title="查看金币变动记录（余额：${escapeStreamerText(formatUserGoldBalance(item.gold_balance))}）">金币余额: ${escapeStreamerText(formatUserGoldBalance(item.gold_balance))}</a>` : ''}
                   <span>加入时间: ${item.jointime || '-'}</span>
                 </div>
 
 <div class="user-actions">
 
-  ${
-    Number(item.is_streamer) > 0
-      ? `
-      <div class="action-row">
-        <button class="action-btn btn-streamer" onclick="toggleUserStreamer(${item.id}, 0)">
-          <i class="fas fa-eye-slash"></i> 隐藏APP后台选项
+  ${canManageStreamer && Number(item.is_streamer) === 1 ? `
+    <button class="action-btn btn-streamer" onclick="toggleUserStreamer(${item.id}, 0, this)">
+      <i class="fas fa-user-minus"></i> 取消主播
+    </button>
+  ` : ''}
+  ${canManageStreamer && [1, 2].includes(Number(item.is_streamer)) ? `
+    <select class="streamer-select" id="streamer_venue_${item.id}" aria-label="所属场地" ${venueList.length ? '' : 'disabled'}>
+      ${buildVenueOptions(item.streamer_venue)}
+    </select>
+    <button class="action-btn btn-assign" onclick="saveStreamerVenue(${item.id}, this)" ${venueList.length ? '' : 'disabled'}>
+      <i class="fas fa-map-marker-alt"></i> 分配场地
+    </button>
+  ` : `
+    <div class="action-row">
+      ${canManageStreamer && Number(item.is_streamer) === 0 ? `
+        <button class="action-btn btn-streamer" onclick="toggleUserStreamer(${item.id}, 1, this)">
+          <i class="fas fa-user-plus"></i> 设置主播
         </button>
-
-        <button class="action-btn btn-assign" onclick="saveStreamerVenue(${item.id})">
-          <i class="fas fa-map-marker-alt"></i> 分配场地
-        </button>
-      </div>
-
-      <select class="streamer-select" id="streamer_venue_${item.id}">
-        ${buildVenueOptions(item.streamer_venue)}
-      </select>
-      `
-      : `
-      <div class="action-row">
-        <button class="action-btn btn-streamer" onclick="toggleUserStreamer(${item.id}, 1)">
-          <i class="fas fa-eye"></i> 显示APP后台选项
-        </button>
-
-        <button class="action-btn btn-nickname" onclick="changeNicknameByAdmin(${item.id}, '${safeUsername}')">
-          <i class="fas fa-user-edit"></i> 改昵称
-        </button>
-      </div>
-      `
-  }
+      ` : ''}
+      <button class="action-btn btn-nickname" onclick="changeNicknameByAdmin(${item.id}, '${safeUsername}')">
+        <i class="fas fa-user-edit"></i> 改昵称
+      </button>
+    </div>
+  `}
 
 <div class="action-row">
   <button class="action-btn btn-recharge" onclick="rechargeUser(${item.id})">
     <i class="fas fa-battery-half"></i> 电池充值
   </button>
+  ${canManageStreamer ? `<button type="button" class="action-btn btn-gold-recharge" data-gold-recharge-uid="${escapeStreamerText(item.id)}" onclick="rechargeGoldUser(this.dataset.goldRechargeUid, this)" ${goldRechargeBusy.has(String(item.id)) ? 'disabled' : ''}>
+    <i class="fas fa-coins" aria-hidden="true"></i> 金币充值
+  </button>` : ''}
 </div>
 
 <div class="action-row">
@@ -1795,10 +1937,7 @@ async function loadTableData(params = {}) {
   // 搜索
 searchButton.addEventListener('click', function (event) {
   event.preventDefault();
-  currentPage = 1;
-  const params = collectSearchParams();
-  lastParams = params;
-  loadTableData(params);
+  if (resolveVenueKeyword()) searchTopFilters();
 });
 
   // 翻页保留条件
@@ -1850,6 +1989,88 @@ searchButton.addEventListener('click', function (event) {
       alert('请求失败，请稍后重试');
     });
 }
+  // 金币余额是整数；正数充值、负数扣减。与电池余额完全独立。
+  function normalizeGoldChange(raw) {
+    const match = String(raw).trim().match(/^([+-]?)([0-9]+)$/);
+    if (!match) return null;
+    const digits = match[2].replace(/^0+/, '') || '0';
+    if (digits === '0' || digits.length > 19 ||
+        (digits.length === 19 && digits > '9223372036854775807')) return null;
+    return (match[1] === '-' ? '-' : '') + digits;
+  }
+
+  function createGoldRequestId() {
+    const c = window.crypto;
+    if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+    if (c && typeof c.getRandomValues === 'function') {
+      return Array.from(c.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    }
+    // 仅作为服务端幂等标识，不作为认证凭证。
+    return 'g_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 14);
+  }
+
+  function setGoldRechargeBusy(uid, busy) {
+    if (busy) goldRechargeBusy.add(uid);
+    else goldRechargeBusy.delete(uid);
+    document.querySelectorAll('[data-gold-recharge-uid]').forEach(button => {
+      if (button.dataset.goldRechargeUid === uid) button.disabled = busy;
+    });
+  }
+
+  async function rechargeGoldUser(uid, button) {
+    uid = String(uid);
+    if (!canManageStreamer || !/^[1-9][0-9]*$/.test(uid) || !button || button.disabled || goldRechargeBusy.has(uid)) return;
+    const input = prompt('请输入金币数量（整数，输入 -100 表示扣减 100 金币）');
+    if (input === null) return;
+    const amount = normalizeGoldChange(input);
+    if (amount === null) {
+      alert('请输入有效的非零整数，例如 100 或 -100');
+      return;
+    }
+    const previous = goldRechargeUnconfirmed.get(uid);
+    if (previous && previous.amount !== amount) {
+      alert('该用户上一笔金币变动结果尚未确认，请先核对余额和金币流水，刷新页面后再操作');
+      return;
+    }
+    const action = amount.startsWith('-') ? '扣减 ' + amount.slice(1) : '充值 ' + amount;
+    if (!confirm(`确认对用户 UID ${uid} ${action} 金币吗？${previous ? '\n上次结果未确认，将使用同一请求号重试。' : ''}`)) return;
+
+    const requestId = previous ? previous.requestId : createGoldRequestId();
+    goldRechargeUnconfirmed.set(uid, { amount, requestId });
+    setGoldRechargeBusy(uid, true);
+    let refresh = false;
+    try {
+      const formData = new FormData();
+      formData.append('uid', uid);
+      formData.append('amount', amount);
+      formData.append('request_id', requestId);
+      const response = await fetch('/api/user/gold_recharge.php', {
+        method: 'POST', body: formData, credentials: 'same-origin'
+      });
+      const result = await response.json();
+      if (!result || typeof result.success !== 'boolean' || !response.ok ||
+          result.data?.uncertain === true || Number(result.code) === 500 ||
+          (result.success && Number(result.code) !== 0)) {
+        throw new Error('金币变动结果未确认');
+      }
+      // 仅明确的成功或业务拒绝才清除请求编号。
+      goldRechargeUnconfirmed.delete(uid);
+      if (result.success && Number(result.code) === 0) {
+        refresh = true;
+        const after = formatUserGoldBalance(result.data?.balance_after);
+        alert('金币变动成功' + (after === '未记录' ? '' : '\n变动后余额：' + after + ' 金币'));
+      } else {
+        alert(result.message || '金币变动失败');
+      }
+    } catch (error) {
+      console.error(error);
+      alert('未确认金币变动结果，请先查看金币余额或流水；输入相同数量重试时不会重复扣减/充值。');
+    } finally {
+      setGoldRechargeBusy(uid, false);
+    }
+    if (refresh) await loadTableData(lastParams);
+  }
+
   // ✅ 移植：注销 / 取消注销逻辑（按你第一个页面的写法）
   async function toggleUserDeleted(uid, isDeleted) {
     const actionText = isDeleted ? '取消注销' : '注销';

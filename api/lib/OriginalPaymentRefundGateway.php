@@ -104,71 +104,160 @@ final class OriginalPaymentRefundGateway
                 throw new OriginalPaymentRefundGatewayException($label . '：原支付路由 amount_fen 与充值订单实付 payer_total 不一致，优惠或异常订单需人工核对');
             }
             $snapshot += ['merchant_id' => $merchantId, 'app_id' => $appId];
-            $cfg = self::wechatProfile($db, $snapshot);
-            $result = self::wechatRequest($cfg, 'GET',
-                '/v3/pay/transactions/id/' . rawurlencode($transaction) . '?mchid=' . rawurlencode($merchantId));
-            $remote = $result['data'];
-            if ($result['http'] !== 200) {
-                throw new OriginalPaymentRefundGatewayException($label . '：微信签名查单返回 HTTP '
-                    . (int) $result['http'] . '，错误码 ' . self::signedCode($remote['code'] ?? null) . '；请核对该商户原交易');
-            }
-            foreach ([
-                'mchid' => $merchantId,
-                'appid' => $appId,
-                'out_trade_no' => $orderNo,
-                'transaction_id' => $transaction,
-            ] as $field => $expected) {
-                if (($remote[$field] ?? '') !== $expected) {
-                    throw new OriginalPaymentRefundGatewayException($label . '：微信签名查单字段 ' . $field . ' 与原订单不一致，禁止自动退款');
-                }
-            }
-            if (($remote['trade_state'] ?? '') !== 'SUCCESS') {
-                throw new OriginalPaymentRefundGatewayException($label . '：微信签名查单交易状态 '
-                    . self::signedCode($remote['trade_state'] ?? null) . '，不是 SUCCESS，禁止自动退款');
-            }
-            if (($remote['amount']['currency'] ?? '') !== 'CNY') {
-                throw new OriginalPaymentRefundGatewayException($label . '：微信签名查单币种不是 CNY，禁止自动退款');
-            }
-            if (($remote['amount']['total'] ?? null) !== $amount
-                || ($remote['amount']['payer_total'] ?? null) !== $amount) {
-                throw new OriginalPaymentRefundGatewayException($label . '：微信签名查单 amount.total / amount.payer_total 与原单实付金额不同或缺失，优惠订单需人工核对');
-            }
+            self::verifyWechatOriginalPayment($db, $snapshot);
         } else {
             $cfg = self::alipayProfile();
             // Alipay's configured app id is the credential profile identity.
             $snapshot += ['merchant_id' => $cfg['app_id'], 'app_id' => $cfg['app_id']];
-            $remote = self::alipayRequest($cfg, 'alipay.trade.query', ['trade_no' => $transaction]);
-            if (($remote['code'] ?? '') !== '10000') {
-                throw new OriginalPaymentRefundGatewayException('支付宝签名查单未通过，code=' . self::signedCode($remote['code'] ?? null)
-                    . '，sub_code=' . self::signedCode($remote['sub_code'] ?? null) . '；请核对原支付应用及原交易');
-            }
-            foreach (['out_trade_no' => $orderNo, 'trade_no' => $transaction] as $field => $expected) {
-                if (($remote[$field] ?? '') !== $expected) {
-                    throw new OriginalPaymentRefundGatewayException('支付宝签名查单字段 ' . $field . ' 与原支付订单不一致，禁止自动退款');
-                }
-            }
-            if (isset($remote['app_id']) && (string) $remote['app_id'] !== $cfg['app_id']) {
-                throw new OriginalPaymentRefundGatewayException('支付宝签名查单应用与原支付应用不一致，禁止自动退款');
-            }
-            if (($remote['trade_status'] ?? '') !== 'TRADE_SUCCESS') {
-                throw new OriginalPaymentRefundGatewayException('支付宝签名查单交易状态 '
-                    . self::signedCode($remote['trade_status'] ?? null) . '，不是 TRADE_SUCCESS，禁止自动退款');
-            }
-            if (!isset($remote['buyer_pay_amount']) || $remote['buyer_pay_amount'] === '') {
-                // buyer_pay_amount is an optional response field. Absence must not
-                // be inferred from total_amount (e.g. discount/voucher).
-                throw new OriginalPaymentRefundGatewayException('支付宝签名查单没有 buyer_pay_amount（买家实付金额），无法核实实际退款金额，请核对订单及支付宝接口权限');
-            }
-            if (self::moneyToFen($remote['total_amount'] ?? '', '支付宝签名查单 total_amount') !== $amount
-                || self::moneyToFen($remote['buyer_pay_amount'], '支付宝签名查单 buyer_pay_amount') !== $amount) {
-                throw new OriginalPaymentRefundGatewayException('支付宝签名查单 total_amount / buyer_pay_amount 与原单实付金额不一致，优惠订单需人工核对');
-            }
-            if ((isset($remote['trans_currency']) && $remote['trans_currency'] !== 'CNY')
-                || (isset($remote['pay_currency']) && $remote['pay_currency'] !== 'CNY')) {
-                throw new OriginalPaymentRefundGatewayException('支付宝签名查单币种不是 CNY，禁止自动退款');
-            }
+            self::verifyAlipayOriginalPayment($cfg, $snapshot);
         }
         return $snapshot;
+    }
+
+    /**
+     * Prepare an immutable gateway identity for a paid Android gold order.
+     * RechargeOrders and kwx_wechat_app_order_routes are NOT the source of
+     * the canonical historical merchant for these orders. No refund is sent
+     * here: only the existing signed, exact original-transaction check.
+     */
+    public static function prepareAndroidGold(Database $db, array $androidOrder): array
+    {
+        if (($androidOrder['status'] ?? '') !== 'paid') {
+            throw new OriginalPaymentRefundGatewayException('仅支付成功的安卓金币订单可以申请原路退款');
+        }
+
+        $channel = $androidOrder['payment_channel'] ?? '';
+        $orderNo = $androidOrder['order_number'] ?? '';
+        $transaction = $androidOrder['transaction_id'] ?? '';
+        $rawFen = $androidOrder['amount_fen'] ?? null;
+        $merchantId = $androidOrder['merchant_id'] ?? '';
+        $appId = $androidOrder['app_id'] ?? '';
+        // amount_fen is an unsigned INT in the canonical order; no price
+        // conversion, rounding, inference from the current product, or
+        // floating-point coercion of a malformed amount is allowed.
+        if (!in_array($channel, ['wechat', 'alipay'], true)
+            || !is_string($orderNo) || !preg_match('/\A[A-Za-z0-9_-]{1,32}\z/', $orderNo)
+            || !is_string($transaction) || !preg_match('/\A[0-9]{8,64}\z/', $transaction)
+            || (!is_int($rawFen) && !is_string($rawFen))
+            || !preg_match('/\A[1-9][0-9]{0,9}\z/', (string) $rawFen)
+            || (float) $rawFen > min(4294967295, PHP_INT_MAX)
+            || !is_string($merchantId) || !is_string($appId) || $appId === '' || $merchantId === '') {
+            throw new OriginalPaymentRefundGatewayException('金币原订单渠道、流水号、商户或金额信息不完整，禁止自动退款');
+        }
+        $snapshot = [
+            'channel' => $channel === 'wechat' ? '微信' : '支付宝',
+            'order_number' => $orderNo,
+            'transaction_id' => $transaction,
+            'amount_fen' => (int) $rawFen,
+        ];
+
+        if ($channel === 'wechat') {
+            if (strlen($transaction) > 32
+                || !preg_match('/\A[0-9]{10}\z/', $merchantId)
+                || !isset(WechatAppPayConfig::MERCHANTS[$merchantId])
+                || !preg_match('/\Awx[A-Za-z0-9]{16}\z/', $appId)) {
+                throw new OriginalPaymentRefundGatewayException('金币原订单微信商户、应用或交易流水号不受支持，请核对原收款商户');
+            }
+            $snapshot += ['merchant_id' => $merchantId, 'app_id' => $appId];
+            // wechatProfile() validates the pinned historical mchid / appid
+            // pair and keys; it never switches to the current active merchant.
+            self::verifyWechatOriginalPayment($db, $snapshot);
+        } else {
+            if (!preg_match('/\A2088[0-9]{12}\z/', $merchantId)
+                || !preg_match('/\A[0-9]{16,32}\z/', $appId)) {
+                throw new OriginalPaymentRefundGatewayException('金币原订单支付宝收款方或应用标识不完整，请核对原支付应用');
+            }
+            // Android's merchant_id is Alipay seller PID, not the credential
+            // identity expected by the existing submit/query adapter. The
+            // original application ID is pinned before the read-only query;
+            // when available the signed query's seller_id must also match PID.
+            $snapshot += ['merchant_id' => $appId, 'app_id' => $appId];
+            $cfg = self::alipayProfile($snapshot);
+            self::verifyAlipayOriginalPayment($cfg, $snapshot, $merchantId);
+        }
+        return $snapshot;
+    }
+
+    /** Verify the signed original WeChat payment for either order source. */
+    private static function verifyWechatOriginalPayment(Database $db, array $snapshot): void
+    {
+        $merchantId = $snapshot['merchant_id'];
+        $appId = $snapshot['app_id'];
+        $orderNo = $snapshot['order_number'];
+        $transaction = $snapshot['transaction_id'];
+        $amount = $snapshot['amount_fen'];
+        $label = self::wechatLabel($merchantId);
+        $cfg = self::wechatProfile($db, $snapshot);
+        $result = self::wechatRequest($cfg, 'GET',
+            '/v3/pay/transactions/id/' . rawurlencode($transaction) . '?mchid=' . rawurlencode($merchantId));
+        $remote = $result['data'];
+        if ($result['http'] !== 200) {
+            throw new OriginalPaymentRefundGatewayException($label . '：微信签名查单返回 HTTP '
+                . (int) $result['http'] . '，错误码 ' . self::signedCode($remote['code'] ?? null) . '；请核对该商户原交易');
+        }
+        foreach ([
+            'mchid' => $merchantId,
+            'appid' => $appId,
+            'out_trade_no' => $orderNo,
+            'transaction_id' => $transaction,
+        ] as $field => $expected) {
+            if (($remote[$field] ?? '') !== $expected) {
+                throw new OriginalPaymentRefundGatewayException($label . '：微信签名查单字段 ' . $field . ' 与原订单不一致，禁止自动退款');
+            }
+        }
+        if (($remote['trade_state'] ?? '') !== 'SUCCESS') {
+            throw new OriginalPaymentRefundGatewayException($label . '：微信签名查单交易状态 '
+                . self::signedCode($remote['trade_state'] ?? null) . '，不是 SUCCESS，禁止自动退款');
+        }
+        if (($remote['amount']['currency'] ?? '') !== 'CNY') {
+            throw new OriginalPaymentRefundGatewayException($label . '：微信签名查单币种不是 CNY，禁止自动退款');
+        }
+        if (($remote['amount']['total'] ?? null) !== $amount
+            || ($remote['amount']['payer_total'] ?? null) !== $amount) {
+            throw new OriginalPaymentRefundGatewayException($label . '：微信签名查单 amount.total / amount.payer_total 与原单实付金额不同或缺失，优惠订单需人工核对');
+        }
+    }
+
+    /** Verify the signed original Alipay payment for either order source. */
+    private static function verifyAlipayOriginalPayment(array $cfg, array $snapshot, ?string $expectedSellerId = null): void
+    {
+        $orderNo = $snapshot['order_number'];
+        $transaction = $snapshot['transaction_id'];
+        $amount = $snapshot['amount_fen'];
+        $remote = self::alipayRequest($cfg, 'alipay.trade.query', ['trade_no' => $transaction]);
+        if (($remote['code'] ?? '') !== '10000') {
+            throw new OriginalPaymentRefundGatewayException('支付宝签名查单未通过，code=' . self::signedCode($remote['code'] ?? null)
+                . '，sub_code=' . self::signedCode($remote['sub_code'] ?? null) . '；请核对原支付应用及原交易');
+        }
+        foreach (['out_trade_no' => $orderNo, 'trade_no' => $transaction] as $field => $expected) {
+            if (($remote[$field] ?? '') !== $expected) {
+                throw new OriginalPaymentRefundGatewayException('支付宝签名查单字段 ' . $field . ' 与原支付订单不一致，禁止自动退款');
+            }
+        }
+        if (isset($remote['app_id']) && (string) $remote['app_id'] !== $cfg['app_id']) {
+            throw new OriginalPaymentRefundGatewayException('支付宝签名查单应用与原支付应用不一致，禁止自动退款');
+        }
+        if ($expectedSellerId !== null && array_key_exists('seller_id', $remote)
+            && (string) $remote['seller_id'] !== $expectedSellerId) {
+            throw new OriginalPaymentRefundGatewayException('支付宝签名查单收款方与金币原订单不一致，禁止自动退款');
+        }
+        if (($remote['trade_status'] ?? '') !== 'TRADE_SUCCESS') {
+            throw new OriginalPaymentRefundGatewayException('支付宝签名查单交易状态 '
+                . self::signedCode($remote['trade_status'] ?? null) . '，不是 TRADE_SUCCESS，禁止自动退款');
+        }
+        if (!isset($remote['buyer_pay_amount']) || $remote['buyer_pay_amount'] === '') {
+            // buyer_pay_amount is an optional response field. Absence must not
+            // be inferred from total_amount (e.g. discount/voucher).
+            throw new OriginalPaymentRefundGatewayException('支付宝签名查单没有 buyer_pay_amount（买家实付金额），无法核实实际退款金额，请核对订单及支付宝接口权限');
+        }
+        if (self::moneyToFen($remote['total_amount'] ?? '', '支付宝签名查单 total_amount') !== $amount
+            || self::moneyToFen($remote['buyer_pay_amount'], '支付宝签名查单 buyer_pay_amount') !== $amount) {
+            throw new OriginalPaymentRefundGatewayException('支付宝签名查单 total_amount / buyer_pay_amount 与原单实付金额不一致，优惠订单需人工核对');
+        }
+        if ((isset($remote['trans_currency']) && $remote['trans_currency'] !== 'CNY')
+            || (isset($remote['pay_currency']) && $remote['pay_currency'] !== 'CNY')) {
+            throw new OriginalPaymentRefundGatewayException('支付宝签名查单币种不是 CNY，禁止自动退款');
+        }
     }
 
     public static function submit(Database $db, array $snapshot, string $refundNo): array

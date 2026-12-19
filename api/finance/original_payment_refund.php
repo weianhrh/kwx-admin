@@ -9,6 +9,7 @@ require_once __DIR__ . '/../lib/OriginalPaymentRefundPolicy.php';
 require_once __DIR__ . '/../lib/OriginalPaymentRefundGateway.php';
 require_once __DIR__ . '/../lib/OriginalPaymentRefundAccounting.php';
 require_once __DIR__ . '/../lib/OriginalPaymentRefundReconciler.php';
+require_once __DIR__ . '/../lib/AndroidGoldRefundService.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, private, max-age=0');
@@ -42,13 +43,15 @@ function refundExisting(Database $db, string $orderNumber): ?array {
 
 function refundOrder(Database $db, string $orderNumber, bool $forUpdate = false): array {
     $r = refundRows($db,
-        'SELECT id,uid,order_number,payer_total,status,payment_channel,transaction_id,shop_id,shop_type,reservation_id,product_name FROM RechargeOrders WHERE order_number=? LIMIT 2'
+        'SELECT id,uid,order_number,payer_total,status,payment_channel,transaction_id,third_trade_no,third_party,shop_id,shop_type,reservation_id,product_name FROM RechargeOrders WHERE order_number=? LIMIT 2'
         . ($forUpdate ? ' FOR UPDATE' : ''), [$orderNumber]);
     if (count($r) !== 1 || (string)$r[0]['order_number'] !== $orderNumber) {
         throw new DomainException('原支付订单不存在、编号不完全一致或单号不唯一，禁止退款');
     }
     $eligibility = OriginalPaymentRefundPolicy::eligibility($r[0]);
     if ($eligibility[0] !== '') throw new DomainException($eligibility[1]);
+    // Never reserve a wallet refund for the canonical Android gold order or a provider transaction mirror.
+    AndroidGoldRefundService::guardLegacyMirror($db,$r[0]);
     return $r[0];
 }
 
@@ -176,6 +179,7 @@ try {
     if (!is_array($request)) throw new DomainException('请求格式错误');
     $action = $request['action'] ?? '';
     $orderNumber = $request['order_number'] ?? '';
+    if (isset($request['source']) && $request['source'] !== 'recharge') throw new DomainException('请使用对应订单的退款接口');
     if (!is_string($action) || !in_array($action,['preview','submit','query'],true)
         || !is_string($orderNumber) || !preg_match('/\A[A-Za-z0-9_-]{1,64}\z/',$orderNumber)) {
         throw new DomainException('退款参数无效');
@@ -321,7 +325,7 @@ try {
         // This rechecks terminal package status and venue mapping, so an active
         // or changed reservation after preview cannot reach the provider.
         $lockedOrder = refundOrder($db,$orderNumber,true);
-        foreach (['id','uid','order_number','payment_channel','transaction_id','payer_total','shop_id','shop_type','reservation_id','product_name','status'] as $field) {
+        foreach (['id','uid','order_number','payment_channel','transaction_id','third_trade_no','third_party','payer_total','shop_id','shop_type','reservation_id','product_name','status'] as $field) {
             if ((string)$lockedOrder[$field] !== (string)$order[$field]) throw new DomainException('原订单信息已变化，请重新确认');
         }
         try {

@@ -254,6 +254,26 @@
         margin-left:6px;
       }
 
+      .sum-box .sum-sep{
+        margin: 0 4px;
+        color: var(--secondary);
+      }
+
+      .amount-warning{
+        margin-top: 10px;
+        font-size: 12px;
+        color: #9a6500;
+      }
+
+      .amount-note{
+        display: block;
+        margin-top: 4px;
+        font-size: 11px;
+        color: #9a6500;
+        white-space: normal;
+        max-width: 150px;
+      }
+
       .muted{
         color: var(--secondary);
       }
@@ -300,7 +320,7 @@
           <select id="rechargeType">
             <option value="all">全部</option>
             <option value="battery">电池</option>
-            <!--<option value="gold">金币</option>-->
+            <option value="gold">金币</option>
           </select>
         </div>
 <div class="field">
@@ -311,7 +331,6 @@
     <option value="支付宝">支付宝</option>
     <option value="拉卡拉微信">拉卡拉微信</option>
     <option value="苹果IAP">苹果IAP</option>
-    <option value="苹果IAP(Sandbox)">苹果IAP(Sandbox)</option>
   </select>
 </div>
         <button class="btn" id="btnSearch">查询</button>
@@ -322,7 +341,11 @@
         <div id="rangeText">时间范围：-</div>
 
         <div class="sum-box">
-          今日累计金额：<span id="todaySum">0.00</span>
+          今日累计金额：<span id="todaySum">-</span> 元
+          <span class="sum-sep">·</span>
+          其中金币：<span id="todayGoldSum">-</span> 元
+          <span class="sum-sep">·</span>
+          筛选金额：<span id="rangeSum">-</span> 元
         </div>
 
         <div class="pager">
@@ -332,6 +355,7 @@
         </div>
       </div>
 
+      <div id="amountWarning" class="amount-warning" role="status" hidden></div>
       <div id="errorBox" class="error" style="display:none;"></div>
       <div id="loading" class="loading" style="display:none;">加载中...</div>
 
@@ -377,19 +401,16 @@ let state = {
 
   const $ = (id) => document.getElementById(id);
 
-  function pad2(n){
-    return String(n).padStart(2, '0');
-  }
-
+  // 后台统一按北京时间统计，避免不同浏览器本地时区与平台收益错位。
   function todayRange(){
-    const d = new Date();
-    const y = d.getFullYear();
-    const m = pad2(d.getMonth() + 1);
-    const day = pad2(d.getDate());
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(new Date());
+    const date = ['year', 'month', 'day'].map(type => parts.find(p => p.type === type).value).join('-');
 
     return {
-      start: `${y}-${m}-${day} 00:00:00`,
-      end: `${y}-${m}-${day} 23:59:59`
+      start: `${date} 00:00:00`,
+      end: `${date} 23:59:59`
     };
   }
 
@@ -413,10 +434,33 @@ let state = {
     $('btnNext').disabled = (state.page >= state.total_pages);
   }
 
+  function money(value){
+    if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) return '-';
+    return Number(value).toFixed(2);
+  }
+
+  function resetSummary(){
+    ['todaySum', 'todayGoldSum', 'rangeSum'].forEach(id => { $(id).textContent = '-'; });
+    $('amountWarning').hidden = true;
+    $('amountWarning').textContent = '';
+  }
+
   function setMeta(res){
-    $('rangeText').textContent = `时间范围：${res.start_time} ~ ${res.end_time}`;
+    $('rangeText').textContent = `时间范围（北京时间）：${res.start_time} ~ ${res.end_time}`;
     $('pageInfo').textContent = `第 ${res.page} / ${res.total_pages} 页（共 ${res.total} 条）`;
-    $('todaySum').textContent = Number(res.today_sum ?? 0).toFixed(2);
+    $('todaySum').textContent = money(res.today_sum);
+    $('todayGoldSum').textContent = money(res.today_gold_sum);
+    $('rangeSum').textContent = money(res.range_sum);
+
+    const todayExcluded = Number(res.today_excluded_count || 0);
+    const rangeExcluded = Number(res.range_excluded_count || 0);
+    const warnings = [];
+    if (todayExcluded > 0) warnings.push(`今日 ${todayExcluded} 笔未计入人民币累计`);
+    if (rangeExcluded > 0) warnings.push(`当前筛选 ${rangeExcluded} 笔未计入人民币累计`);
+    $('amountWarning').hidden = !warnings.length;
+    $('amountWarning').textContent = warnings.length
+      ? warnings.join('；') + '（实付或币种缺失、非人民币或环境未核实，详见订单）。'
+      : '';
 
     state.total_pages = res.total_pages || 1;
     state.total = res.total || 0;
@@ -424,9 +468,11 @@ let state = {
     setPagerButtons();
   }
 
-  function dtLocalToSql(v){
+  function dtLocalToSql(v, isEnd = false){
     if (!v) return '';
-    return v.replace('T', ' ') + ':00';
+    const sql = v.replace('T', ' ');
+    // datetime-local 默认为分钟精度；结束分钟应覆盖其最后一秒。
+    return sql.length === 16 ? sql + (isEnd ? ':59' : ':00') : sql;
   }
 
   function sqlToDtLocal(v){
@@ -452,6 +498,18 @@ let state = {
     return `<span class="type-tag battery">电池</span>`;
   }
 
+  function paymentAmount(row){
+    const amount = row.payer_total;
+    let text = '未记录';
+    if (amount !== null && amount !== undefined && String(amount).trim() !== '') {
+      const currency = String(row.currency || '').toUpperCase();
+      // 金额保持订单原始精度，不把外币或未记录金额强制显示为人民币/0元。
+      const shown = String(amount).replace(/(\.\d{2})0+$/, '$1');
+      text = currency === 'CNY' || currency === 'RMB' ? '¥' + shown : shown + (currency ? ' ' + currency : '');
+    }
+    return escapeHtml(text) + (row.amount_note ? `<small class="amount-note">${escapeHtml(row.amount_note)}</small>` : '');
+  }
+
   function renderRows(rows){
     const tb = $('tbody');
 
@@ -468,7 +526,7 @@ let state = {
         <td>${escapeHtml(r.order_number)}</td>
         <td style="white-space:normal;min-width:220px;">${escapeHtml(r.product_name)}</td>
         <td>${escapeHtml(r.value)}</td>
-        <td>${escapeHtml(r.payer_total)}</td>
+        <td>${paymentAmount(r)}</td>
         <td>${escapeHtml(r.payment_channel)}</td>
         <td><span class="tag">${escapeHtml(r.status)}</span></td>
         <td>${escapeHtml(r.created_at)}</td>
@@ -477,9 +535,15 @@ let state = {
     `).join('');
   }
 
+  let loadSequence = 0;
+
   async function loadData(){
+    const sequence = ++loadSequence;
     showError('');
     showLoading(true);
+    resetSummary();
+    $('btnPrev').disabled = true;
+    $('btnNext').disabled = true;
 
     const params = new URLSearchParams();
     params.set('page', String(state.page));
@@ -497,6 +561,7 @@ let state = {
       });
 
       const json = await resp.json();
+      if (sequence !== loadSequence) return;
 
       if (json.code !== 0){
         showError(json.msg || '请求失败');
@@ -509,10 +574,11 @@ let state = {
       setMeta(d);
       renderRows(d.rows || []);
     }catch(e){
+      if (sequence !== loadSequence) return;
       showError('网络错误：' + (e && e.message ? e.message : e));
       renderRows([]);
     }finally{
-      showLoading(false);
+      if (sequence === loadSequence) showLoading(false);
     }
   }
 
@@ -521,7 +587,7 @@ let state = {
     const et = $('endTime').value;
 
     state.start_time = dtLocalToSql(st);
-    state.end_time = dtLocalToSql(et);
+    state.end_time = dtLocalToSql(et, true);
     state.recharge_type = $('rechargeType').value || 'all';
     state.payment_channel = $('paymentChannel').value || 'all';
     if (resetPage) state.page = 1;

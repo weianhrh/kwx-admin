@@ -22,7 +22,7 @@ if (!$user || !$user['role_id']) {
     exit;
 }
 
-$role_id  = $user['role_id'];
+$role_id  = (int)$user['role_id'];
 $venue_id = $user['venue_id'];
 $username = $user['username'];
 
@@ -79,7 +79,6 @@ if (!in_array($role_id, [1, 2], true)) {
                    IFNULL(headimgurl, 'https://app.kwxapp.cn/img/logo.png') AS avatar,
                    created_at,
                    wallet,
-                   gold_balance,
                    last_login AS jointime,
                    deleted,
                IFNULL(is_mute, 0) AS is_mute
@@ -94,7 +93,7 @@ if (!in_array($role_id, [1, 2], true)) {
                    phone_number AS phone,
                    sex,
                    wallet,
-                   gold_balance,
+                   CAST(gold_balance AS CHAR) AS gold_balance,
                    invitation_code,
                    last_login AS jointime,
                    deleted,
@@ -130,7 +129,7 @@ if ($invitation_code !== '') {
     $params[] = "%$invitation_code%";
 }
 
-if ($is_streamer !== '') {
+if (in_array($role_id, [1, 2], true) && $is_streamer !== '') {
     if ($is_streamer === '1,2') {
         $filterSql .= " AND IFNULL(is_streamer, 0) IN (1,2)";
     } elseif ($is_streamer === '0' || $is_streamer === '1' || $is_streamer === '2') {
@@ -139,7 +138,7 @@ if ($is_streamer !== '') {
     }
 }
 
-if ($streamer_venue !== '' && ctype_digit($streamer_venue)) {
+if (in_array($role_id, [1, 2], true) && $streamer_venue !== '' && ctype_digit($streamer_venue)) {
     $filterSql .= " AND streamer_venue = ?";
     $params[] = (int)$streamer_venue;
 }
@@ -174,11 +173,6 @@ if ($result) {
         }
     }
 }
-
-// 计算总数以支持分页（同样不限制 deleted）
-$countSql    = "SELECT COUNT(*) AS count FROM users WHERE 1=1";
-$countResult = $database->query($countSql);
-$totalCount  = $countResult ? $countResult[0]['count'] : 0;
 
 if ($result !== false) {
     echo json_encode([

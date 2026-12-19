@@ -1,280 +1,164 @@
 <?php
-// admin/recharge_orders_api.php
+// 最新支付记录：与工作台平台收益、充值收益明细共用成功充值订单口径。
+declare(strict_types=1);
 
-require_once '../Database.php';
-$database = new Database();
+require_once __DIR__ . '/../auth/_common.php';
+require_once __DIR__ . '/../lib/kwx_recharge_revenue.php';
 
-header('Content-Type: application/json; charset=utf-8');
-date_default_timezone_set('Asia/Taipei');
+auth_json_headers();
+auth_handle_options();
+date_default_timezone_set('Asia/Shanghai');
 
-function out_json($code, $msg, $data = []) {
-    echo json_encode([
-        'code' => $code,
-        'msg'  => $msg,
-        'data' => $data
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
-}
-
-// ===== 登录鉴权 =====
-$session_token = $_COOKIE['session_token'] ?? null;
-if (!$session_token) {
-    out_json(1001, '用户未登录或会话已过期', []);
-}
-
-$user = $database->getUserBySessionToken($session_token);
-if (!$user || empty($user['role_id'])) {
-    out_json(1001, '用户未登录或无权访问', []);
-}
-
-// ===== 分页 =====
-$page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
-if ($page <= 0) $page = 1;
-
-$page_size = isset($_GET['page_size']) ? (int)$_GET['page_size'] : 30;
-if ($page_size <= 0) $page_size = 10;
-if ($page_size > 200) $page_size = 200;
-
-// ===== 时间处理 =====
-function norm_time($s, $isEnd = false) {
-    $s = trim((string)$s);
-    if ($s === '') return null;
-
-    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $s)) {
-        return $isEnd ? ($s . ' 23:59:59') : ($s . ' 00:00:00');
+// 保持旧接口的结束时间（含该秒），另外允许日期、分钟输入。
+function recharge_orders_time($value, bool $isEnd = false)
+{
+    if (!is_string($value)) {
+        return false;
     }
 
-    if (preg_match('/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}$/', $s)) {
-        return $s;
+    $value = trim($value);
+    if ($value === '') {
+        return null;
     }
 
-    return false;
-}
-
-$start_time = norm_time($_GET['start_time'] ?? '', false);
-$end_time   = norm_time($_GET['end_time'] ?? '', true);
-
-if ($start_time === false) out_json(400, 'start_time 格式错误');
-if ($end_time === false)   out_json(400, 'end_time 格式错误');
-
-// 默认今天
-if ($start_time === null && $end_time === null) {
-    $today = date('Y-m-d');
-    $start_time = $today . ' 00:00:00';
-    $end_time   = $today . ' 23:59:59';
-} else {
-    if ($start_time === null) {
-        $d = substr($end_time, 0, 10);
-        $start_time = $d . ' 00:00:00';
-    }
-    if ($end_time === null) {
-        $d = substr($start_time, 0, 10);
-        $end_time = $d . ' 23:59:59';
-    }
-}
-
-if (strtotime($start_time) > strtotime($end_time)) {
-    out_json(400, 'start_time 不能大于 end_time');
-}
-// ===== 类型筛选：默认全部 =====
-// all / battery / gold
-$recharge_type = trim((string)($_GET['recharge_type'] ?? 'all'));
-
-$allowTypes = ['all', 'battery', 'gold'];
-
-if (!in_array($recharge_type, $allowTypes, true)) {
-    $recharge_type = 'all';
-}
-// ===== 支付渠道筛选：默认全部 =====
-// all / 微信 / 支付宝 / 拉卡拉微信 / 苹果IAP / 苹果IAP(Sandbox)
-$payment_channel = trim((string)($_GET['payment_channel'] ?? 'all'));
-
-$allowChannels = [
-    'all',
-    '微信',
-    '支付宝',
-    '拉卡拉微信',
-    '苹果IAP',
-    '苹果IAP(Sandbox)',
-];
-
-if (!in_array($payment_channel, $allowChannels, true)) {
-    $payment_channel = 'all';
-}
-
-// ===== 数据库名 =====
-$dbName = '5grc';
-
-/**
- * 构建“电池 + 金币”的统一子查询
- */
-function build_union_sql($dbName, $startTime, $endTime, $rechargeType = 'all') {
-    $parts = [];
-    $params = [];
-
-    // 1) 电池充值：RechargeOrders
-    if ($rechargeType === 'all' || $rechargeType === 'battery') {
-        $parts[] = "
-            SELECT
-                CONCAT('battery_', r.id) AS row_key,
-                r.id AS id,
-                r.uid AS uid,
-                r.order_number AS order_number,
-                r.product_name AS product_name,
-                CONCAT(COALESCE(NULLIF(r.value, ''), '0'), '电池') AS value,
-                CAST(COALESCE(NULLIF(r.payer_total, ''), '0') AS DECIMAL(10,2)) AS payer_total_num,
-                COALESCE(r.payer_total, '0.00') AS payer_total,
-                COALESCE(NULLIF(r.payment_channel, ''), NULLIF(r.third_party, ''), '') AS payment_channel,
-                r.status AS status,
-                r.created_at AS created_at,
-                r.paid_at AS paid_at,
-                '电池' AS recharge_type,
-                r.created_at AS sort_time
-            FROM {$dbName}.RechargeOrders r
-            WHERE r.status = '支付成功'
-              AND r.created_at >= ?
-              AND r.created_at <= ?
-        ";
-        $params[] = $startTime;
-        $params[] = $endTime;
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $value)) {
+        $value .= $isEnd ? ' 23:59:59' : ' 00:00:00';
+    } elseif (preg_match('/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}$/D', $value)) {
+        $value .= $isEnd ? ':59' : ':00';
     }
 
-    // 2) 金币充值：apple_iap_orders + iap_gold_products
-    if ($rechargeType === 'all' || $rechargeType === 'gold') {
-        $parts[] = "
-            SELECT
-                CONCAT('gold_', a.id) AS row_key,
-                a.id AS id,
-                a.uid AS uid,
-                COALESCE(
-                    NULLIF(a.transaction_id, ''),
-                    NULLIF(a.purchase_id, ''),
-                    NULLIF(a.original_transaction_id, ''),
-                    CONCAT('IAP_', a.id)
-                ) AS order_number,
-                COALESCE(
-                    p.product_name,
-                    CONCAT('金币充值', COALESCE(a.total_gold, 0), '金币')
-                ) AS product_name,
-                CONCAT(COALESCE(a.total_gold, 0), '金币') AS value,
-                CAST(COALESCE(p.price, 0) AS DECIMAL(10,2)) AS payer_total_num,
-                CAST(COALESCE(p.price, 0) AS CHAR) AS payer_total,
-                CASE
-                    WHEN a.environment = 'Sandbox' THEN '苹果IAP(Sandbox)'
-                    ELSE '苹果IAP'
-                END AS payment_channel,
-                '支付成功' AS status,
-                a.created_at AS created_at,
-                COALESCE(a.purchase_date, a.created_at) AS paid_at,
-                '金币' AS recharge_type,
-                COALESCE(a.purchase_date, a.created_at) AS sort_time
-            FROM {$dbName}.apple_iap_orders a
-            LEFT JOIN {$dbName}.iap_gold_products p
-                ON p.product_id = a.product_id
-            WHERE a.order_status = 'success'
-              AND a.verify_status = 1
-              AND COALESCE(a.purchase_date, a.created_at) >= ?
-              AND COALESCE(a.purchase_date, a.created_at) <= ?
-        ";
-        $params[] = $startTime;
-        $params[] = $endTime;
+    $value = str_replace('T', ' ', $value);
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $value);
+    if (!$date || $date->format('Y-m-d H:i:s') !== $value || (int)$date->format('Y') < 1000) {
+        return false;
     }
 
-    if (empty($parts)) {
-        return [false, []];
+    return $value;
+}
+
+$token = $_COOKIE[AUTH_COOKIE] ?? '';
+if (!is_string($token) || $token === '' || strlen($token) > 255) {
+    auth_out(1001, '用户未登录或会话已过期');
+}
+
+try {
+    $db = new Database();
+
+    // 该菜单只在平台管理员工作台出现，接口也限制角色，防止直接访问全平台支付流水。
+    if (auth_has_column($db, 'admin_users', 'session_expires')) {
+        $users = $db->query('SELECT role_id FROM admin_users WHERE session_token = ? AND BINARY session_token = BINARY ? AND session_expires > NOW() LIMIT 1', [$token, $token]);
+    } else {
+        $users = $db->query('SELECT role_id FROM admin_users WHERE session_token = ? AND BINARY session_token = BINARY ? LIMIT 1', [$token, $token]);
     }
 
-    $sql = implode("\nUNION ALL\n", $parts);
-    return [$sql, $params];
+    $roleId = (int)($users[0]['role_id'] ?? 0);
+    if (!$roleId) {
+        auth_out(1001, '用户未登录或会话已过期');
+    }
+    if (!in_array($roleId, [1, 2], true)) {
+        auth_out(403, '仅平台管理员可查看最新支付记录');
+    }
+
+    // ===== 时间：对外保持包含结束时间，对内统一换算成左闭右开区间 =====
+    $todayStart = new DateTimeImmutable('today');
+    $tomorrowStart = $todayStart->modify('+1 day');
+    $today_start = $todayStart->format('Y-m-d H:i:s');
+    $today_end = $tomorrowStart->format('Y-m-d H:i:s');
+
+    $start_time = recharge_orders_time($_GET['start_time'] ?? '', false);
+    $end_time = recharge_orders_time($_GET['end_time'] ?? '', true);
+    if ($start_time === false || $end_time === false) {
+        auth_out(400, '开始或结束时间格式错误');
+    }
+
+    if ($start_time === null && $end_time === null) {
+        $start_time = $today_start;
+        $end_time = $tomorrowStart->modify('-1 second')->format('Y-m-d H:i:s');
+    } elseif ($start_time === null) {
+        $start_time = substr($end_time, 0, 10) . ' 00:00:00';
+    } elseif ($end_time === null) {
+        $end_time = substr($start_time, 0, 10) . ' 23:59:59';
+    }
+
+    if ($start_time > $end_time) {
+        auth_out(400, '开始时间不能大于结束时间');
+    }
+    $end_exclusive = (new DateTimeImmutable($end_time))->modify('+1 second')->format('Y-m-d H:i:s');
+    if (strlen($end_exclusive) !== 19) {
+        auth_out(400, '结束时间超出支持范围');
+    }
+
+    // ===== 充值类型及支付渠道 =====
+    $type = $_GET['recharge_type'] ?? 'all';
+    $channel = $_GET['payment_channel'] ?? 'all';
+
+    if (!in_array($type, ['all', 'battery', 'gold'], true)) {
+        auth_out(400, '不支持的充值类型');
+    }
+    if (!in_array($channel, ['all', '微信', '支付宝', '拉卡拉微信', '苹果IAP'], true)) {
+        auth_out(400, '不支持的支付渠道（沙盒测试不计入实际支付）');
+    }
+
+    // ===== 筛选区间统计、今日累计（不随筛选改变） =====
+    $range = kwx_recharge_totals($db, $start_time, $end_exclusive, $type, $channel);
+    $today = ($start_time === $today_start && $end_exclusive === $today_end
+        && $type === 'all' && $channel === 'all')
+        ? $range
+        : kwx_recharge_totals($db, $today_start, $today_end, 'all', 'all');
+
+    // 仅使用服务器计算的整数分页值，不拼接外部输入。
+    $page = max(1, (int)($_GET['page'] ?? 1));
+    $page_size = (int)($_GET['page_size'] ?? 30);
+    if ($page_size <= 0) {
+        $page_size = 10;
+    }
+    $page_size = min(200, $page_size);
+    $total = (int)$range['count'];
+    $total_pages = max(1, (int)ceil($total / $page_size));
+    $page = min($page, $total_pages);
+    $offset = ($page - 1) * $page_size;
+
+    // ===== 跨充值类型统一时间排序、稳定分页 =====
+    [$unionSql, $params] = kwx_recharge_union_sql($start_time, $end_exclusive, $type, $channel);
+    $listSql = "
+        SELECT t.row_key, t.id, t.uid, t.order_number, t.product_name, t.value,
+               t.payer_total, t.currency, t.amount_note, t.payment_channel, t.status,
+               t.created_at, t.paid_at, t.recharge_type
+        FROM ({$unionSql}) t
+        ORDER BY t.sort_time DESC, t.id DESC, t.row_key DESC
+        LIMIT {$page_size} OFFSET {$offset}
+    ";
+    $rows = $db->query($listSql, $params);
+    if ($rows === false) {
+        throw new RuntimeException('查询充值流水失败');
+    }
+    foreach ($rows as &$row) {
+        // 订单和用户标识不参与数值计算，避免 bigint 在 JavaScript 中丢失精度。
+        $row['id'] = (string)$row['id'];
+        $row['uid'] = (string)$row['uid'];
+        $row['order_number'] = (string)$row['order_number'];
+    }
+    unset($row);
+
+    $db->close();
+
+    auth_out(0, 'ok', [
+        'start_time' => $start_time,
+        'end_time' => $end_time,
+        'page' => $page,
+        'page_size' => $page_size,
+        'total' => $total,
+        'total_pages' => $total_pages,
+        'recharge_type' => $type,
+        'payment_channel' => $channel,
+        'rows' => $rows,
+        'range_sum' => $range['total'],
+        'range_excluded_count' => (int)$range['excluded_count'],
+        'today_sum' => $today['total'],
+        'today_gold_sum' => $today['gold'],
+        'today_excluded_count' => (int)$today['excluded_count'],
+    ]);
+} catch (Throwable $e) {
+    error_log('[recharge_orders_api] ' . $e->getMessage());
+    auth_out(500, '充值统计或流水查询失败，请稍后重试');
 }
-
-list($unionSql, $unionParams) = build_union_sql($dbName, $start_time, $end_time, $recharge_type);
-// ===== 外层筛选条件：支付渠道 =====
-$outerWhere = '';
-$outerParams = [];
-
-if ($payment_channel !== 'all') {
-    $outerWhere = " WHERE t.payment_channel = ? ";
-    $outerParams[] = $payment_channel;
-}
-
-$queryParams = array_merge($unionParams, $outerParams);
-if ($unionSql === false) {
-    out_json(500, '未生成查询SQL', []);
-}
-
-// ===== 统计总条数 =====
-$countSql = "SELECT COUNT(*) AS c FROM ({$unionSql}) t {$outerWhere}";
-$countRes = $database->query($countSql, $queryParams);
-if ($countRes === false || !isset($countRes[0]['c'])) {
-    out_json(500, '统计失败', []);
-}
-
-$total = (int)$countRes[0]['c'];
-$total_pages = (int)ceil($total / $page_size);
-if ($total_pages <= 0) $total_pages = 1;
-if ($page > $total_pages) $page = $total_pages;
-
-$offset = ($page - 1) * $page_size;
-
-// ===== 当前筛选区间累计金额 =====
-$sumSql = "SELECT IFNULL(SUM(t.payer_total_num), 0) AS s FROM ({$unionSql}) t {$outerWhere}";
-$sumRes = $database->query($sumSql, $queryParams);
-$range_sum = ($sumRes !== false && isset($sumRes[0]['s'])) ? (float)$sumRes[0]['s'] : 0.0;
-
-// ===== 今日累计金额：电池充值，按 created_at =====
-$today = date('Y-m-d');
-$today_start = $today . ' 00:00:00';
-$today_end   = $today . ' 23:59:59';
-
-$todayBatterySumSql = "
-    SELECT IFNULL(SUM(CAST(NULLIF(payer_total, '') AS DECIMAL(10,2))), 0) AS s
-    FROM {$dbName}.RechargeOrders
-    WHERE status = '支付成功'
-      AND created_at >= ?
-      AND created_at <= ?
-";
-$todaySumRes = $database->query($todayBatterySumSql, [$today_start, $today_end]);
-$today_sum = ($todaySumRes !== false && isset($todaySumRes[0]['s']))
-    ? (float)$todaySumRes[0]['s']
-    : 0.0;
-
-// ===== 列表 =====
-$listSql = "
-    SELECT
-        t.row_key,
-        t.id,
-        t.uid,
-        t.order_number,
-        t.product_name,
-        t.value,
-        t.payer_total,
-        t.payment_channel,
-        t.status,
-        t.created_at,
-        t.paid_at,
-        t.recharge_type
-    FROM ({$unionSql}) t
-    {$outerWhere}
-    ORDER BY t.sort_time DESC, t.id DESC
-    LIMIT {$page_size} OFFSET {$offset}
-";
-
-$rows = $database->query($listSql, $queryParams);
-if ($rows === false) {
-    out_json(500, '查询失败', []);
-}
-
-out_json(0, 'ok', [
-    'start_time'    => $start_time,
-    'end_time'      => $end_time,
-    'page'          => $page,
-    'page_size'     => $page_size,
-    'total'         => $total,
-    'total_pages'   => $total_pages,
-    'recharge_type' => $recharge_type,
-    'payment_channel' => $payment_channel,
-    'rows'          => $rows,
-    'range_sum'     => $range_sum,
-    'today_sum'     => $today_sum,
-]);

@@ -848,6 +848,54 @@ select.form-input,
   }
 }
 
+/* 金币充值订单沿用设备/礼物订单的紧凑卡片样式。 */
+.form-container.gold-query {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.gold-order-card .order-head {
+  grid-template-columns: minmax(0, 1fr) auto minmax(140px, auto);
+}
+.gold-order-card .order-no-value {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+.gold-order-card .order-body {
+  column-gap: 12px;
+}
+.gold-platform-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 6px;
+  color: var(--primary-dark);
+  font-weight: 900;
+}
+.gold-amount-note {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+@media (max-width: 1180px) {
+  .form-container.gold-query {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .form-container.gold-query {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gold-order-card .order-head {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  }
+  .gold-order-card .order-body {
+    column-gap: 8px;
+  }
+  .gold-order-card .order-money-value {
+    max-width: 100%;
+    word-break: break-word;
+  }
+}
 [hidden] {
   display: none !important;
 }
@@ -878,6 +926,28 @@ select.form-input,
         <option value="">全部场地</option>
     </select>
 </div>
+            <div class="form-item" id="goldPlatformFilterItem" hidden>
+                <label class="form-label" for="goldPlatform">订单平台</label>
+                <select id="goldPlatform" class="form-input">
+                    <option value="">全部平台</option>
+                    <option value="ios">苹果（iOS）</option>
+                    <option value="android">安卓</option>
+                </select>
+            </div>
+            <div class="form-item" id="goldStatusFilterItem" hidden>
+                <label class="form-label" for="goldStatus">订单状态</label>
+                <select id="goldStatus" class="form-input">
+                    <option value="">全部状态</option>
+                    <option value="success" data-platform="ios">充值成功（苹果）</option>
+                    <option value="sandbox_success" data-platform="ios">沙盒成功（苹果）</option>
+                    <option value="paid" data-platform="android">已支付（安卓）</option>
+                    <option value="pending" data-platform="android">待支付（安卓）</option>
+                    <option value="closed" data-platform="android">已关闭（安卓）</option>
+                    <option value="refunded">已退款</option>
+                    <option value="revoked" data-platform="ios">已撤销（苹果）</option>
+                    <option value="failed" data-platform="ios">失败（苹果）</option>
+                </select>
+            </div>
             <div class="form-item">
                 <label class="form-label">订单编号</label>
                 <input type="text" id="orderNumber" class="form-input" placeholder="请输入订单编号">
@@ -930,13 +1000,38 @@ async function fetchCurrentUser() {
         console.error('获取当前用户失败：', e);
     }
 
-    const venueFilterItem = document.getElementById('venueFilterItem');
-    if (venueFilterItem) {
-        venueFilterItem.hidden = !isPlatformAdmin();
-    }
-
     if (isPlatformAdmin()) {
+        const option = document.createElement('option');
+        option.value = 'gold';
+        option.textContent = '金币订单';
+        document.getElementById('orderType').appendChild(option);
         loadVenues();
+    }
+    syncOrderTypeFilters();
+}
+
+function syncOrderTypeFilters() {
+    const type = document.getElementById('orderType').value;
+    const isGold = type === 'gold' && isPlatformAdmin();
+    document.getElementById('venueFilterItem').hidden = !isPlatformAdmin() || isGold;
+    document.getElementById('goldPlatformFilterItem').hidden = !isGold;
+    document.getElementById('goldStatusFilterItem').hidden = !isGold;
+    document.querySelector('.form-container').classList.toggle('gold-query', isGold);
+    document.getElementById('orderNumber').placeholder = isGold
+        ? '订单号 / 交易号'
+        : type === 'gift' ? '请输入礼物订单编号' : '请输入设备订单编号';
+}
+
+function syncGoldStatusOptions() {
+    const platform = document.getElementById('goldPlatform').value;
+    const statusSelect = document.getElementById('goldStatus');
+    Array.from(statusSelect.options).forEach(option => {
+        const valid = !platform || !option.dataset.platform || option.dataset.platform === platform;
+        option.hidden = !valid;
+        option.disabled = !valid;
+    });
+    if (statusSelect.selectedOptions[0] && statusSelect.selectedOptions[0].disabled) {
+        statusSelect.value = '';
     }
 }
  
@@ -951,13 +1046,19 @@ function searchOrders(resetPage = true) {
         orderAbortController.abort();
     }
 
-    orderAbortController = new AbortController();
+    const controller = new AbortController();
+    orderAbortController = controller;
     orderLoading = true;
 
     const uid = document.getElementById('uid').value.trim();
     const orderNumber = document.getElementById('orderNumber').value.trim();
     const orderTypeEl = document.getElementById('orderType');
     const orderType = orderTypeEl ? orderTypeEl.value : 'drive';
+    const isGold = orderType === 'gold';
+    if (isGold && !isPlatformAdmin()) {
+        orderLoading = false;
+        return;
+    }
     const venueSelectEl = document.getElementById('venue_id');
     const venueId = isPlatformAdmin() && venueSelectEl
     ? (venueSelectEl.value || pageVenueId)
@@ -979,17 +1080,24 @@ function searchOrders(resetPage = true) {
         params.set('order_number', orderNumber);
     }
 
-    if (venueId) {
+    if (isGold) {
+        const platform = document.getElementById('goldPlatform').value;
+        const status = document.getElementById('goldStatus').value;
+        if (platform) params.set('platform', platform);
+        if (status) params.set('status', status);
+    } else if (venueId) {
         params.set('venue_id', venueId);
     }
 
-    const url = '/api/finance/getDrivOrder.php?' + params.toString();
+    const url = (isGold ? '/api/finance/getGoldOrders.php?' : '/api/finance/getDrivOrder.php?') + params.toString();
 
     document.getElementById('pageTitle').textContent = '订单查询';
+    document.getElementById('prevPage').disabled = true;
+    document.getElementById('nextPage').disabled = true;
 
     fetch(url, {
         credentials: 'include',
-        signal: orderAbortController.signal
+        signal: controller.signal
     })
         .then(async response => {
             const text = await response.text();
@@ -1002,10 +1110,12 @@ function searchOrders(resetPage = true) {
             }
         })
         .then(data => {
+            if (orderAbortController !== controller || controller.signal.aborted) return;
             if (data.code === 0) {
                 const list = Array.isArray(data.data) ? data.data : [];
 
-                totalOrders = list.sort((a, b) => {
+                // 金币订单的分页由后端统一排序，保留跨平台和相同时间的稳定顺序。
+                totalOrders = isGold ? list : list.sort((a, b) => {
                     const bt = b.sort_time || b.start_time || b.send_time || '';
                     const at = a.sort_time || a.start_time || a.send_time || '';
                     return new Date(bt) - new Date(at);
@@ -1020,20 +1130,35 @@ function searchOrders(resetPage = true) {
 
                 displayOrders();
             } else {
-                alert(data.msg || '查询失败');
+                showOrderQueryError(data.msg || '查询失败');
             }
         })
         .catch(error => {
-            if (error.name === 'AbortError') {
+            if (error.name === 'AbortError' || orderAbortController !== controller) {
                 return;
             }
 
             console.error('Error:', error);
-            alert('查询失败，请稍后重试');
+            showOrderQueryError('查询失败，请稍后重试');
         })
         .finally(() => {
-            orderLoading = false;
+            if (orderAbortController === controller) orderLoading = false;
         });
+}
+
+function showOrderQueryError(message) {
+    totalOrders = [];
+    orderCache = [];
+    hasMorePage = false;
+    totalCount = 0;
+    const container = document.getElementById('orderCardsContainer');
+    const notice = document.createElement('div');
+    notice.className = 'empty-orders';
+    notice.textContent = message;
+    container.replaceChildren(notice);
+    document.getElementById('pageInfo').textContent = '查询失败';
+    document.getElementById('prevPage').disabled = true;
+    document.getElementById('nextPage').disabled = true;
 }
 
         // function displayOrders() {
@@ -1136,6 +1261,102 @@ function searchOrders(resetPage = true) {
         if (!value) return '-';
         const safeValue = escapeOrderHtml(value);
         return `<button type="button" class="user-id-link" data-uid="${safeValue}" onclick="return openUserManagement(this.dataset.uid)" title="查看用户 ${safeValue}">${safeValue}</button>`;
+    }
+
+    function goldStatusInfo(status) {
+        const statuses = {
+            success: ['充值成功', 'status-completed'],
+            sandbox_success: ['沙盒成功', 'status-completed'],
+            paid: ['已支付', 'status-completed'],
+            pending: ['待支付', 'status-pending'],
+            closed: ['已关闭', 'status-cancel'],
+            refunded: ['已退款', 'status-cancel'],
+            revoked: ['已撤销', 'status-cancel'],
+            failed: ['失败', 'status-failed']
+        };
+        const key = String(status ?? '');
+        return Object.prototype.hasOwnProperty.call(statuses, key)
+            ? statuses[key] : [key || '未知状态', 'status-pending'];
+    }
+
+    function goldChannelName(channel) {
+        const channels = {apple: '苹果内购', wechat: '微信支付', alipay: '支付宝'};
+        return Object.prototype.hasOwnProperty.call(channels, channel) ? channels[channel] : channel || '—';
+    }
+
+    function goldCurrencyAmount(value, currency) {
+        if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) return '—';
+        const currencyCode = String(currency || '').toUpperCase();
+        const amount = Number(value).toFixed(2);
+        if (currencyCode === 'CNY' || currencyCode === 'RMB') return '¥ ' + amount;
+        if (currencyCode === 'USD') return 'USD ' + amount;
+        return amount + (currencyCode ? ' ' + currencyCode : '');
+    }
+
+    function goldOrderField(label, value, mono = false) {
+        return `<div class="order-field">
+            <span class="field-label">${escapeOrderHtml(label)}</span>
+            <span class="field-value${mono ? ' mono' : ''}">${escapeOrderHtml(value === null || value === undefined || value === '' ? '—' : value)}</span>
+        </div>`;
+    }
+
+    function renderGoldOrderCard(order) {
+        const isApple = order.platform === 'ios';
+        const isSandbox = isApple && (String(order.environment || '').toLowerCase() === 'sandbox' || order.status === 'sandbox_success');
+        const platformLabel = isApple ? '苹果' : order.platform === 'android' ? '安卓' : order.platform || '未知平台';
+        const [statusText, statusClass] = goldStatusInfo(order.status);
+        const hasAmount = order.amount !== null && order.amount !== undefined && order.amount !== '' && Number.isFinite(Number(order.amount));
+        const amountText = goldCurrencyAmount(order.amount, order.currency);
+        const referenceText = goldCurrencyAmount(order.reference_price, order.reference_currency);
+        const amountLabel = !hasAmount ? '订单金额' : isSandbox ? '沙盒测试金额' : isApple ? '苹果校验金额' : '订单金额';
+
+        const details = [
+            `<div class="order-field"><span class="field-label">用户ID</span><span class="field-value">${userIdLink(order.uid)}</span></div>`,
+            goldOrderField('用户昵称', order.nickname),
+            goldOrderField('商品名称', order.product_name),
+            goldOrderField('商品ID', order.product_id, true),
+            goldOrderField('充值金币', order.gold_amount),
+            goldOrderField('赠送金币', order.bonus_gold),
+            goldOrderField('总金币（订单）', order.total_gold),
+            goldOrderField('支付渠道', goldChannelName(order.payment_channel)),
+            goldOrderField('创建时间', order.created_at, true)
+        ];
+        if (isApple) {
+            const verifyText = order.verify_status === null || order.verify_status === undefined
+                ? '—' : Number(order.verify_status) === 1 ? '校验成功' : '校验失败';
+            const environmentText = isSandbox ? '沙盒（测试）'
+                : String(order.environment || '').toLowerCase() === 'production' ? '正式环境' : order.environment;
+            details.push(
+                goldOrderField('购买时间', order.purchase_date, true),
+                goldOrderField('校验状态', verifyText),
+                goldOrderField('苹果环境', environmentText),
+                goldOrderField('原始交易号', order.original_transaction_id, true)
+            );
+        } else {
+            details.push(
+                goldOrderField('支付时间', order.paid_at, true),
+                goldOrderField('到账时间', order.credited_at, true),
+                goldOrderField('交易号', order.transaction_id, true),
+                goldOrderField('商户号', order.merchant_id, true)
+            );
+        }
+        if (isApple && !hasAmount && referenceText !== '—') {
+            details.push(goldOrderField('当前商品参考价', referenceText));
+        }
+        return `
+          <div class="order-head">
+            <div class="order-no">
+              <span class="order-no-label"><span class="gold-platform-label">${escapeOrderHtml(platformLabel)}</span>${isApple ? '交易编号' : '订单编号'}</span>
+              <span class="order-no-value" title="${escapeOrderHtml(order.order_id || '')}">${escapeOrderHtml(order.order_id || '—')}</span>
+            </div>
+            <span class="status-badge ${statusClass}">${escapeOrderHtml(isSandbox && order.status !== 'sandbox_success' ? '沙盒 · ' + statusText : statusText)}</span>
+            <div class="order-money">
+              <span class="order-money-label">${amountLabel}</span>
+              <span class="order-money-value">${escapeOrderHtml(amountText)}</span>
+              ${!hasAmount ? '<span class="gold-amount-note">未记录金额</span>' : ''}
+            </div>
+          </div>
+          <div class="order-body">${details.join('')}</div>`;
     }
 
     function renderOrderFields(order) {
@@ -1258,6 +1479,13 @@ document.getElementById('nextPage').disabled = !hasMorePage;
         currentPageOrders.forEach(order => {
                 const card = document.createElement('div');
                 card.className = 'order-card';
+                // 充值订单只读展示，不调用设备订单的退款、锁定接口。
+                if (order.order_type === 'gold') {
+                    card.classList.add('gold-order-card');
+                    card.innerHTML = renderGoldOrderCard(order);
+                    container.appendChild(card);
+                    return;
+                }
         
                 const statusClass = order.status === '已完成' ? 'status-completed' : 'status-pending';
                 // === 根据 refund_status 设置按钮文字 ===
@@ -1274,7 +1502,7 @@ document.getElementById('nextPage').disabled = !hasMorePage;
                 // if (order.refund_status === 'applied' || order.refund_status === 'approved') {
                 //   refundBtnHtml = `<button class="form-button" disabled>已退款</button>`;
                 // }
-const canManageOrder = isPlatformAdmin() && order.order_type !== 'gift';
+const canManageOrder = isPlatformAdmin() && order.order_type === 'drive';
 const hasRefundRecord = order.refund_status === 'applied' || order.refund_status === 'approved';
 const isLocked = Number(order.lock_status) === 1;
 
@@ -1569,15 +1797,16 @@ const matchedOrders = orderCache.filter(order => {
                 matchedOrders.forEach(order => {
                     const div = document.createElement('div');
                     div.className = 'suggestion-item';
-                    // 显示完整订单号,但高亮匹配部分
-                    // const orderNumber = order.order_id;
+                    // 使用文本节点高亮，订单号或搜索内容中的特殊字符不作为 HTML/正则执行。
                     const orderNumber = String(order.order_id || '');
-                    const highlightedNumber = orderNumber.replace(
-                        new RegExp(searchText, 'g'),
-                        `<span style="color: var(--primary); font-weight: bold;">${searchText}</span>`
-                    );
-                    
-                    div.innerHTML = highlightedNumber;
+                    const matchIndex = orderNumber.indexOf(searchText);
+                    div.appendChild(document.createTextNode(orderNumber.slice(0, matchIndex)));
+                    const highlight = document.createElement('span');
+                    highlight.style.color = 'var(--primary)';
+                    highlight.style.fontWeight = 'bold';
+                    highlight.textContent = searchText;
+                    div.appendChild(highlight);
+                    div.appendChild(document.createTextNode(orderNumber.slice(matchIndex + searchText.length)));
                     div.addEventListener('click', () => {
                         document.getElementById('orderNumber').value = order.order_id;
                         suggestionsDiv.style.display = 'none';
@@ -1626,11 +1855,11 @@ const matchedOrders = orderCache.filter(order => {
                 highlightItem(items, currentFocus);
             } else if (e.key === 'Enter') {
                 e.preventDefault(); // 防止表单提交
-                if (items.length > 0) { // 如果有建议项
+                if (items.length > 0 && suggestionsDiv.style.display !== 'none') {
                     orderInput.value = items[0].textContent; // 选择第一条
-                    suggestionsDiv.style.display = 'none';
-                    searchOrders(); // 执行搜索
                 }
+                suggestionsDiv.style.display = 'none';
+                searchOrders();
             }
         });
 
@@ -1645,14 +1874,14 @@ const matchedOrders = orderCache.filter(order => {
         }
         // 添加分页事件处理
 document.getElementById('prevPage').addEventListener('click', () => {
-    if (currentPage > 1) {
+    if (!orderLoading && currentPage > 1) {
         currentPage--;
         searchOrders(false);
     }
 });
 
 document.getElementById('nextPage').addEventListener('click', () => {
-    if (hasMorePage) {
+    if (!orderLoading && hasMorePage) {
         currentPage++;
         searchOrders(false);
     }
@@ -1698,15 +1927,24 @@ if (venueSelect) {
 const orderTypeSelect = document.getElementById('orderType');
 if (orderTypeSelect) {
     orderTypeSelect.addEventListener('change', () => {
-        const isGift = orderTypeSelect.value === 'gift';
-        const orderInput = document.getElementById('orderNumber');
-        orderInput.placeholder = isGift ? '请输入礼物订单编号' : '请输入设备订单编号';
-        orderInput.value = '';
+        syncOrderTypeFilters();
+        document.getElementById('orderNumber').value = '';
         document.getElementById('suggestions').style.display = 'none';
+        // 切换订单类型后立即移除旧卡片及其操作按钮，避免请求未完成时误操作。
+        totalOrders = [];
+        orderCache = [];
+        hasMorePage = false;
+        document.getElementById('orderCardsContainer').innerHTML = '<div class="empty-orders">正在查询...</div>';
+        document.getElementById('pageInfo').textContent = '';
         currentPage = 1;
         searchOrders();
     });
 }
+document.getElementById('goldPlatform').addEventListener('change', () => {
+    syncGoldStatusOptions();
+    searchOrders();
+});
+document.getElementById('goldStatus').addEventListener('change', () => searchOrders());
         function getQueryParam(name){
           const u = new URL(window.location.href);
           return (u.searchParams.get(name) || '').trim();

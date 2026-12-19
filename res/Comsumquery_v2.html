@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>用户变动记录（金额 / 能量）</title>
+  <title>用户变动记录（金额 / 能量 / 金币）</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css"/>
 
   <style>
@@ -157,6 +157,8 @@ textarea {
   transition: border-color .16s ease, background .16s ease, color .16s ease, box-shadow .16s ease;
 }
 
+[hidden] { display: none !important; }
+
 .tab:hover {
   border-color: rgba(15, 143, 140, .35);
   color: var(--primary-dark);
@@ -187,6 +189,10 @@ textarea {
 .col-3 { grid-column: span 3; }
 .col-2 { grid-column: span 2; }
 .col-btn { grid-column: span 2; }
+
+@media (min-width: 1121px) {
+  .filters.has-subtype > .col-3 { grid-column: span 2; }
+}
 
 .label {
   margin-bottom: 6px;
@@ -263,6 +269,13 @@ select {
   padding-top: 16px;
 }
 
+.summary-note {
+  width: 100%;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .pill {
   min-height: 32px;
   display: inline-flex;
@@ -327,6 +340,9 @@ select {
   background: var(--primary-soft);
   font-size: 17px;
 }
+
+.badge.gold { color: #a16d13; background: var(--warning-soft); border-color: rgba(255, 184, 77, .34); }
+.gold-row .amount { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 
 .badge.green { color: var(--success); background: var(--success-soft); border-color: rgba(32, 168, 118, .20); }
 .badge.red { color: var(--danger); background: var(--danger-soft); border-color: rgba(223, 91, 87, .22); }
@@ -452,13 +468,14 @@ select {
       <div class="header">
         <div class="title">
           <h1>用户变动记录</h1>
-          <p>支持：金额（balance_changes） / 能量（energy_changes）</p>
+          <p id="history_sources">支持：金额（balance_changes） / 能量（energy_changes）</p>
         </div>
 
         <div class="tabs">
           <button class="tab active" data-mode="all">全部</button>
           <button class="tab" data-mode="money">金额</button>
           <button class="tab" data-mode="energy">能量</button>
+          <button class="tab" data-mode="gold" id="gold_tab" hidden>金币</button>
         </div>
       </div>
 
@@ -479,16 +496,29 @@ select {
           </select>
         </div>
 
+        <div class="field col-3" id="goldTypeWrap" style="display:none;">
+          <div class="label">金币变动类型</div>
+          <select id="gold_change_type">
+            <option value="">全部类型</option>
+            <option value="recharge">充值</option>
+            <option value="gift_consume">礼物消费</option>
+            <option value="admin_add">后台增加</option>
+            <option value="admin_deduct">后台扣减</option>
+            <option value="vip_exchange">兑换会员</option>
+            <option value="refund">退款</option>
+            <option value="activity_gift">活动赠送</option>
+          </select>
+        </div>
+
         <div class="field col-2">
-          <div class="label">每次最多返回</div>
+          <div class="label">每类最多返回</div>
           <select id="limit">
             <option value="100">100</option>
-            <option value="200">200</option>
+            <option value="200" selected>200</option>
             <option value="500">500</option>
             <option value="1000">1000</option>
             <option value="5000">5000</option>
             <option value="10000">10000</option>
-            <option value="50000" selected>50000</option>
           </select>
         </div>
 
@@ -519,116 +549,245 @@ select {
 
 <script>
   const API = '/api/finance/Comsumquery_v2.php';
-
   let currentMode = 'all';
+  let canViewGold = false;
+  let querySequence = 0;
 
   const tabs = document.querySelectorAll('.tab');
+  const goldTab = document.getElementById('gold_tab');
+  const historySources = document.getElementById('history_sources');
+  const filters = document.querySelector('.filters');
   const moneyTypeWrap = document.getElementById('moneyTypeWrap');
-
+  const goldTypeWrap = document.getElementById('goldTypeWrap');
   const changeTypeEl = document.getElementById('change_type');
+  const goldChangeTypeEl = document.getElementById('gold_change_type');
+  const userIdEl = document.getElementById('user_id');
 
-  function fmt(n){
+  const goldTypeLabels = {
+    recharge: '充值',
+    gift_consume: '礼物消费',
+    admin_add: '后台增加',
+    admin_deduct: '后台扣减',
+    vip_exchange: '兑换会员',
+    refund: '退款',
+    activity_gift: '活动赠送'
+  };
+  const goldBizLabels = {
+    iap_order: '苹果内购',
+    apple_iap_order: '苹果内购',
+    android_gold_order: '安卓金币订单',
+    gift_order: '礼物订单',
+    vip_exchange: '会员兑换',
+    manual: '后台操作',
+    activity: '活动',
+    activity_gift: '活动赠送'
+  };
+
+  function display(value, fallback = '-') {
+    return value === null || value === undefined || value === '' ? fallback : String(value);
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({
+      '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+    }[ch]));
+  }
+
+  function mappedLabel(labels, value) {
+    if (value === null || value === undefined || value === '') return '-';
+    const key = String(value);
+    return Object.prototype.hasOwnProperty.call(labels, key) ? labels[key] : key;
+  }
+
+  function fmt(n) {
     const x = Number(n || 0);
     return x.toFixed(2);
   }
 
-  function absNum(n){
+  function absNum(n) {
     return Math.abs(Number(n || 0));
   }
 
-  function sumBy(list, fn){
+  function sumBy(list, fn) {
     return list.reduce((a, b) => a + (fn(b) || 0), 0);
   }
 
-  function pill(color, text){
+  // 金币为 BIGINT，按十进制字符串保留全部有效位；不经 Number 转换造成精度丢失。
+  function parseCoin(value) {
+    if (typeof value === 'number' && !Number.isSafeInteger(value)) return null;
+    if (typeof value !== 'number' && typeof value !== 'string') return null;
+    const match = String(value).match(/^([+-]?)(\d+)$/);
+    if (!match) return null;
+    const digits = match[2].replace(/^0+(?=\d)/, '');
+    return {negative: match[1] === '-' && digits !== '0', digits};
+  }
+
+  function addCoinMagnitude(a, b) {
+    let i = a.length - 1, j = b.length - 1, carry = 0, result = '';
+    while (i >= 0 || j >= 0 || carry) {
+      const n = (i >= 0 ? Number(a[i--]) : 0) + (j >= 0 ? Number(b[j--]) : 0) + carry;
+      result = String(n % 10) + result;
+      carry = Math.floor(n / 10);
+    }
+    return result || '0';
+  }
+
+  function showCoin(value, signed = false) {
+    const coin = parseCoin(value);
+    if (!coin) return '—';
+    return (coin.negative ? '-' : signed && coin.digits !== '0' ? '+' : '') + coin.digits + ' 金币';
+  }
+
+  function pill(color, text) {
     const el = document.createElement('div');
     el.className = 'pill';
-    el.innerHTML = `<span class="dot ${color}"></span><span>${text}</span>`;
+    const dot = document.createElement('span');
+    dot.className = 'dot ' + color;
+    const caption = document.createElement('span');
+    caption.textContent = text;
+    el.append(dot, caption);
     return el;
   }
 
-  function syncModeUI(){
-    moneyTypeWrap.style.display = 'none';
+  function syncModeUI() {
+    moneyTypeWrap.style.display = currentMode === 'money' ? 'flex' : 'none';
+    goldTypeWrap.style.display = currentMode === 'gold' && canViewGold ? 'flex' : 'none';
+    filters.classList.toggle('has-subtype', currentMode === 'money' || (currentMode === 'gold' && canViewGold));
+  }
 
-    if (currentMode === 'money') {
-      moneyTypeWrap.style.display = 'flex';
+  function setMode(mode) {
+    if (!['all', 'money', 'energy', 'gold'].includes(mode) || (mode === 'gold' && !canViewGold)) {
+      mode = 'all';
+    }
+    currentMode = mode;
+    tabs.forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mode === mode);
+      btn.setAttribute('aria-pressed', btn.dataset.mode === mode ? 'true' : 'false');
+    });
+    syncModeUI();
+  }
+
+  function setGoldPermission(allowed) {
+    canViewGold = allowed === true;
+    goldTab.hidden = !canViewGold;
+    historySources.textContent = '支持：金额（balance_changes） / 能量（energy_changes）' +
+      (canViewGold ? ' / 金币（gold_balance_changes）' : '');
+    if (!canViewGold && currentMode === 'gold') setMode('all');
+    syncModeUI();
+  }
+
+  function clearResults(message) {
+    document.getElementById('summary').replaceChildren();
+    document.getElementById('list').replaceChildren();
+    const empty = document.getElementById('empty');
+    empty.textContent = message;
+    empty.style.display = 'block';
+  }
+
+  function switchMode(mode) {
+    if (mode === 'gold' && !canViewGold) return;
+    setMode(mode);
+    if (userIdEl.value.trim()) load();
+    else {
+      ++querySequence;
+      clearResults('请输入用户ID查询');
     }
   }
 
-  tabs.forEach(btn => {
-    btn.addEventListener('click', () => {
-      tabs.forEach(x => x.classList.remove('active'));
-      btn.classList.add('active');
-      currentMode = btn.dataset.mode;
-      syncModeUI();
-    });
+  tabs.forEach(btn => btn.addEventListener('click', () => switchMode(btn.dataset.mode)));
+  document.getElementById('search_btn').addEventListener('click', load);
+  userIdEl.addEventListener('keydown', event => {
+    if (event.key === 'Enter') load();
+  });
+  changeTypeEl.addEventListener('change', () => {
+    if (currentMode === 'money' && userIdEl.value.trim()) load();
+  });
+  goldChangeTypeEl.addEventListener('change', () => {
+    if (currentMode === 'gold' && canViewGold && userIdEl.value.trim()) load();
   });
 
-  document.getElementById('search_btn').addEventListener('click', load);
-
-  function renderSummary(data){
+  function renderSummary(data, mode, moneyFilter) {
     const summary = document.getElementById('summary');
-    summary.innerHTML = '';
+    summary.replaceChildren();
 
-    const money = data.money || [];
-    const energy = data.energy || [];
+    const money = Array.isArray(data.money) ? data.money : [];
+    const energy = Array.isArray(data.energy) ? data.energy : [];
+    const gold = canViewGold && Array.isArray(data.gold) ? data.gold : [];
 
     const recharge = sumBy(money.filter(x => x.type === '充值'), x => absNum(x.amount));
-    const consume  = sumBy(money.filter(x => x.type === '消费'), x => absNum(x.amount));
+    const consume = sumBy(money.filter(x => x.type === '消费'), x => absNum(x.amount));
     const withdraw = sumBy(money.filter(x => x.type === '提现'), x => absNum(x.amount));
-    const refund   = sumBy(money.filter(x => x.type === '金额返还'), x => absNum(x.amount));
-
-    const ePlus  = sumBy(energy.filter(x => Number(x.amount) > 0), x => Number(x.amount));
+    const refund = sumBy(money.filter(x => x.type === '金额返还'), x => absNum(x.amount));
+    const ePlus = sumBy(energy.filter(x => Number(x.amount) > 0), x => Number(x.amount));
     const eMinus = sumBy(energy.filter(x => Number(x.amount) < 0), x => absNum(x.amount));
 
     const pills = [];
-
-    if (currentMode === 'all' || currentMode === 'money'){
-      if (!changeTypeEl.value){
-        pills.push(pill('green', `总充值 +${fmt(recharge)}`));
-        pills.push(pill('red', `总消费 -${fmt(consume)}`));
-        pills.push(pill('amber', `总提现 -${fmt(withdraw)}`));
-        pills.push(pill('cyan', `总返还 +${fmt(refund)}`));
-      } else if (changeTypeEl.value === '充值'){
-        pills.push(pill('green', `总充值 +${fmt(recharge)}`));
-      } else if (changeTypeEl.value === '消费'){
-        pills.push(pill('red', `总消费 -${fmt(consume)}`));
-      } else if (changeTypeEl.value === '提现'){
-        pills.push(pill('amber', `总提现 -${fmt(withdraw)}`));
-      } else if (changeTypeEl.value === '金额返还'){
-        pills.push(pill('cyan', `总返还 +${fmt(refund)}`));
+    if (mode === 'all' || mode === 'money') {
+      if (!moneyFilter || mode === 'all') {
+        pills.push(pill('green', '充值 +' + fmt(recharge)));
+        pills.push(pill('red', '消费 -' + fmt(consume)));
+        pills.push(pill('amber', '提现 -' + fmt(withdraw)));
+        pills.push(pill('cyan', '返还 +' + fmt(refund)));
+      } else if (moneyFilter === '充值') {
+        pills.push(pill('green', '充值 +' + fmt(recharge)));
+      } else if (moneyFilter === '消费') {
+        pills.push(pill('red', '消费 -' + fmt(consume)));
+      } else if (moneyFilter === '提现') {
+        pills.push(pill('amber', '提现 -' + fmt(withdraw)));
+      } else if (moneyFilter === '金额返还') {
+        pills.push(pill('cyan', '返还 +' + fmt(refund)));
       }
     }
-
-    if (currentMode === 'all' || currentMode === 'energy'){
-      pills.push(pill('green', `能量增加 +${fmt(ePlus)}`));
-      pills.push(pill('red', `能量减少 -${fmt(eMinus)}`));
+    if (mode === 'all' || mode === 'energy') {
+      pills.push(pill('green', '能量增加 +' + fmt(ePlus)));
+      pills.push(pill('red', '能量减少 -' + fmt(eMinus)));
     }
 
-    pills.forEach(p => summary.appendChild(p));
+    if (canViewGold && (mode === 'all' || mode === 'gold')) {
+      let plus = '0', minus = '0', plusCount = 0, minusCount = 0;
+      gold.forEach(row => {
+        const amount = parseCoin(row.amount);
+        if (!amount || amount.digits === '0') return;
+        if (amount.negative) {
+          minus = addCoinMagnitude(minus, amount.digits);
+          ++minusCount;
+        } else {
+          plus = addCoinMagnitude(plus, amount.digits);
+          ++plusCount;
+        }
+      });
+      pills.push(pill('green', '金币增加 +' + plus + '（' + plusCount + '笔）'));
+      pills.push(pill('red', '金币减少 -' + minus + '（' + minusCount + '笔）'));
+    }
+
+    if (pills.length) {
+      const note = document.createElement('div');
+      note.className = 'summary-note';
+      const visibleKinds = mode === 'all' ? ['money', 'energy'].concat(canViewGold ? ['gold'] : []) : [mode];
+      const more = data.has_more && visibleKinds.some(kind => data.has_more[kind] === true);
+      note.textContent = '本次返回记录统计' + (more ? ' · 已达返回上限，部分记录未显示' : '');
+      summary.appendChild(note);
+      pills.forEach(p => summary.appendChild(p));
+    }
   }
 
-  function escapeReason(value) {
-    return String(value).replace(/[&<>]/g, ch => ({'&':'&amp;', '<':'&lt;', '>':'&gt;'}[ch]));
-  }
-
-  function renderList(list){
+  function renderList(list) {
     const wrap = document.getElementById('list');
     const empty = document.getElementById('empty');
+    wrap.replaceChildren();
 
-    wrap.innerHTML = '';
-
-    if (!list || list.length === 0){
+    if (!list || list.length === 0) {
+      empty.textContent = '暂无数据';
       empty.style.display = 'block';
       return;
     }
-
     empty.style.display = 'none';
 
     list.forEach(item => {
       const isMoney = item.kind === 'money';
       const isEnergy = item.kind === 'energy';
-      if (!isMoney && !isEnergy) return;
+      const isGold = item.kind === 'gold' && canViewGold;
+      if (!isMoney && !isEnergy && !isGold) return;
 
       let badgeCls = 'money';
       let icon = 'fa-yen-sign';
@@ -640,130 +799,160 @@ select {
 
       if (isMoney) {
         const raw = Number(item.amount || 0);
-
-        badgeCls = 'money';
-        icon = 'fa-yen-sign';
-        title = `金额｜${item.type || '未知类型'}`;
-        sub = `user_id: ${item.user_id || ''} · ${item.created_at || ''}`;
+        title = '金额｜' + display(item.type, '未知类型');
+        sub = 'user_id: ' + display(item.user_id) + ' · ' + display(item.created_at);
 
         if (item.type === '充值') {
-          amountText = `+${fmt(absNum(raw))}`;
+          amountText = '+' + fmt(absNum(raw));
           amountCls = 'green';
         } else if (item.type === '金额返还') {
-          amountText = `+${fmt(absNum(raw))}`;
+          amountText = '+' + fmt(absNum(raw));
           amountCls = 'cyan';
         } else if (item.type === '消费') {
-          amountText = `-${fmt(absNum(raw))}`;
+          amountText = '-' + fmt(absNum(raw));
           amountCls = 'red';
         } else if (item.type === '提现') {
-          amountText = `-${fmt(absNum(raw))}`;
+          amountText = '-' + fmt(absNum(raw));
           amountCls = 'amber';
         } else {
-          amountText = raw >= 0 ? `+${fmt(raw)}` : `-${fmt(absNum(raw))}`;
+          amountText = raw >= 0 ? '+' + fmt(raw) : '-' + fmt(absNum(raw));
           amountCls = raw >= 0 ? 'green' : 'red';
         }
-
-        kv = `
-          <div>变动前：${fmt(item.before)}</div>
-          <div>变动后：${fmt(item.after)}</div>
-          <div>渠道：${item.channel || '-'}</div>
-          <div class="kv-long">描述：${item.desc || '-'}</div>
-        `;
+        kv =
+          '<div>变动前：' + escapeHtml(fmt(item.before)) + '</div>' +
+          '<div>变动后：' + escapeHtml(fmt(item.after)) + '</div>' +
+          '<div>渠道：' + escapeHtml(display(item.channel)) + '</div>' +
+          '<div class="kv-long">描述：' + escapeHtml(display(item.desc)) + '</div>';
       }
 
       if (isEnergy) {
         const raw = Number(item.amount || 0);
-
         badgeCls = 'energy';
         icon = 'fa-bolt';
-        title = `能量｜${escapeReason(item.reason || 'unknown')}`;
-        sub = `user_uid: ${item.user_uid || ''} · venue_id: ${item.venue_id ?? ''} · ${item.created_at || ''}`;
+        title = '能量｜' + display(item.reason, '未知类型');
+        sub = 'user_uid: ' + display(item.user_uid) + ' · venue_id: ' + display(item.venue_id) + ' · ' + display(item.created_at);
+        amountText = raw >= 0 ? '+' + fmt(raw) : '-' + fmt(absNum(raw));
+        amountCls = raw >= 0 ? 'green' : 'red';
+        kv =
+          '<div>变动前：' + escapeHtml(fmt(item.before)) + '</div>' +
+          '<div>变动后：' + escapeHtml(fmt(item.after)) + '</div>' +
+          '<div class="kv-long">变动原因：' + escapeHtml(display(item.reason)) + '</div>' +
+          '<div>ID：' + escapeHtml(display(item.id)) + '</div>';
+      }
 
-        if (raw >= 0) {
-          amountText = `+${fmt(raw)}`;
-          amountCls = 'green';
-        } else {
-          amountText = `-${fmt(absNum(raw))}`;
-          amountCls = 'red';
-        }
-
-        kv = `
-          <div>变动前：${fmt(item.before)}</div>
-          <div>变动后：${fmt(item.after)}</div>
-          <div class="kv-long">变动原因：${escapeReason(item.reason || '-')}</div>
-          <div>ID：${item.id}</div>
-        `;
+      if (isGold) {
+        const amount = parseCoin(item.amount);
+        badgeCls = 'gold';
+        icon = 'fa-coins';
+        title = '金币｜' + mappedLabel(goldTypeLabels, item.type);
+        sub = 'uid: ' + display(item.uid) + ' · ' + display(item.created_at) + ' · ID: ' + display(item.id);
+        amountText = showCoin(item.amount, true);
+        amountCls = amount && amount.digits !== '0' ? (amount.negative ? 'red' : 'green') : '';
+        kv =
+          '<div>变动前：' + escapeHtml(showCoin(item.before)) + '</div>' +
+          '<div>变动后：' + escapeHtml(showCoin(item.after)) + '</div>' +
+          '<div>业务类型：' + escapeHtml(mappedLabel(goldBizLabels, item.biz_type)) + '</div>' +
+          '<div class="kv-long">关联业务号：' + escapeHtml(display(item.biz_no)) + '</div>' +
+          '<div>关联业务ID：' + escapeHtml(display(item.biz_id)) + '</div>' +
+          '<div>操作人：' + escapeHtml(display(item.operator_id, '系统')) + '</div>' +
+          '<div class="kv-long">备注：' + escapeHtml(display(item.remark)) + '</div>';
       }
 
       const card = document.createElement('div');
-      card.className = 'item';
-      card.innerHTML = `
-        <div class="badge ${badgeCls}"><i class="fas ${icon}"></i></div>
-        <div class="content">
-          <div class="top">
-            <div>
-              <div class="name">${title}</div>
-              <div class="meta">${sub}</div>
-            </div>
-            <div class="amount ${amountCls}">${amountText}</div>
-          </div>
-          <div class="kv">${kv}</div>
-        </div>
-      `;
-
+      card.className = 'item' + (isGold ? ' gold-row' : '');
+      card.innerHTML =
+        '<div class="badge ' + badgeCls + '"><i class="fas ' + icon + '"></i></div>' +
+        '<div class="content"><div class="top"><div>' +
+          '<div class="name">' + escapeHtml(title) + '</div>' +
+          '<div class="meta">' + escapeHtml(sub) + '</div>' +
+        '</div><div class="amount ' + amountCls + '">' + escapeHtml(amountText) + '</div></div>' +
+        '<div class="kv">' + kv + '</div></div>';
       wrap.appendChild(card);
     });
   }
 
-  async function load(){
-    const userId = document.getElementById('user_id').value.trim();
-    const limit = document.getElementById('limit').value;
-
-    if (!userId){
-      alert('请先输入用户ID');
+  async function load() {
+    const sequence = ++querySequence;
+    const userId = userIdEl.value.trim();
+    if (!userId) {
+      clearResults('请先输入用户ID');
+      return;
+    }
+    const mode = currentMode;
+    if (mode === 'gold' && !canViewGold) {
+      clearResults('无权查看金币流水');
       return;
     }
 
-    let url = `${API}?user_id=${encodeURIComponent(userId)}&mode=${encodeURIComponent(currentMode)}&limit=${encodeURIComponent(limit)}`;
-
-    if (currentMode === 'money' && changeTypeEl.value){
-      url += `&change_type=${encodeURIComponent(changeTypeEl.value)}`;
-    }
-
+    const moneyFilter = mode === 'money' ? changeTypeEl.value : '';
+    const params = new URLSearchParams({
+      user_id: userId,
+      mode,
+      limit: document.getElementById('limit').value
+    });
+    if (moneyFilter) params.set('change_type', moneyFilter);
+    if (mode === 'gold' && goldChangeTypeEl.value) params.set('gold_change_type', goldChangeTypeEl.value);
     const startDate = document.getElementById('start_date').value;
     const endDate = document.getElementById('end_date').value;
+    if (startDate) params.set('start_date', startDate);
+    if (endDate) params.set('end_date', endDate);
 
-    if (startDate) url += `&start_date=${encodeURIComponent(startDate)}`;
-    if (endDate)   url += `&end_date=${encodeURIComponent(endDate)}`;
-
-    try{
-      const res = await fetch(url, { credentials: 'include' });
+    clearResults('查询中…');
+    try {
+      const res = await fetch(API + '?' + params.toString(), { credentials: 'include', cache: 'no-store' });
       const json = await res.json();
-
-      if (json.code !== 200){
-        alert(json.msg || '查询失败');
+      if (sequence !== querySequence) return;
+      if (json.code !== 200) {
+        clearResults(json.msg || '查询失败');
+        return;
+      }
+      const data = json.data || {};
+      if (typeof data.can_view_gold === 'boolean') setGoldPermission(data.can_view_gold);
+      if (mode === 'gold' && !canViewGold) {
+        clearResults('无权查看金币流水');
         return;
       }
 
-      const data = json.data || {};
-      renderSummary(data);
-
+      renderSummary(data, mode, moneyFilter);
       let list = [];
-      if (currentMode === 'all') list = (data.merged || []).filter(item => item.kind === 'money' || item.kind === 'energy');
-      if (currentMode === 'money') list = data.money || [];
-      if (currentMode === 'energy') list = data.energy || [];
-
-      list.sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
+      if (mode === 'all') {
+        list = (Array.isArray(data.merged) ? data.merged : []).filter(item =>
+          item.kind === 'money' || item.kind === 'energy' || (canViewGold && item.kind === 'gold'));
+      } else if (Array.isArray(data[mode])) {
+        list = data[mode].filter(item => item.kind === mode);
+      }
+      list.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
       renderList(list);
-
-    }catch(e){
-      console.error(e);
-      alert('网络或接口异常');
+    } catch (error) {
+      if (sequence !== querySequence) return;
+      console.error(error);
+      clearResults('网络或接口异常，请重试');
     }
   }
 
-  window.addEventListener('DOMContentLoaded', () => {
-    syncModeUI();
+  window.addEventListener('DOMContentLoaded', async () => {
+    const params = new URLSearchParams(window.location.search);
+    const uid = params.get('user_id') || params.get('user_uid') || params.get('uid') || '';
+    const requestedMode = params.get('mode') || 'all';
+    if (/^\d+$/.test(uid)) userIdEl.value = uid;
+    setMode('all');
+    // 权限检查不需要先填写用户 ID；只有后台管理员显示金币选项。
+    try {
+      const res = await fetch(API + '?capabilities=1', { credentials: 'include', cache: 'no-store' });
+      const json = await res.json();
+      if (querySequence === 0 && json.code === 200) setGoldPermission(json.data?.can_view_gold === true);
+      else if (!canViewGold && json.code === 200 && json.data?.can_view_gold === true) setGoldPermission(true);
+    } catch (error) {
+      console.error(error);
+    }
+    if (querySequence === 0 && userIdEl.value.trim()) {
+      if (requestedMode === 'gold' && !canViewGold) {
+        clearResults('无权查看金币流水');
+        return;
+      }
+      setMode(requestedMode);
+      load();
+    }
   });
 </script>
 </body>

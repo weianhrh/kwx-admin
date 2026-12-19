@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../auth/_common.php';
 require_once __DIR__ . '/../lib/venue_scope.php';
+require_once __DIR__ . '/../lib/kwx_recharge_revenue.php';
 require_once __DIR__ . '/../lib/vehicle_deletion.php';
 require_once __DIR__ . '/../promotion/PromotionFeature.php';
 require_once __DIR__ . '/../venue/venue_subtitle_search_scope.php';
@@ -99,16 +100,16 @@ function dashboard_count_pending_images(Database $db, string $token): int
     return $imageCount + $textCount;
 }
 
-$token = (string)($_COOKIE[AUTH_COOKIE] ?? '');
-if ($token === '') {
+$token = $_COOKIE[AUTH_COOKIE] ?? '';
+if (!is_string($token) || $token === '' || strlen($token) > 255) {
     auth_out(1001, '未登录或会话已过期');
 }
 
 $db = new Database();
 if (auth_has_column($db, 'admin_users', 'session_expires')) {
-    $users = $db->query('SELECT * FROM admin_users WHERE session_token = ? AND session_expires > NOW() LIMIT 1', [$token]);
+    $users = $db->query('SELECT * FROM admin_users WHERE session_token = ? AND BINARY session_token = BINARY ? AND session_expires > NOW() LIMIT 1', [$token, $token]);
 } else {
-    $users = $db->query('SELECT * FROM admin_users WHERE session_token = ? LIMIT 1', [$token]);
+    $users = $db->query('SELECT * FROM admin_users WHERE session_token = ? AND BINARY session_token = BINARY ? LIMIT 1', [$token, $token]);
 }
 
 $user = $users[0] ?? null;
@@ -240,12 +241,34 @@ $activeUserCount = dashboard_scalar($db, "
     WHERE last_active_at >= ? AND last_active_at < ?
 ", [$todayStart, $tomorrowStart], 'total', 0);
 
-$totalRecharge = dashboard_scalar($db, "
-    SELECT COALESCE(ROUND(SUM(payer_total), 2), 0) AS total
-    FROM RechargeOrders
-    WHERE status = '支付成功'
-      AND created_at >= ? AND created_at < ?
-", [$todayStart, $tomorrowStart], 'total', '0.00');
+// 工作台平台收益与“最新支付记录”共用同一成功订单和金额口径。
+// 仅平台管理员（1/2）可取得新增的全平台金币收入。加盟商/主播原有场地指标不变。
+$totalRecharge = null;
+$platformRechargeAvailable = false;
+$todayBatteryRechargeRevenue = null;
+$todayGoldRechargeRevenue = null;
+$goldRechargeOrderCount = 0;
+$todayRechargeExcludedCount = 0;
+if (in_array($roleId, [1, 2], true)) {
+    try {
+        // 充值收入按中国业务日划分，不影响其余工作台原有日期统计。
+        $platformDay = new DateTimeImmutable('today', new DateTimeZone('Asia/Shanghai'));
+        $rechargeTotals = kwx_recharge_totals(
+            $db,
+            $platformDay->format('Y-m-d H:i:s'),
+            $platformDay->modify('+1 day')->format('Y-m-d H:i:s')
+        );
+        $totalRecharge = (float)$rechargeTotals['total'];
+        $todayBatteryRechargeRevenue = (float)$rechargeTotals['battery'];
+        $todayGoldRechargeRevenue = (float)$rechargeTotals['gold'];
+        $goldRechargeOrderCount = (int)$rechargeTotals['gold_count'];
+        $todayRechargeExcludedCount = (int)$rechargeTotals['excluded_count'];
+        $platformRechargeAvailable = true;
+    } catch (Throwable $e) {
+        // 收入查询失败不显示 0 或部分金额；其它工作台指标仍可使用。
+        error_log('[dashboard] platform recharge revenue: ' . $e->getMessage());
+    }
+}
 
 $orderConsumption = dashboard_scalar($db, "
     SELECT COALESCE(ROUND(SUM(payment_amount), 2), 0) AS total
@@ -271,44 +294,6 @@ $dollRevenueToday = dashboard_scalar($db, "
       AND TRIM(pays_type) = '余额'
       AND TRIM(note) = '娃娃机抓取扣费'
 ", [$todayStart, $tomorrowStart], 'total', '0.00');
-
-$appleGoldRevenue = dashboard_scalar($db, "
-    SELECT COALESCE(ROUND(SUM(p.price), 2), 0) AS total
-    FROM apple_iap_orders a
-    INNER JOIN iap_gold_products p ON a.product_id = p.product_id
-    WHERE a.order_status = 'success'
-      AND a.verify_status = 1
-      AND COALESCE(a.purchase_date, a.created_at) >= CURDATE()
-      AND COALESCE(a.purchase_date, a.created_at) < CURDATE() + INTERVAL 1 DAY
-", [], 'total', '0.00');
-
-$appleGoldCount = dashboard_scalar($db, "
-    SELECT COUNT(*) AS total
-    FROM apple_iap_orders a
-    INNER JOIN iap_gold_products p ON a.product_id = p.product_id
-    WHERE a.order_status = 'success'
-      AND a.verify_status = 1
-      AND COALESCE(a.purchase_date, a.created_at) >= CURDATE()
-      AND COALESCE(a.purchase_date, a.created_at) < CURDATE() + INTERVAL 1 DAY
-", [], 'total', 0);
-
-$androidGoldRevenue = dashboard_scalar($db, "
-    SELECT COALESCE(ROUND(SUM(CAST(payer_total AS DECIMAL(10,2))), 2), 0) AS total
-    FROM RechargeOrders
-    WHERE order_number LIKE '%GO%'
-      AND status = '支付成功'
-      AND created_at >= CURDATE()
-      AND created_at < CURDATE() + INTERVAL 1 DAY
-", [], 'total', '0.00');
-
-$androidGoldCount = dashboard_scalar($db, "
-    SELECT COUNT(*) AS total
-    FROM RechargeOrders
-    WHERE order_number LIKE '%GO%'
-      AND status = '支付成功'
-      AND created_at >= CURDATE()
-      AND created_at < CURDATE() + INTERVAL 1 DAY
-", [], 'total', 0);
 
 $reportParams = [];
 if (in_array($roleId, [1, 2], true)) {
@@ -431,11 +416,14 @@ auth_out(0, 'ok', [
     'metrics' => [
         'registerCount' => (int)$registerCount,
         'activeUserCount' => (int)$activeUserCount,
-        'totalRecharge' => (float)$totalRecharge,
+        'totalRecharge' => $totalRecharge,
+        'platformRechargeAvailable' => $platformRechargeAvailable,
+        'todayBatteryRechargeRevenue' => $todayBatteryRechargeRevenue,
         'totalUserConsumption' => (float)$totalUserConsumption,
         'dollRevenueToday' => (float)$dollRevenueToday,
-        'todayGoldRechargeRevenue' => (float)$appleGoldRevenue + (float)$androidGoldRevenue,
-        'goldRechargeOrderCount' => (int)$appleGoldCount + (int)$androidGoldCount,
+        'todayGoldRechargeRevenue' => $todayGoldRechargeRevenue,
+        'goldRechargeOrderCount' => $goldRechargeOrderCount,
+        'todayRechargeExcludedCount' => $todayRechargeExcludedCount,
         'franchiseVenueCount' => count($franchiseVenueIds),
         'franchiseTodayRevenue' => (float)$franchiseTodayRevenue,
         'franchiseTodayOrderCount' => (int)$franchiseTodayOrderCount,
