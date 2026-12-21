@@ -7,6 +7,16 @@ require_once __DIR__ . '/_voice_room_bg_review.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
+// 统一审核工作台只跨域读取统计，不开放图文详情或图片地址。
+$countOnly = ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && ($_GET['count_only'] ?? '') === '1';
+if ($countOnly) {
+    header('Vary: Origin', false);
+    if (($_SERVER['HTTP_ORIGIN'] ?? '') === 'https://open.rcwulian.cn') {
+        header('Access-Control-Allow-Origin: https://open.rcwulian.cn');
+        header('Access-Control-Allow-Credentials: true');
+    }
+}
+
 $database = new Database();
 
 $session_token = $_COOKIE['session_token'] ?? null;
@@ -23,6 +33,27 @@ $user = $database->query(
 if (!$user || !in_array((int)$user[0]['role_id'], [1, 2], true)) {
     echo json_encode(['code' => 1002, 'msg' => '权限不足'], JSON_UNESCAPED_UNICODE);
     exit;
+}
+
+// 统计分支沿用管理员角色，并使用已有的语音背景审核会话校验。
+$voiceReviewUser = null;
+$pendingKeys = [];
+if ($countOnly) {
+    try {
+        $voiceReviewUser = kwx_voice_bg_user($database, $session_token);
+        if (!$voiceReviewUser || !in_array((int)($voiceReviewUser['role_id'] ?? 0), [1, 2], true)) {
+            auth_out(1001, '未登录或会话已过期');
+        }
+    } catch (Throwable $e) {
+        error_log('getPendingImages count-only auth: ' . $e->getMessage());
+        auth_out(1500, '待审核统计暂不可用');
+    }
+}
+
+// 每条待审核记录的会话内稳定标识：用于发现数量不变但有新审核记录的情况。
+// HMAC 不返回数据库主键、Redis 键、记录内容等原始数据。
+function pendingReminderKey($type, $identity, $sessionToken) {
+    return hash_hmac('sha256', $type . ':' . $identity, $sessionToken);
 }
 
 /**
@@ -76,6 +107,9 @@ $sql = "
 ";
 
 $rows = $database->query($sql, []);
+if ($countOnly && !is_array($rows)) {
+    auth_out(1500, '待审核统计暂不可用');
+}
 
 $results = [];
 $pendingDirectoryInfo = kwxPendingImageDirectoryInfo();
@@ -89,6 +123,9 @@ if ($rows) {
         $rawUrl = $row['image_url'] ?? '';
         $fileCheck = checkLocalPendingImage($rawUrl, $pendingDirectory, $realPendingDirectory);
         if (!$fileCheck['exists']) {
+            if ($countOnly && in_array($fileCheck['reason'], ['pending_directory_unavailable', 'file_unreadable'], true)) {
+                auth_out(1500, '待审核图片暂不可读取');
+            }
             $skippedCount++;
             // 每次请求最多记录 50 条明细；不记录会话或完整远程 URL。
             if (count($skippedDetails) < 50) {
@@ -100,6 +137,10 @@ if ($rows) {
                 ];
             }
             continue;
+        }
+
+        if ($countOnly) {
+            $pendingKeys[] = pendingReminderKey('image', (string)$row['review_id'] . ':' . (string)$row['uploaded_at'], $session_token);
         }
 
         $results[] = [
@@ -142,10 +183,17 @@ if ($skippedCount > 0) {
 
 $voiceCountForLegacyReminders = 0;
 try {
-    $voiceReviewUser = kwx_voice_bg_user($database, $session_token);
+    if (!$countOnly) {
+        $voiceReviewUser = kwx_voice_bg_user($database, $session_token);
+    }
     if ($voiceReviewUser && kwx_voice_bg_can_direct($voiceReviewUser)) {
         $voiceReviews = (new KwXVoiceRoomBgReviewStore())->listPending();
-        if (($_GET['include_voice_backgrounds'] ?? '') !== '1') {
+        if ($countOnly) {
+            foreach ($voiceReviews as $review) {
+                $pendingKeys[] = pendingReminderKey('voice', (string)$review['review_id'], $session_token);
+            }
+            $voiceCountForLegacyReminders = count($voiceReviews);
+        } elseif (($_GET['include_voice_backgrounds'] ?? '') !== '1') {
             // 旧版审核页面只会处理场地头像，背景图只计入待审核提醒。
             $voiceCountForLegacyReminders = count($voiceReviews);
         } elseif ($voiceReviews) {
@@ -175,6 +223,9 @@ try {
     }
 } catch (Throwable $e) {
     error_log('getPendingImages voice room backgrounds: ' . $e->getMessage());
+    if ($countOnly) {
+        auth_out(1500, '待审核统计暂不可用');
+    }
 }
 
 /**
@@ -186,45 +237,74 @@ $deviceCount = 0;
 
 try {
     $redis = new RedisHelper();
-    $redis->connect();
-    $redis->selectDb(3);
-
-    $reflection = new ReflectionClass($redis);
-    $property = $reflection->getProperty('redis');
-    $property->setAccessible(true);
-    $nativeRedis = $property->getValue($redis);
+    if ($countOnly) {
+        $redis->connect('127.0.0.1', 6379, 2);
+        $nativeRedis = $redis->getNative();
+        if (!$nativeRedis->select(3)) {
+            throw new RuntimeException('不能选择图文审核 Redis DB');
+        }
+    } else {
+        $redis->connect();
+        $redis->selectDb(3);
+        $reflection = new ReflectionClass($redis);
+        $property = $reflection->getProperty('redis');
+        $property->setAccessible(true);
+        $nativeRedis = $property->getValue($redis);
+    }
 
     // 场地名称
     $nameKeys = $nativeRedis->sMembers('venue_name_audit_pool');
+    if ($countOnly && !is_array($nameKeys)) {
+        throw new RuntimeException('读取图文审核 Redis 队列失败');
+    }
     foreach ($nameKeys as $key) {
         $data = $redis->get($key);
         $json = json_decode($data, true);
         if ($json && ($json['status'] ?? '') === 'pending') {
             $nameCount++;
+            if ($countOnly) {
+                $pendingKeys[] = pendingReminderKey('name', (string)$key . ':' . (string)$data, $session_token);
+            }
         }
     }
 
     // 场地描述
     $descKeys = $nativeRedis->sMembers('venue_description_audit_pool');
+    if ($countOnly && !is_array($descKeys)) {
+        throw new RuntimeException('读取图文审核 Redis 队列失败');
+    }
     foreach ($descKeys as $key) {
         $data = $redis->get($key);
         $json = json_decode($data, true);
         if ($json && ($json['status'] ?? '') === 'pending') {
             $descCount++;
+            if ($countOnly) {
+                $pendingKeys[] = pendingReminderKey('description', (string)$key . ':' . (string)$data, $session_token);
+            }
         }
     }
 
     // 设备名称 / 分享名称
     $deviceKeys = $nativeRedis->sMembers('vehicle_name_audit_pool');
+    if ($countOnly && !is_array($deviceKeys)) {
+        throw new RuntimeException('读取图文审核 Redis 队列失败');
+    }
     foreach ($deviceKeys as $key) {
         $data = $redis->get($key);
         $json = json_decode($data, true);
         if ($json && ($json['status'] ?? '') === 'pending') {
             $deviceCount++;
+            if ($countOnly) {
+                $pendingKeys[] = pendingReminderKey('device', (string)$key . ':' . (string)$data, $session_token);
+            }
         }
     }
 
 } catch (Throwable $e) {
+    if ($countOnly) {
+        error_log('getPendingImages count-only text reviews: ' . $e->getMessage());
+        auth_out(1500, '待审核统计暂不可用');
+    }
     // Redis 出问题时，不影响图片审核列表
     $nameCount = 0;
     $descCount = 0;
@@ -232,6 +312,18 @@ try {
 }
 
 $total = $nameCount + $descCount + $deviceCount;
+
+if ($countOnly) {
+    sort($pendingKeys, SORT_STRING);
+    echo json_encode([
+        'code' => 0,
+        'msg' => '获取成功',
+        'count' => count($results) + $voiceCountForLegacyReminders + $total,
+        'keys' => $pendingKeys,
+        'data' => []
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 echo json_encode([
     'code' => 0,

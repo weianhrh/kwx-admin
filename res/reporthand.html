@@ -866,6 +866,13 @@
             `;
         }
 
+        // 仅通知上层统一审核工作台重新统计，不向外发送举报记录。
+        function notifyReviewReportCountRefresh() {
+            if (window.parent !== window) {
+                window.parent.postMessage({ type: 'review-report-count-refresh' }, 'https://open.rcwulian.cn');
+            }
+        }
+
         function loadComplaintRecords() {
             const url = withVenueParam('/api/operat/ReporthandV2.php');
             fetch(url)
@@ -875,6 +882,9 @@
                         displayComplaintRecords(data.data);
                     } else {
                         document.getElementById('complaint-records').innerHTML = '<p style="text-align:center;">暂无投诉记录</p>';
+                    }
+                    if (data.code === 0 || data.code === 1004) {
+                        notifyReviewReportCountRefresh();
                     }
                 })
                 .catch(error => {

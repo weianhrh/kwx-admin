@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>房间在线人数</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:22px;background:#f4f7f7;color:#1f2933;font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+header,nav,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:21px;margin:0 0 4px}
+.total{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:600}
+#total{font-size:28px;color:#08706e;font-variant-numeric:tabular-nums}
+small,footer,#summary{color:#667085;font-size:13px}
+nav{margin:20px 0 12px;justify-content:flex-start}
+input,select,button{border:1px solid #ccdada;background:white;color:inherit;font:inherit;border-radius:6px;padding:8px 12px;min-width:0}
+input[type=search]{width:min(100%,355px)}
+input[type=checkbox]{accent-color:#08706e;vertical-align:middle}
+button{background:#087b78;color:white;border-color:#087b78;cursor:pointer}
+button:hover{background:#05625f}
+button:disabled{opacity:.6;cursor:wait}
+table{width:100%;border-spacing:0;table-layout:fixed;background:white;border:1px solid #dbe5e4;border-radius:8px}
+td,th{padding:13px 14px;text-align:left;overflow-wrap:anywhere;border-bottom:1px solid #e6eded}
+th{color:#536373;background:#f9fbfb;font-weight:500}
+th:first-child{width:23%}
+th:nth-child(3){width:12%}
+td:last-child,th:last-child{text-align:right}
+tr:last-child td{border:0}
+tr:hover td{background:#f8fcfc}
+small{display:block;overflow-wrap:anywhere}
+b{font-size:18px;font-variant-numeric:tabular-nums;color:#08706e}
+.busy,.error{color:#a35208}
+.idle{color:#667085}
+tr.alert td{background:#fff2f1}
+tr.alert:hover td{background:#ffe9e7}
+.alert td:last-child,.alert b,#alerts{color:#b42318;font-weight:600}
+.alert small{color:#70261e;font-weight:500}
+#alerts:not(:empty){padding:5px 10px;background:#ffe9e7;border-radius:5px}
+@media(max-width:800px){tr.alert{border-color:#f6aca6;background:#fff2f1}}
+#notice:not(:empty){background:white;padding:18px;margin-bottom:12px;border-radius:6px}
+footer{margin-top:14px}
+@media(max-width:800px){
+ body{padding:14px}
+ nav{gap:8px}
+ input[type=search]{width:100%}
+ select{flex:1}
+ #venue{flex:0 0 100%;max-width:100%}
+ table,tbody{display:block;background:none;border:0}
+ thead{display:none}
+ tr{display:grid;background:white;border:1px solid #dbe5e4;border-radius:8px;margin-bottom:10px;padding:9px 14px}
+ td{display:grid;grid-template-columns:88px minmax(0,1fr);padding:6px 0;border:0;text-align:right}
+ td:before{content:attr(data-label);color:#667085;text-align:left;grid-row:1/3}
+ td:first-child{border-bottom:1px solid #edf1f1;margin-bottom:4px;font-weight:600}
+ td:last-child{align-items:center}
+}
+.kick{display:block;margin:6px 0 0 auto;padding:6px 10px;background:#b42318;white-space:nowrap;font-size:13px}
+.kick:hover{background:#921c13}
+@media(max-width:800px){.kick{grid-column:2}}
+#venue{width:240px;text-overflow:ellipsis}
+</style>
+</head>
+<body>
+<header>
+ <div><h1>房间在线人数</h1><div id="summary"></div></div>
+ <div class="total" aria-live="polite"><span id="scope">总在线人数</span> <strong id="total">—</strong> 人 <small class="error" id="partial"></small></div>
+ <div class="actions"><label><input type="checkbox" id="auto" checked> 每 30 秒刷新</label>
+ <button id="refresh">刷新</button></div>
+</header>
+<nav>
+ <select id="venue" aria-label="场地筛选" hidden><option value="">全部场地</option></select>
+ <input id="search" type="search" aria-label="搜索设备、场地、摄像头或房间" placeholder="设备名称、序列号、场地、摄像头或房间 ID">
+ <select id="filter" aria-label="人数筛选"><option value="all">全部状态</option><option value="alert">无单预警</option><option value="active">有人在线</option><option value="empty">零人房间</option><option value="error">数据异常</option></select>
+ <select id="sort" aria-label="人数排序"><option value="-1">人数从高到低</option><option value="1">人数从低到高</option></select>
+ <span id="matches"></span>
+ <span id="alerts" role="status"></span>
+</nav>
+<div id="notice" role="status"></div>
+<table>
+ <thead><tr><th>设备 / 序列号</th><th>场地</th><th>状态</th><th>摄像头 ID</th><th>房间 ID</th><th>在线人数</th><th>订单核查</th></tr></thead>
+ <tbody></tbody>
+</table>
+<footer>每个房间扣除 1 个摄像头席位，最低为 0。总数按应用和房间去重汇总，同一用户进入多个房间会分别计数。</footer>
+<script>
+const el = id => document.getElementById(id);
+const labels = Array.from(document.querySelectorAll('th'), th => th.textContent);
+const body = document.querySelector('tbody');
+let snapshot;
+let kicking = false;
+async function kick(r){
+  if (kicking || el('refresh').disabled) return;
+  kicking = true;
+  render();
+  el('notice').textContent = '正在复核房间成员和消费订单…';
+  let message = '';
+  let submitted = false;
+  try {
+    const {app,room,sn,camera} = r;
+    async function request(action,viewerUid){
+      const response = await fetch('../api/device/room_counts.php',{
+        method:'POST', headers:{'Content-Type':'application/json','X-Room-Action':action},
+        body:JSON.stringify({app,room,sn,camera,viewerUid})
+      });
+      return response.json();
+    }
+    const result = r.order === 'unknown' ? await request('preview') : {code:0,data:r};
+    if (result.code !== 0) {
+      message = '房间 '+room+' · '+result.msg;
+      alert(message);
+    } else {
+      const {viewerUid,nickname,matched} = result.data;
+      const warning = matched === false ? '未匹配到平台账号，无法核对该用户的个人订单。\n' : '';
+      if (viewerUid && confirm(warning+'确认将 '+(nickname || '该用户')+'（ZEGO ID '+viewerUid+'）踢出房间 '+room+'？\n设备：'+sn+'\n该用户当前的音视频连接将中断。')) {
+        submitted = true;
+        message = '房间 '+room+' · '+(await request('kick',viewerUid)).msg;
+      }
+    }
+  } catch(e) {
+    message = submitted ? '踢出结果未确认，请核对房间状态' : '用户复核失败，未执行踢出';
+  }
+  kicking = false;
+  await refresh();
+  el('notice').textContent = [message,el('notice').textContent].filter(Boolean).join(' · ');
+}
+function updateVenues(venues){
+  const select = el('venue');
+  const previous = select.value;
+  select.options.length = 1;
+  for (const venue of venues) {
+    select.add(new Option((venue.name || '未命名场地')+' · #'+venue.id,venue.id));
+  }
+  select.hidden = !venues.length;
+  select.value = venues.some(v=>v.id === previous) ? previous : '';
+}
+function venueSummary(data,id){
+  const rows = id ? data.rows.filter(r=>r.venueId === id) : data.rows;
+  const rooms = new Set();
+  const counts = new Map();
+  let partial = false;
+  for (const row of rows) {
+    const key = row.app+'/'+row.room;
+    if (row.room) rooms.add(key);
+    if (row.error || row.count == null) partial = true;
+    else counts.set(key,row.count);
+  }
+  const total = partial && !counts.size ? null : Array.from(counts.values()).reduce((a,b)=>a+b,0);
+  return {rows, rooms:rooms.size, devices:id ? rows.filter(r=>r.side==='前置').length : data.devices,
+    total:id ? total : data.totalOnline, partial:id ? partial : data.partial};
+}
+function render(){
+  if (!snapshot) return;
+  const venueId = el('venue').value;
+  const view = venueSummary(snapshot,venueId);
+  el('scope').textContent = venueId ? '当前场地在线人数' : snapshot.platform ? '平台总在线人数' : '名下场地在线人数';
+  const alerts = view.rows.filter(r => r.order === 'missing').length;
+  el('alerts').textContent = alerts ? '无单预警 '+alerts+' 条' : '';
+  el('total').textContent = view.total == null ? '—' : view.total.toLocaleString('zh-CN');
+  el('partial').textContent = view.partial ? '部分数据缺失' : '';
+  el('summary').textContent = view.devices+' 台设备 · '+view.rooms+' 个房间 · '+snapshot.time+' 更新';
+  const key = el('search').value.trim().toLowerCase();
+  const filter = el('filter').value;
+  const order = Number(el('sort').value);
+  const rows = view.rows.filter(r => {
+    const type = r.error ? 'error' : r.count === 0 ? 'empty' : 'active';
+    return (filter === 'all' || filter === type || (filter === 'alert' && r.order === 'missing') ||
+      (filter === 'error' && r.order === 'unknown')) &&
+      [r.name,r.sn,r.venue,r.camera,r.room,r.nickname].join(' ').toLowerCase().includes(key);
+  }).sort((a,b) => Number(!!a.error)-Number(!!b.error) || order*(a.count-b.count));
+  el('matches').textContent = rows.length ? '共 '+rows.length+' 条' : view.rows.length ? '没有匹配记录' : '暂无在线设备';
+  body.textContent = '';
+  for (const r of rows) {
+    const tr = body.insertRow();
+    function cell(value, extra){
+      const td = tr.insertCell();
+      td.dataset.label = labels[td.cellIndex];
+      td.textContent = value || '—';
+      if (extra) td.appendChild(document.createElement('small')).textContent = extra;
+      return td;
+    }
+    cell(r.name,r.sn);
+    cell(r.venue);
+    cell(r.status).className = r.status === '占有' ? 'busy' : '';
+    cell(r.camera,r.camera && r.side);
+    cell(r.room);
+    if (r.error) cell(r.error).className = 'error';
+    else {
+      const num = cell(' ').appendChild(document.createElement('b'));
+      num.textContent = r.count;
+      if (!r.count) num.className = 'idle';
+    }
+    if (r.order === 'missing' || r.order === 'unknown') {
+      const unknown = r.order === 'unknown';
+      if (!unknown) tr.className = 'alert';
+      const td = unknown ? cell('核查失败', r.reason) : cell('无单预警', r.nickname ? '昵称：'+r.nickname : '昵称暂未确认');
+      if (unknown) td.className = 'error';
+      if (unknown || r.viewerUid) {
+        const btn = td.appendChild(document.createElement('button'));
+        btn.className = 'kick';
+        btn.disabled = kicking;
+        btn.textContent = '踢出用户';
+        btn.onclick = () => kick(r);
+      }
+    } else if (r.order === 'active') cell('消费中');
+    else cell('—');
+  }
+}
+async function refresh(){
+  const button = el('refresh');
+  if (button.disabled || kicking) return;
+  button.disabled = true;
+  el('notice').textContent = snapshot ? '' : '正在查询房间人数…';
+  try {
+    const response = await fetch('../api/device/room_counts.php',{cache:'no-store'});
+    const result = await response.json();
+    if (result.code !== 0) {
+      if ([1001,1003].includes(result.code)) {
+        snapshot = null;
+        updateVenues([]);
+        el('total').textContent = '—';
+        el('partial').textContent = '';
+        el('alerts').textContent = '';
+        body.textContent = el('summary').textContent = el('matches').textContent = '';
+        el('auto').checked = false;
+      }
+      throw new Error(result.msg);
+    }
+    snapshot = result.data;
+    updateVenues(snapshot.venues || []);
+    el('notice').textContent = '';
+  } catch(e) {
+    el('notice').textContent = (e.constructor === Error ? e.message : '加载失败，请稍后刷新') +
+      (snapshot ? '，当前显示上次数据' : '');
+  } finally { button.disabled = false; render(); }
+}
+el('venue').onchange = el('search').oninput = el('sort').onchange = el('filter').onchange = render;
+el('refresh').onclick = refresh;
+setInterval(()=>{ if (!document.hidden && el('auto').checked) refresh(); },30000);
+refresh();
+</script>
+</body>
+</html>

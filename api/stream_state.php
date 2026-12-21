@@ -8,18 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { exit; }
 $isTest = false; // 测试环境改 true
 
 // 按顺序查询：酷玩星在线后立即返回；离线或查不到时再查询 RC 物联。
-$zegoApps = [
-    [
-        'name' => '酷玩星',
-        'app_id' => 1847604878,
-        'server_secret' => '70e538efe46bc3450b9ba7759b47f936',
-    ],
-    [
-        'name' => 'RC物联',
-        'app_id' => 141962251,
-        'server_secret' => '5bfaa3399946c98cc6792dd19f9a08ec',
-    ],
-];
+$zegoApps = require __DIR__ . '/lib/zego_apps.php';
 
 function json_out($arr, $httpCode = 200) {
     http_response_code($httpCode);

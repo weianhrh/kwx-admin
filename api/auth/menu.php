@@ -60,6 +60,9 @@ function menu_admin_tree(int $roleId): array
         menu_leaf(27, 9001, 'Faultapproval', '故障审批', '/iframe/link/Faultapproval', '', 4),
         menu_leaf(72, 9001, 'device_information', '摄像管理', '/iframe/link/device_information', 'layui-icon-circle-dot', 5),
         menu_leaf(90011, 9001, 'device-wifi-whitelist', '改网白名单', '/iframe/link/device_wifi_whitelist', 'tools', 6),
+        ...(in_array($roleId, [1, 2], true) ? [
+            menu_leaf(90012, 9001, 'room-users', '房间在线人数', '/iframe/link/room_counts', 'user', 7),
+        ] : []),
     ], 1);
 
     $baseMenu[] = menu_group(9002, 'venue', '场地管理', 'venue', [
@@ -159,6 +162,9 @@ function menu_franchise_tree(int $roleId, bool $showVenueSearch, bool $showPromo
     $baseMenu[] = menu_group(9302, 'franchise-device', '设备管理', 'device', [
         menu_leaf(9321, 9302, 'franchise-devices', '设备管理', '/iframe/link/vehicleslite', 'device', 10),
         menu_leaf(9322, 9302, 'franchise-device-lock', '挂车占有', '/iframe/link/fill_energy', 'tools', 20),
+        ...($roleId === 3 ? [
+            menu_leaf(9323, 9302, 'room-users', '房间在线人数', '/iframe/link/room_counts', 'user', 30),
+        ] : []),
     ], 2);
 
     $venueMenus = [

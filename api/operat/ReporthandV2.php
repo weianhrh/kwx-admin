@@ -4,6 +4,17 @@ require_once '../lib/venue_scope.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
+// 审核工作台只跨域读取数量，不开放原投诉列表或处理接口。
+$countOnly = ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && ($_GET['count_only'] ?? '') === '1';
+if ($countOnly) {
+    header('Cache-Control: no-store');
+    header('Vary: Origin', false);
+    if (($_SERVER['HTTP_ORIGIN'] ?? '') === 'https://open.rcwulian.cn') {
+        header('Access-Control-Allow-Origin: https://open.rcwulian.cn');
+        header('Access-Control-Allow-Credentials: true');
+    }
+}
+
 $database = new Database();
 $connection = $database->getConnection();
 
@@ -86,6 +97,57 @@ function normalize_device_report_row($row)
     $row['reporter_uid'] = $row['reporter_uid'] ?? '';
     $row['reporter_name'] = $row['reporter_name'] ?? '';
     return $row;
+}
+
+// ------------------------------
+// 统一审核工作台：只返回待处理数量
+// ------------------------------
+if ($countOnly) {
+    if (!is_admin_role($role_id)) {
+        json_out(1008, '无权查看投诉数量');
+    }
+
+    try {
+        // 与原列表保持一致：设备举报须关联设备，语音房举报包括房间与弹幕举报。
+        // “未处理”及“处理中”均计入待处理数量，不返回投诉内容。
+        $deviceWhere = "r.status IN ('未处理', '处理中')";
+        $voiceWhere = "vr.status IN ('未处理', '处理中')";
+        $params = [];
+        if ($requested_venue_id > 0) {
+            $deviceWhere .= " AND v.bind_site = ?";
+            $voiceWhere .= " AND vr.report_type = 0 AND CAST(vr.handler_uid AS UNSIGNED) = ?";
+            $params = [(string)$requested_venue_id, (string)$requested_venue_id];
+        }
+
+        $rows = $database->query("
+            SELECT
+                (SELECT COUNT(*)
+                 FROM Reports r
+                 JOIN vehicles v ON r.device_id = v.serial_number
+                 LEFT JOIN venues bv ON bv.id = v.bind_site
+                 WHERE $deviceWhere) +
+                (SELECT COUNT(*)
+                 FROM voice_reports vr
+                 LEFT JOIN venues vv ON vr.report_type = 0 AND CAST(vr.handler_uid AS UNSIGNED) = vv.id
+                 LEFT JOIN users ru ON CAST(vr.reporter_uid AS UNSIGNED) = ru.uid
+                 LEFT JOIN users uu ON vr.report_type = 1 AND CAST(vr.handler_uid AS UNSIGNED) = uu.uid
+                 WHERE $voiceWhere) AS pending_count
+        ", $params);
+        if (!is_array($rows) || !isset($rows[0]['pending_count'])) {
+            throw new RuntimeException('投诉数量查询失败');
+        }
+
+        echo json_encode([
+            'code' => 0,
+            'msg' => '获取待处理投诉数量成功',
+            'count' => (int)$rows[0]['pending_count'],
+            'data' => []
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    } catch (Throwable $e) {
+        error_log('Report count error: ' . $e->getMessage());
+        json_out(1003, '数据库错误，请稍后重试');
+    }
 }
 
 // ------------------------------

@@ -788,11 +788,12 @@ function checkPendingImages() {
         });
 }
 
-// 首次加载就执行一次
-checkPendingImages();
-
-// 每隔30秒轮询一次
-setInterval(checkPendingImages, 30000);
+// 统一审核工作台的 KWX 右侧提示由父页面负责，避免原生 confirm 阻塞整页。
+// 独立打开 KWX 巡查页面时，保持原来的提醒和轮询。
+if (!(window.location.hostname === 'audit-kwx.rcwulian.cn' && window.parent !== window)) {
+    checkPendingImages();
+    setInterval(checkPendingImages, 30000);
+}
 </script>
 <script>
 let reportAlertShown = false;
@@ -870,6 +871,19 @@ setTimeout(() => {
   let reviewPrompt = null;
   let completedReviewKey = '';
   let reviewStatusTimer;
+
+  // 通知统一审核工作台右侧签到遮罩状态，图文提醒让位于限时签到。
+  // 仅在审核代理的 iframe 内启用，不改变原签到逻辑。
+  if (IS_RC_REVIEW_PROXY && window.parent !== window && reviewDialog) {
+    const notifyCheckinVisibility = () => {
+      notifyRcReviewWorkbench({ type: 'review-checkin-visibility', open: !reviewDialog.hidden });
+    };
+    new MutationObserver(notifyCheckinVisibility).observe(reviewDialog, {
+      attributes: true,
+      attributeFilter: ['hidden']
+    });
+    notifyCheckinVisibility();
+  }
 
   function sendCheckin(info, isMakeup = false) {
     const body = new URLSearchParams();
