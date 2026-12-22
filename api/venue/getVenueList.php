@@ -63,6 +63,12 @@ if (in_array((int)$role_id, [1, 2, 3], true)
     && venue_scope_has_column($database, 'venues', 'energy_gift_ratio')) {
     $venueFields .= ', energy_gift_ratio';
 }
+// 语音房礼物入口设置暂仅平台管理员可查看。
+if (in_array((int)$role_id, [1, 2], true)
+    && (int)($current_user['ratio_session_valid'] ?? 0) === 1
+    && venue_scope_has_column($database, 'venues', 'show_voice_gift')) {
+    $venueFields .= ', show_voice_gift';
+}
 $where = [];
 
 if (venue_scope_is_platform_admin($current_user)) {

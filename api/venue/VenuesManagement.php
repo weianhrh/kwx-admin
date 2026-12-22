@@ -3,6 +3,7 @@
 require_once '../Database.php';  
 require_once '../lib/venue_scope.php';
 require_once __DIR__ . '/_venue_code_uniqueness.php';
+require_once __DIR__ . '/../lib/voice_room_admin.php';
  
 // 创建数据库连接 
 $database = new Database(); 
@@ -166,48 +167,28 @@ function removeVenueFromUserVenueListCaches($venueId)
 
         $redis->select(0);
 
-        $pattern = 'venue_info:list:v2:uid:*';
-        $keys = $redis->keys($pattern);
-
-        if (!is_array($keys)) {
-            $keys = [];
-        }
-
-        foreach ($keys as $key) {
-            $result['checked_keys']++;
-
-            $raw = $redis->get($key);
-            if ($raw === false || $raw === '') {
-                continue;
-            }
-
-            $json = json_decode($raw, true);
-            if (!is_array($json) || !isset($json['data']) || !is_array($json['data'])) {
-                continue;
-            }
-
-            $oldCount = count($json['data']);
-
-            $json['data'] = array_values(array_filter($json['data'], function ($item) use ($venueId) {
-                return intval($item['id'] ?? 0) !== $venueId;
-            }));
-
-            $newCount = count($json['data']);
-            $removed = $oldCount - $newCount;
-
-            if ($removed > 0) {
-                $ttl = $redis->ttl($key);
-                $newRaw = json_encode($json, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-
-                if ($ttl > 0) {
-                    $redis->setex($key, $ttl, $newRaw);
-                } else {
-                    $redis->set($key, $newRaw);
+        // KWX 当前APP使用 v3；兼容仍使用 v2 的旧版客户端。
+        foreach (['venue_info:list:v2:uid:*', 'venue_info:list:v3:uid:*'] as $pattern) {
+            $iterator = null;
+            do {
+                $keys = $redis->scan($iterator, $pattern, 200);
+                foreach (is_array($keys) ? $keys : [] as $key) {
+                    $result['checked_keys']++;
+                    $raw = $redis->get($key);
+                    $json = is_string($raw) ? json_decode($raw, true) : null;
+                    if (!is_array($json) || !isset($json['data']) || !is_array($json['data'])) {
+                        continue;
+                    }
+                    foreach ($json['data'] as $item) {
+                        if ((int)($item['id'] ?? 0) === $venueId) {
+                            // 删除该列表缓存，让APP重新查询；不覆盖并发刷新后的列表。
+                            $result['changed_keys'] += (int)$redis->del($key);
+                            $result['removed_items']++;
+                            break;
+                        }
+                    }
                 }
-
-                $result['changed_keys']++;
-                $result['removed_items'] += $removed;
-            }
+            } while ($iterator !== null && (int)$iterator !== 0);
         }
 
         $redis->close();
@@ -607,6 +588,8 @@ elseif ($action === 'set_live_stream_flag') {
                     live_review_priority = 0,
                     last_live_cleared_at = NULL
                 WHERE id = ?
+                  AND anchor_live_enabled = 1
+                  AND COALESCE(is_voice_room_banned, 0) = 0
                 LIMIT 1";
         $ok = $database->query($sql, [$venue_id], true);
     } else {
@@ -627,7 +610,7 @@ elseif ($action === 'set_live_stream_flag') {
             'msg' => $is_live === 1 ? '已标记为直播推荐位' : '已取消直播推荐位'
         ], JSON_UNESCAPED_UNICODE);
     } else {
-        echo json_encode(['code' => 3, 'msg' => '更新失败'], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['code' => 3, 'msg' => '更新失败；请检查场地是否存在或语音房开播是否受限'], JSON_UNESCAPED_UNICODE);
     }
 
     exit;
@@ -757,201 +740,11 @@ elseif ($action === 'set_voice_room_scene_type') {
 
     exit;
 }
-elseif ($action === 'set_voice_room_ban') {
-
-    $venue_id = intval($_POST['venue_id'] ?? 0);
-    $ban_duration = intval($_POST['ban_duration'] ?? 0);
-    $ban_reason = trim($_POST['ban_reason'] ?? '');
-
-    if ($venue_id <= 0) {
-        echo json_encode(['code' => 1, 'msg' => '场地ID无效'], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-
-    if ($ban_duration <= 0) {
-        echo json_encode(['code' => 2, 'msg' => '请选择封禁时长'], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-
-    if ($ban_reason === '') {
-        $ban_reason = '直播内容存在违规，已关闭语音房功能';
-    }
-
-    $operator = intval($user['uid'] ?? 0);
-
-    $conn = $database->getConnection();
-    $conn->begin_transaction();
-
-    try {
-        // 1. 查询场地和房间号
-        $stmt = $conn->prepare("
-            SELECT id, venue_name, venue_room_id, is_voice_room_banned
-            FROM venues
-            WHERE id = ?
-            LIMIT 1
-        ");
-        $stmt->bind_param('i', $venue_id);
-        $stmt->execute();
-        $venue = $stmt->get_result()->fetch_assoc();
-
-        if (!$venue) {
-            throw new Exception('场地不存在');
-        }
-
-        // 2. 防止重复封禁
-        $stmt = $conn->prepare("
-            SELECT id
-            FROM voice_room_ban_records
-            WHERE venue_id = ?
-              AND status = 1
-            ORDER BY id DESC
-            LIMIT 1
-        ");
-        $stmt->bind_param('i', $venue_id);
-        $stmt->execute();
-        $activeBan = $stmt->get_result()->fetch_assoc();
-
-        if ($activeBan) {
-            throw new Exception('该语音房已处于封禁中');
-        }
-
-        // 3. 更新 venues 封禁状态
-        $stmt = $conn->prepare("
-            UPDATE venues
-            SET is_voice_room_banned = 1
-            WHERE id = ?
-            LIMIT 1
-        ");
-        $stmt->bind_param('i', $venue_id);
-        $stmt->execute();
-
-        // 4. 写入封禁记录
-        $sql = "
-            INSERT INTO voice_room_ban_records
-                (venue_id, ban_duration, ban_start_time, ban_end_time, status, operator, ban_reason)
-            VALUES
-                (?, ?, NOW(), DATE_ADD(NOW(), INTERVAL {$ban_duration} SECOND), 1, ?, ?)
-        ";
-        $stmt = $conn->prepare($sql);
-        $stmt->bind_param('iiis', $venue_id, $ban_duration, $operator, $ban_reason);
-        $stmt->execute();
-
-        $recordId = $conn->insert_id;
-
-        $conn->commit();
-        $cacheResult = removeVenueFromUserVenueListCaches($venue_id);
-        // 5. 提交成功后再发 ZEGO 自定义信令
-        $roomId = trim((string)($venue['venue_room_id'] ?? ''));
-        $sendResult = null;
-
-        if ($roomId !== '') {
-            $sendUrl = 'https://open.kwxapp.cn/api/devMgr/send_voice_room_ban_message.php';
-
-            $payload = json_encode([
-                'room_id' => $roomId,
-                'ban_reason' => $ban_reason,
-                'from_user_id' => 'server_bot_1'
-            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-
-            $ch = curl_init();
-            curl_setopt_array($ch, [
-                CURLOPT_URL => $sendUrl,
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_POST => true,
-                CURLOPT_POSTFIELDS => $payload,
-                CURLOPT_TIMEOUT => 8,
-                CURLOPT_HTTPHEADER => [
-                    'Content-Type: application/json'
-                ],
-            ]);
-
-            $sendRaw = curl_exec($ch);
-            $sendErr = curl_error($ch);
-            curl_close($ch);
-
-            $sendResult = [
-                'raw' => $sendRaw,
-                'error' => $sendErr
-            ];
-        }
-
-        echo json_encode([
-            'code' => 0,
-            'msg' => '语音房已封禁',
-            'data' => [
-                'record_id' => $recordId,
-                'venue_id' => $venue_id,
-                'room_id' => $roomId,
-                'ban_duration' => $ban_duration,
-                'ban_reason' => $ban_reason,
-                'send_result' => $sendResult,
-                'cache_result' => $cacheResult,
-            ]
-        ], JSON_UNESCAPED_UNICODE);
-
-    } catch (Exception $e) {
-        $conn->rollback();
-
-        echo json_encode([
-            'code' => 500,
-            'msg' => $e->getMessage()
-        ], JSON_UNESCAPED_UNICODE);
-    }
-
+elseif (in_array($action, ['set_anchor_live_enabled', 'set_voice_room_ban', 'set_voice_room_unban'], true)) {
+    echo json_encode(kwxVoiceRoomAdminAction($database, $user, $action, $_POST), JSON_UNESCAPED_UNICODE);
     exit;
 }
-elseif ($action === 'set_voice_room_unban') {
 
-    $venue_id = intval($_POST['venue_id'] ?? 0);
-
-    if ($venue_id <= 0) {
-        echo json_encode(['code' => 1, 'msg' => '场地ID无效'], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-
-    $conn = $database->getConnection();
-    $conn->begin_transaction();
-
-    try {
-        // 1. 结束当前进行中的语音房封禁记录
-        $stmt = $conn->prepare("
-            UPDATE voice_room_ban_records
-            SET status = 2,
-                ban_end_time = NOW()
-            WHERE venue_id = ?
-              AND status = 1
-        ");
-        $stmt->bind_param('i', $venue_id);
-        $stmt->execute();
-
-        // 2. 恢复 venues 状态
-        $stmt = $conn->prepare("
-            UPDATE venues
-            SET is_voice_room_banned = 0
-            WHERE id = ?
-            LIMIT 1
-        ");
-        $stmt->bind_param('i', $venue_id);
-        $stmt->execute();
-
-        $conn->commit();
-
-        echo json_encode([
-            'code' => 0,
-            'msg' => '语音房已解除封禁'
-        ], JSON_UNESCAPED_UNICODE);
-
-    } catch (Exception $e) {
-        $conn->rollback();
-
-        echo json_encode([
-            'code' => 500,
-            'msg' => $e->getMessage()
-        ], JSON_UNESCAPED_UNICODE);
-    }
-
-    exit;
-}
 elseif ($action === 'set_venue_level') {
 
     $venue_id = intval($_POST['venue_id'] ?? 0);
@@ -1042,14 +835,13 @@ elseif ($action === 'loadingdata') {
                         v.is_user_mic_enabled,
                         v.venue_room_id,
                         v.is_voice_room_banned,
+                        v.anchor_live_enabled,
                         v.voice_room_scene_type,
                         (
-                            SELECT vr.ban_end_time
+                            SELECT MAX(vr.ban_end_time)
                             FROM voice_room_ban_records vr
                             WHERE vr.venue_id = v.id
                               AND vr.status = 1
-                            ORDER BY vr.id DESC
-                            LIMIT 1
                         ) AS voice_room_ban_end_time,
                         v.is_spending_alert,
                         v.is_gift_command_panel_display,

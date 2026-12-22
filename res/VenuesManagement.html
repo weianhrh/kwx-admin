@@ -1317,6 +1317,27 @@ button.venue-pill:hover {
     min-height: 36px;
   }
 }
+
+/* 语音房常规权限和定时违规处罚是两个独立状态。 */
+.venue-voice-room-permission,
+.venue-voice-room-penalty {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+.venue-voice-room-penalty {
+  grid-column: span 2;
+}
+button[data-voice-room-venue-id]:disabled,
+#voiceRoomBanForm button[type="submit"]:disabled {
+  opacity: .6;
+  cursor: wait;
+  transform: none;
+}
+@media (max-width: 760px) {
+  .venue-voice-room-penalty { grid-column: auto; }
+}
 </style>
 </head>
 
@@ -1457,6 +1478,7 @@ function openBanModal(venueId) {
             const statCards = document.querySelectorAll('.stat-card');
 
             let allVenues = [];
+            const pendingVoiceRoomVenues = new Set();
     let currentStatus = '营业中';
 
             addVenueBtn.addEventListener('click', function () {
@@ -1563,6 +1585,49 @@ function updateStats(venues) {
     document.getElementById('open-count').textContent = openCount;
     document.getElementById('rest-count').textContent = restCount;
 }
+// 不依赖 is_voice_room_banned 单独判断违规处罚：普通关闭同样会使其为 true。
+function canManageVoiceRoom() {
+    return [1, 2].includes(Number(window.role));
+}
+
+function voiceRoomFlag(value) {
+    if (value === 1 || value === '1' || value === true) return true;
+    if (value === 0 || value === '0' || value === false) return false;
+    return null;
+}
+
+function getVoiceRoomState(venue) {
+    const enabled = voiceRoomFlag(venue.anchor_live_enabled);
+    const effectiveBanned = voiceRoomFlag(venue.is_voice_room_banned);
+    const hasPenaltyField = Object.prototype.hasOwnProperty.call(venue, 'voice_room_ban_end_time');
+    const endTime = String(venue.voice_room_ban_end_time || '').trim();
+    const timedBanned = !!endTime && !endTime.startsWith('0000-00-00');
+    // 服务端返回尚未结案的违规处罚截止时间（含到期待解封），以服务端状态为准。
+    const ready = enabled !== null && effectiveBanned !== null && hasPenaltyField
+        && effectiveBanned === (!enabled || timedBanned);
+    return { enabled, effectiveBanned, endTime, timedBanned, ready };
+}
+
+function getVoiceRoomVenue(venueId) {
+    const id = Number(venueId);
+    if (!Number.isSafeInteger(id) || id <= 0) return null;
+    return allVenues.find(v => Number(v.id) === id) || null;
+}
+
+function manageVoiceRoomVenue(venueId) {
+    if (!canManageVoiceRoom()) {
+        alert('无权执行语音房管理操作');
+        return null;
+    }
+    const venue = getVoiceRoomVenue(venueId);
+    if (!venue || !getVoiceRoomState(venue).ready) {
+        alert('语音房管理状态暂不可用，请刷新场地列表后重试');
+        return null;
+    }
+    if (pendingVoiceRoomVenues.has(Number(venue.id))) return null;
+    return venue;
+}
+
 function renderVenues(list) {
     if (!list.length) {
         venueList.innerHTML = `<div class="loading">暂无符合条件的场地</div>`;
@@ -1579,6 +1644,20 @@ function renderVenues(list) {
         const isSpendingAlert = Number(venue.is_spending_alert || 0) === 1;
         const isGiftCommandPanelDisplay = Number(venue.is_gift_command_panel_display || 0) === 1;
         const venueLevel = normalizeVenueLevel(venue.venue_level);
+        const voiceRoom = getVoiceRoomState(venue);
+        const voiceRoomVenueId = Number(venue.id);
+        const voiceRoomCanManage = canManageVoiceRoom() && voiceRoom.ready
+            && Number.isSafeInteger(voiceRoomVenueId) && voiceRoomVenueId > 0;
+        const voiceRoomDisabled = pendingVoiceRoomVenues.has(voiceRoomVenueId) ? 'disabled' : '';
+        const permissionColor = voiceRoom.enabled === null ? 'venue-pill-gray'
+            : (voiceRoom.enabled ? 'venue-pill-green' : 'venue-pill-red');
+        const permissionText = voiceRoom.enabled === null ? '未知'
+            : (voiceRoom.enabled ? '允许' : '关闭');
+        const penaltyText = voiceRoom.ready
+            ? (voiceRoom.timedBanned ? '封禁至 ' + formatLiveMarkedAt(voiceRoom.endTime) : '无')
+            : '待确认';
+        const penaltyColor = !voiceRoom.ready ? 'venue-pill-gray'
+            : (voiceRoom.timedBanned ? 'venue-pill-red' : 'venue-pill-green');
         // const isDrSynced = String(venue.dr_venue_id || '').trim() !== '';
 
         return `
@@ -1638,6 +1717,20 @@ ${isLive ? `
     <span class="venue-pill venue-pill-spending ${isSpendingAlert ? 'venue-pill-orange' : 'venue-pill-gray'}">
         高消费：${isSpendingAlert ? '已开启' : '未开启'}
     </span>
+
+    ${voiceRoomCanManage
+        ? `<button type="button" class="venue-pill venue-voice-room-permission ${permissionColor}"
+            data-voice-room-venue-id="${voiceRoomVenueId}" ${voiceRoomDisabled}
+            onclick="setAnchorLiveEnabled(${voiceRoomVenueId})"
+            title="点击${voiceRoom.enabled ? '关闭' : '允许'}常规开播权限，不改变违规处罚">
+            开播权限：${permissionText}
+        </button>`
+        : `<span class="venue-pill venue-voice-room-permission ${permissionColor}">开播权限：${permissionText}</span>`
+    }
+    <span class="venue-pill venue-voice-room-penalty ${penaltyColor}"
+        title="${escapeHtml(voiceRoom.timedBanned ? voiceRoom.endTime : penaltyText)}">
+        违规处罚：${escapeHtml(penaltyText)}
+    </span>
 </div>
                     </div>
                 </div>
@@ -1657,6 +1750,14 @@ ${isLive ? `
             title="控制该场地驾驶页是否显示礼物命令列表">
             礼物命令：${isGiftCommandPanelDisplay ? '显示' : '隐藏'}
         </button>
+        ${voiceRoomCanManage
+            ? (voiceRoom.timedBanned
+                ? `<button type="button" class="unban-btn" data-voice-room-venue-id="${voiceRoomVenueId}" ${voiceRoomDisabled}
+                    onclick="setVoiceRoomUnban(${voiceRoomVenueId})">解除语音房处罚</button>`
+                : `<button type="button" class="ban-btn" data-voice-room-venue-id="${voiceRoomVenueId}" ${voiceRoomDisabled}
+                    onclick="openVoiceRoomBanModal(${voiceRoomVenueId})">违规关播</button>`)
+            : ''
+        }
 
     </div>
 </div>
@@ -1814,6 +1915,86 @@ window.setGiftCommandPanelDisplay = function (venueId, currentValue) {
         if (button) button.disabled = false;
     });
 };
+// 同一场地的开播权限、违规关播、解封请求互斥，避免重复点击或交叉提交。
+async function submitVoiceRoomChange(venueId, action, fields, successText) {
+    const venue = manageVoiceRoomVenue(venueId);
+    if (!venue) return false;
+    const id = Number(venue.id);
+    pendingVoiceRoomVenues.add(id);
+    document.querySelectorAll(`[data-voice-room-venue-id="${id}"]`).forEach(btn => { btn.disabled = true; });
+    try {
+        const formData = new FormData();
+        formData.append('action', action);
+        formData.append('venue_id', id);
+        Object.entries(fields).forEach(([key, value]) => formData.append(key, value));
+        const response = await fetch('/api/venue/VenuesManagement.php', {
+            method: 'POST',
+            body: formData
+        });
+        const data = await response.json();
+        if (!response.ok || ![0, 200, '0', '200'].includes(data.code)) {
+            alert(data.msg || '操作失败');
+            if (response.status === 409 || Number(data.code) === 409) await loadVenues();
+            return false;
+        }
+        alert(data.msg || successText);
+        await loadVenues();
+        return true;
+    } catch (error) {
+        console.error('语音房管理操作失败:', error);
+        alert('请求异常，若操作结果不确定，请刷新场地列表确认');
+        return false;
+    } finally {
+        pendingVoiceRoomVenues.delete(id);
+        document.querySelectorAll(`[data-voice-room-venue-id="${id}"]`).forEach(btn => { btn.disabled = false; });
+    }
+}
+
+window.setAnchorLiveEnabled = function (venueId) {
+    const venue = manageVoiceRoomVenue(venueId);
+    if (!venue) return;
+    const state = getVoiceRoomState(venue);
+    const nextEnabled = state.enabled ? 0 : 1;
+    const target = `【ID:${venue.id}-${venue.venue_name || ''}】`;
+    const message = nextEnabled === 1
+        ? `确定恢复${target}的常规开播权限吗？不会自动开播。若仍有违规处罚，处罚不受影响。`
+        : `确定关闭${target}的常规开播权限吗？此操作不设置违规处罚时长。`;
+    if (!confirm(message)) return;
+    return submitVoiceRoomChange(venueId, 'set_anchor_live_enabled',
+        { anchor_live_enabled: nextEnabled }, '常规开播权限已更新');
+};
+
+window.openVoiceRoomBanModal = function (venueId) {
+    const venue = manageVoiceRoomVenue(venueId);
+    if (!venue) return;
+    if (getVoiceRoomState(venue).timedBanned) {
+        alert('该场地已有生效中的语音房处罚');
+        return;
+    }
+    const form = document.getElementById('voiceRoomBanForm');
+    if (form.querySelector('button[type="submit"]').disabled) return;
+    document.getElementById('voiceRoomBanVenueId').value = Number(venue.id);
+    document.getElementById('voiceRoomBanTarget').textContent = `ID:${venue.id}-${venue.venue_name || ''}`;
+    document.getElementById('voiceRoomBanDuration').value = '600';
+    document.getElementById('voiceRoomBanReason').value = '直播内容存在违规，已关闭语音房功能';
+    document.getElementById('voiceRoomBanModal').style.display = 'block';
+};
+
+window.setVoiceRoomUnban = function (venueId) {
+    const venue = manageVoiceRoomVenue(venueId);
+    if (!venue) return;
+    const state = getVoiceRoomState(venue);
+    if (!state.timedBanned) {
+        alert('当前没有生效中的语音房违规处罚');
+        return;
+    }
+    const reminder = state.enabled
+        ? '解除后恢复常规开播权限，但不会自动开播。'
+        : '该场地的常规开播权限仍为关闭，解除处罚后仍无法开播。';
+    if (!confirm(`确定解除【ID:${venue.id}-${venue.venue_name || ''}】的语音房违规处罚吗？` + reminder)) return;
+    return submitVoiceRoomChange(venueId, 'set_voice_room_unban', {}, '语音房违规处罚已解除');
+};
+
             function loadVenues() {
                 loading.style.display = 'block';
                 venueList.innerHTML = '';
@@ -1821,7 +2002,7 @@ window.setGiftCommandPanelDisplay = function (venueId, currentValue) {
                 const formData = new FormData();
                 formData.append('action', 'loadingdata');
 
-                fetch('/api/venue/VenuesManagement.php', {
+                return fetch('/api/venue/VenuesManagement.php', {
                     method: 'POST',
                     body: formData
                 })
@@ -1943,6 +2124,52 @@ allVenues = venues.sort((a, b) => {
             window.addEventListener('click', function (event) {
                 const banModal = document.getElementById('banModal');
                 if (event.target === banModal) banModal.style.display = 'none';
+            });
+
+            const voiceRoomBanModal = document.getElementById('voiceRoomBanModal');
+            const voiceRoomBanForm = document.getElementById('voiceRoomBanForm');
+            const voiceRoomBanSubmit = voiceRoomBanForm.querySelector('button[type="submit"]');
+            function closeVoiceRoomBanModal() {
+                if (!voiceRoomBanSubmit.disabled) voiceRoomBanModal.style.display = 'none';
+            }
+            document.getElementById('voiceRoomBanClose').addEventListener('click', closeVoiceRoomBanModal);
+            voiceRoomBanModal.addEventListener('click', event => {
+                if (event.target === voiceRoomBanModal) closeVoiceRoomBanModal();
+            });
+            voiceRoomBanForm.addEventListener('submit', async function (event) {
+                event.preventDefault();
+                if (voiceRoomBanSubmit.disabled) return;
+                const venueId = Number(document.getElementById('voiceRoomBanVenueId').value);
+                const venue = manageVoiceRoomVenue(venueId);
+                if (!venue) return;
+                if (getVoiceRoomState(venue).timedBanned) {
+                    alert('该场地已有生效中的语音房处罚');
+                    closeVoiceRoomBanModal();
+                    return;
+                }
+                const durationSelect = document.getElementById('voiceRoomBanDuration');
+                const duration = Number(durationSelect.value);
+                const reason = document.getElementById('voiceRoomBanReason').value.trim();
+                if (![600, 1800, 3600, 10800, 21600, 43200, 86400, 259200, 604800, 1296000, 2592000, 31536000].includes(duration)) {
+                    alert('请选择有效的处罚时长');
+                    return;
+                }
+                if (!reason) {
+                    alert('请填写语音房封禁原因');
+                    return;
+                }
+                const durationText = durationSelect.options[durationSelect.selectedIndex].text;
+                if (!confirm(`确定对【ID:${venue.id}-${venue.venue_name || ''}】执行违规关播，并封禁语音房 ${durationText} 吗？此操作不改变常规开播权限。`)) return;
+                voiceRoomBanSubmit.disabled = true;
+                voiceRoomBanSubmit.textContent = '提交中...';
+                try {
+                    const success = await submitVoiceRoomChange(venueId, 'set_voice_room_ban',
+                        { ban_duration: duration, ban_reason: reason }, '语音房违规关播处罚已生效');
+                    if (success) voiceRoomBanModal.style.display = 'none';
+                } finally {
+                    voiceRoomBanSubmit.disabled = false;
+                    voiceRoomBanSubmit.textContent = '确认违规关播';
+                }
             });
 
             // 图片/视频预览
@@ -2236,6 +2463,42 @@ allVenues = venues.sort((a, b) => {
                 <div id="banPreviewList" class="ban-preview-list"></div>
             </div>
             <button type="submit" class="ban-submit-btn">确认封禁</button>
+        </form>
+    </div>
+</div>
+
+<!-- 语音房定时违规处罚，与场地封禁及常规开播权限独立 -->
+<div id="voiceRoomBanModal" class="modal" style="display:none;">
+    <div class="ban-modal-content">
+        <button id="voiceRoomBanClose" type="button" aria-label="关闭违规关播窗口"
+            style="position:absolute;top:14px;right:18px;font-size:24px;cursor:pointer;border:0;background:transparent;">&times;</button>
+        <div class="ban-modal-title">违规关播处罚</div>
+        <div id="voiceRoomBanTarget" class="ban-desc-tips"></div>
+        <form id="voiceRoomBanForm">
+            <input type="hidden" id="voiceRoomBanVenueId">
+            <div class="ban-form-group">
+                <label for="voiceRoomBanDuration">处罚时长</label>
+                <select id="voiceRoomBanDuration" required>
+                    <option value="600">10分钟</option>
+                    <option value="1800">30分钟</option>
+                    <option value="3600">1小时</option>
+                    <option value="10800">3小时</option>
+                    <option value="21600">6小时</option>
+                    <option value="43200">12小时</option>
+                    <option value="86400">一天</option>
+                    <option value="259200">三天</option>
+                    <option value="604800">一周</option>
+                    <option value="1296000">半个月</option>
+                    <option value="2592000">1月</option>
+                    <option value="31536000">1年</option>
+                </select>
+            </div>
+            <div class="ban-form-group">
+                <label for="voiceRoomBanReason">处罚原因</label>
+                <textarea id="voiceRoomBanReason" required placeholder="请输入语音房封禁原因">直播内容存在违规，已关闭语音房功能</textarea>
+            </div>
+            <div class="ban-desc-tips">处罚到期或手动解除后，是否允许开播仍由常规开播权限决定，不会自动开播。</div>
+            <button type="submit" class="ban-submit-btn">确认违规关播</button>
         </form>
     </div>
 </div>

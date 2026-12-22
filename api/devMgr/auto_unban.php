@@ -368,69 +368,65 @@ function unbanVoiceRoomByVenueId($conn, $venueId, $source = '') {
     $conn->begin_transaction();
 
     try {
-        // 找最新一条正在生效的语音房封禁记录
-        $banRow = fetchOne(
+        // 与手动开播/关播、违规处罚接口采用同一顺序：先锁场地，再锁处罚记录。
+        $venue = fetchOne(
             $conn,
-            "SELECT id, ban_end_time
-             FROM voice_room_ban_records
-             WHERE venue_id = ? AND status = 1
-             ORDER BY id DESC
-             LIMIT 1",
+            "SELECT id, anchor_live_enabled
+             FROM venues WHERE id = ? LIMIT 1 FOR UPDATE",
             "i",
             [$venueId]
         );
-
-        // 有生效封禁记录，但数据库封禁时间还没到：不解封
-        if ($banRow && !isExpiredTime($banRow['ban_end_time'])) {
+        if (!$venue) {
             $conn->rollback();
-
-            logMessage("⏳ 语音房未到解封时间，跳过: venue_id={$venueId}, ban_end_time={$banRow['ban_end_time']}, source={$source}");
             return false;
         }
 
-        // 没有生效封禁记录：兜底恢复 venues 状态
-        if (!$banRow) {
-            executeSql(
-                $conn,
-                "UPDATE venues
-                 SET is_voice_room_banned = 0
-                 WHERE id = ?",
-                "i",
-                [$venueId]
-            );
-
-            $conn->commit();
-
-            logMessage("⚠️ 语音房无生效封禁记录，但已恢复状态: venue_id={$venueId}, source={$source}");
-            return true;
-        }
-
-        $banId = (int)$banRow['id'];
-
-        // 结束当前语音房封禁记录
-        executeSql(
+        // 只结束到期处罚，保留原定结束时间。
+        // 即使同场地有多条处罚，也不能解除其他仍生效的处罚。
+        $endedBans = executeSql(
             $conn,
             "UPDATE voice_room_ban_records
-             SET status = 2,
-                 ban_end_time = NOW()
-             WHERE venue_id = ? AND status = 1",
+             SET status = 2
+             WHERE venue_id = ? AND status = 1 AND ban_end_time <= NOW()",
+            "i",
+            [$venueId]
+        );
+        if ($endedBans === 0) {
+            $conn->commit();
+            return false;
+        }
+
+        $activeBan = fetchOne(
+            $conn,
+            "SELECT id FROM voice_room_ban_records
+             WHERE venue_id = ? AND status = 1 AND ban_end_time > NOW()
+             LIMIT 1 FOR UPDATE",
             "i",
             [$venueId]
         );
 
-        // 恢复 venues 语音房状态
+        // APP 已有的 is_voice_room_banned 是最终禁止开播标记：
+        // 普通开播权限关闭，或仍有有效的违规处罚，均继续禁止开播。
+        $manualDisabled = (int)$venue['anchor_live_enabled'] !== 1;
+        $effectiveBan = ($manualDisabled || $activeBan) ? 1 : 0;
         executeSql(
             $conn,
-            "UPDATE venues
-             SET is_voice_room_banned = 0
-             WHERE id = ?",
-            "i",
-            [$venueId]
+            "UPDATE venues SET is_voice_room_banned = ? WHERE id = ?",
+            "ii",
+            [$effectiveBan, $venueId]
         );
 
+        // 自动到期只恢复权限，不自动开播，不写入开关播流水。
         $conn->commit();
 
-        logMessage("✅ 自动解封语音房成功: venue_id={$venueId}, ban_id={$banId}, source={$source}");
+        if ($activeBan) {
+            $result = '结束到期记录，保留有效处罚';
+        } elseif ($manualDisabled) {
+            $result = '结束到期记录，保留管理员关播限制';
+        } else {
+            $result = '自动解除语音房处罚成功';
+        }
+        logMessage("✅ {$result}: venue_id={$venueId}, ended_bans={$endedBans}, source={$source}");
         return true;
 
     } catch (Exception $e) {
@@ -453,11 +449,27 @@ try {
     logMessage("⚠️ 设置 MySQL 字符集失败: " . $e->getMessage());
 }
 
+logMessage("========== 自动解封任务开始 ==========");
+
+// 语音房处罚完全存放在 MySQL。先扫描到期记录，不依赖 Redis 连接。
+try {
+    $targetVoiceRooms = fetchAllRows(
+        $conn,
+        "SELECT DISTINCT venue_id FROM voice_room_ban_records
+         WHERE status = 1 AND ban_end_time <= NOW()
+         ORDER BY venue_id"
+    );
+
+    foreach ($targetVoiceRooms as $row) {
+        unbanVoiceRoomByVenueId($conn, (int)$row['venue_id'], 'mysql_voice_room_sweep');
+    }
+} catch (Exception $e) {
+    logMessage("❌ MySQL补扫语音房失败: " . $e->getMessage());
+}
+
 $redisHelper = new RedisHelper();
 $redisHelper->connect();
 $redisHelper->selectDb(1);
-
-logMessage("========== 自动解封任务开始 ==========");
 
 // =============================
 // ① 扫描 Redis —— 自动解封设备
@@ -561,51 +573,6 @@ try {
 
 } catch (Exception $e) {
     logMessage("❌ MySQL补扫设备失败: " . $e->getMessage());
-}
-
-// =============================
-// ⑤ 扫描 MySQL —— 自动解封语音房
-// 作用：根据 voice_room_ban_records 到期记录自动解除语音房封禁。
-// 注意：只处理“最新一条生效封禁记录已经到期”的语音房。
-// =============================
-
-try {
-    $targetVoiceRooms = fetchAllRows(
-        $conn,
-        "SELECT
-            v.id AS venue_id,
-            v.is_voice_room_banned,
-            vr.id AS ban_id,
-            vr.ban_end_time
-         FROM voice_room_ban_records vr
-         INNER JOIN (
-            SELECT venue_id, MAX(id) AS max_id
-            FROM voice_room_ban_records
-            WHERE status = 1
-            GROUP BY venue_id
-         ) latest
-            ON latest.max_id = vr.id
-         INNER JOIN venues v
-            ON v.id = vr.venue_id
-         WHERE vr.ban_end_time IS NOT NULL
-           AND vr.ban_end_time <= NOW()
-         ORDER BY vr.id ASC"
-    );
-
-    foreach ($targetVoiceRooms as $row) {
-        $venueId = (int)$row['venue_id'];
-
-        if ($venueId <= 0) {
-            continue;
-        }
-
-        logMessage("🔍 MySQL补扫到期语音房: venue_id={$venueId}, ban_id={$row['ban_id']}, 原is_voice_room_banned={$row['is_voice_room_banned']}");
-
-        unbanVoiceRoomByVenueId($conn, $venueId, 'mysql_voice_room_sweep');
-    }
-
-} catch (Exception $e) {
-    logMessage("❌ MySQL补扫语音房失败: " . $e->getMessage());
 }
 
 // =============================

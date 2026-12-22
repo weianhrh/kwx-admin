@@ -64,6 +64,8 @@ $data = json_decode(file_get_contents('php://input'), true);
 $data = is_array($data) ? $data : [];
 $quickStatusChange = array_key_exists('expected_venue_status', $data);
 $energyGiftRatioChange = array_key_exists('energy_gift_ratio', $data);
+$showVoiceGiftChange = array_key_exists('show_voice_gift', $data);
+$venueStatusNumberChange = array_key_exists('venue_status_num', $data);
 
 if ($quickStatusChange) {
     require_once __DIR__ . '/../auth/_common.php';
@@ -82,7 +84,7 @@ if ($quickStatusChange) {
 
 // 允许部分更新，不强制要求一定带 venue_name
 $sql  = "SELECT id, uid, role_id, venue_id FROM admin_users WHERE session_token = ?";
-if (($quickStatusChange || $energyGiftRatioChange) && venue_scope_has_column($database, 'admin_users', 'session_expires')) {
+if (($quickStatusChange || $energyGiftRatioChange || $showVoiceGiftChange || $venueStatusNumberChange) && venue_scope_has_column($database, 'admin_users', 'session_expires')) {
     $sql .= ' AND session_expires > NOW()';
 }
 $user = $database->query($sql, [$session_token]);
@@ -106,7 +108,7 @@ if ($quickStatusChange) {
 }
 
 // 场地赠送比例的修改必须显式指定场地，防止多场地账号误写默认场地。
-if ($energyGiftRatioChange && (!isset($data['id']) || (!is_int($data['id'])
+if (($energyGiftRatioChange || $showVoiceGiftChange) && (!isset($data['id']) || (!is_int($data['id'])
     && !(is_string($data['id']) && ctype_digit($data['id']))))) {
     echo json_encode(['code' => 1002, 'msg' => '缺少场地ID', 'data' => []], JSON_UNESCAPED_UNICODE);
     exit;
@@ -145,6 +147,49 @@ if ($energyGiftRatioChange) {
         exit;
     }
     $data['energy_gift_ratio'] = (int)$rawRatio;
+}
+
+// 礼物入口开关只允许平台管理员主动提交；在任何可能产生副作用的修改前校验。
+if ($showVoiceGiftChange) {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'
+        || stripos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== 0) {
+        echo json_encode(['code' => 1006, 'msg' => '请通过 POST JSON 请求修改语音房礼物按钮', 'data' => []], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if (!in_array($role_id, [1, 2], true)) {
+        echo json_encode(['code' => 1003, 'msg' => '仅管理员可修改语音房礼物按钮', 'data' => []], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if (!in_array($data['show_voice_gift'], [0, 1, '0', '1'], true)) {
+        echo json_encode(['code' => 1006, 'msg' => '语音房礼物按钮仅允许 0(隐藏) 或 1(显示)', 'data' => []], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if (!venue_scope_has_column($database, 'venues', 'show_voice_gift')) {
+        echo json_encode(['code' => 1006, 'msg' => '数据库尚未配置语音房礼物按钮字段，请联系管理员', 'data' => []], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $data['show_voice_gift'] = (int)$data['show_voice_gift'];
+}
+
+$venue_status_num = null;
+if ($venueStatusNumberChange) {
+    if (!in_array($role_id, [1, 2], true)) {
+        echo json_encode(['code' => 1012, 'msg' => '仅 role_id=1 或 2 可修改 venue_status_num', 'data' => []], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if (!in_array($data['venue_status_num'], [0, 2, '0', '2'], true)) {
+        echo json_encode(['code' => 1013, 'msg' => 'venue_status_num 仅允许 0(关闭) 或 2(语音房)', 'data' => []], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $venue_status_num = (int)$data['venue_status_num'];
+    // 手动关播或违规处罚期间不允许借旧字段重新开启语音房。
+    if ($venue_status_num === 2) {
+        $roomState = $database->query('SELECT is_voice_room_banned FROM venues WHERE id = ?', [$venue_id]);
+        if (!$roomState || (int)($roomState[0]['is_voice_room_banned'] ?? 0) !== 0) {
+            echo json_encode(['code' => 409, 'msg' => '语音房当前已关播或处于处罚中，请先解除限制', 'data' => []], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+    }
 }
 
 $voiceRoomBgUrl = null;
@@ -415,6 +460,12 @@ if ($energyGiftRatioChange) {
     $params[] = $data['energy_gift_ratio'];
 }
 
+// 只在明确提交并通过权限及 0/1 校验时修改；不会影响其他场地配置。
+if ($showVoiceGiftChange) {
+    $updates[] = 'show_voice_gift = ?';
+    $params[] = $data['show_voice_gift'];
+}
+
 // 场地编码：仅写入前面持锁校验通过且实际变化的字段。
 foreach ($venueCodeChanges as $field => $candidate) {
     $updates[] = $field . ' = ?';
@@ -576,29 +627,8 @@ if (array_key_exists('dr_venue_id', $data)) {
         $params[]  = $dr_venue_id;
     }
 }
-// venue_status_num：仅 role_id=1 可修改
-// venue_status_num：仅 role_id=1 / 2 可修改
-if (array_key_exists('venue_status_num', $data)) {
-    if (!in_array((int)$role_id, [1, 2], true)) {
-        echo json_encode([
-            'code' => 1012,
-            'msg'  => '仅 role_id=1 或 2 可修改 venue_status_num',
-            'data' => []
-        ], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-
-    $venue_status_num = intval($data['venue_status_num']);
-
-    if (!in_array($venue_status_num, [0, 2], true)) {
-        echo json_encode([
-            'code' => 1013,
-            'msg'  => 'venue_status_num 仅允许 0(关闭) 或 2(语音房)',
-            'data' => []
-        ], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-
+// venue_status_num：仅前面已通过管理员权限及取值校验的请求。
+if ($venueStatusNumberChange) {
     $updates[] = 'venue_status_num = ?';
     $params[]  = $venue_status_num;
 }
@@ -689,6 +719,10 @@ if ($will_check_income && (int)$role_id === 3) {
 if (!empty($updates)) {
     $sql = "UPDATE venues SET " . implode(', ', $updates) . " WHERE id = ?";
     $params[] = $venue_id;
+    // 写入时再次原子核对关播/处罚标记，避免校验后至 UPDATE 前状态变化。
+    if ($venueStatusNumberChange && $venue_status_num === 2) {
+        $sql .= ' AND COALESCE(is_voice_room_banned, 0) = 0';
+    }
     if ($quickStatusChange) {
         // 保存时重新核对卡片上的原状态及运营限制。
         $sql .= ' AND venue_status = ? AND COALESCE(is_banned, 0) <> 1';
@@ -720,6 +754,16 @@ if (!empty($updates)) {
         ], JSON_UNESCAPED_UNICODE);
         $database->close();
         exit;
+    }
+
+    if ($venueStatusNumberChange && $venue_status_num === 2 && $updateResult === 0) {
+        $roomState = $database->query('SELECT venue_status_num, is_voice_room_banned FROM venues WHERE id = ?', [$venue_id]);
+        if (!$roomState || (int)($roomState[0]['is_voice_room_banned'] ?? 0) !== 0
+            || (int)($roomState[0]['venue_status_num'] ?? 0) !== 2) {
+            echo json_encode(['code' => 409, 'msg' => '语音房开播限制可能已变更，请刷新后重试', 'data' => []], JSON_UNESCAPED_UNICODE);
+            $database->close();
+            exit;
+        }
     }
 
     if ($quickStatusChange) {

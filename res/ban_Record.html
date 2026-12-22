@@ -966,7 +966,7 @@
             <div>
                 <div class="ban-page-kicker"><i class="fas fa-shield-alt"></i> 酷玩星风控中心</div>
                 <span class="card-heading">违规记录</span>
-                <div class="ban-page-subtitle">设备封禁 / 场地违规</div>
+                <div class="ban-page-subtitle">设备封禁 / 场地违规 / 语音房违规</div>
             </div>
 
             <div class="title-controls">
@@ -984,6 +984,7 @@
             <option value="all">全部</option>
             <option value="device">仅设备</option>
             <option value="venue">仅场地</option>
+            <option value="voice_room">仅语音房</option>
         </select>
     </div>
 
@@ -1331,7 +1332,8 @@ function fetchVenueOwnerRecords() {
 
                 const deviceRecords = (res.data.device_bans || []).map(r => ({ ...r, type: 'device' }));
                 const venueRecords = (res.data.venue_bans || []).map(r => ({ ...r, type: 'venue' }));
-                allRecordsCache = [...deviceRecords, ...venueRecords].sort(
+                const voiceRoomRecords = (res.data.voice_room_bans || []).map(r => ({ ...r, type: 'voice_room' }));
+                allRecordsCache = [...deviceRecords, ...venueRecords, ...voiceRoomRecords].sort(
                     (a, b) => new Date(b.created_at) - new Date(a.created_at)
                 );
 
@@ -1378,6 +1380,7 @@ function bindExtraFilters() {
                     venue_name: venueMap[venueId] || item.venue_name || '未知场地',
                     device_count: 0,
                     venue_count: 0,
+                    voice_room_count: 0,
                     total_count: 0
                 });
             }
@@ -1388,6 +1391,8 @@ function bindExtraFilters() {
                 row.device_count++;
             } else if (item.type === 'venue') {
                 row.venue_count++;
+            } else if (item.type === 'voice_room') {
+                row.voice_room_count++;
             }
 
             row.total_count++;
@@ -1426,9 +1431,10 @@ function updateVenueStatsBar(stats) {
 
     const totalVenues = displayStats.length;
 
-    // ✅ 设备违规和场地违规分开统计
+    // ✅ 设备、场地、语音房违规分开统计
     const venueBanCount = displayStats.reduce((sum, item) => sum + Number(item.venue_count || 0), 0);
     const deviceBanCount = displayStats.reduce((sum, item) => sum + Number(item.device_count || 0), 0);
+    const voiceRoomBanCount = displayStats.reduce((sum, item) => sum + Number(item.voice_room_count || 0), 0);
     const totalCount = displayStats.reduce((sum, item) => sum + Number(item.total_count || 0), 0);
 
     if (brief) {
@@ -1444,7 +1450,7 @@ function updateVenueStatsBar(stats) {
                     </span>
 
                     <span class="stats-sub-count">
-                        设备违规 <b>${deviceBanCount}</b> 次 / 合计 <b>${totalCount}</b> 次
+                        设备违规 <b>${deviceBanCount}</b> 次 / 语音房违规 <b>${voiceRoomBanCount}</b> 次 / 合计 <b>${totalCount}</b> 次
                     </span>
                 </div>
             `;
@@ -1463,7 +1469,7 @@ function updateVenueStatsBar(stats) {
                     </span>
 
                     <span class="stats-sub-count">
-                        设备违规 <b>${deviceBanCount}</b> 次 / 合计 <b>${totalCount}</b> 次
+                        设备违规 <b>${deviceBanCount}</b> 次 / 语音房违规 <b>${voiceRoomBanCount}</b> 次 / 合计 <b>${totalCount}</b> 次
                     </span>
                 </div>
             `;
@@ -1484,12 +1490,13 @@ function updateVenueStatsBar(stats) {
         const total = Number(item.total_count || 0);
         const deviceCount = Number(item.device_count || 0);
         const venueCount = Number(item.venue_count || 0);
+        const voiceRoomCount = Number(item.voice_room_count || 0);
 
         return `
             <span class="venue-stat-chip">
                 ${escHtml(venueId)} - ${escHtml(name)}：
                 <span class="venue-count-strong">场地${venueCount}次</span>
-                <span class="device-count-light">设备${deviceCount} / 合计${total}</span>
+                <span class="device-count-light">设备${deviceCount} / 语音房${voiceRoomCount} / 合计${total}</span>
             </span>
         `;
     }).join('');
@@ -1519,6 +1526,7 @@ const venueCountMap = new Map(
         {
             venueCount: Number(item.venue_count || 0),
             deviceCount: Number(item.device_count || 0),
+            voiceRoomCount: Number(item.voice_room_count || 0),
             totalCount: Number(item.total_count || 0)
         }
     ])
@@ -1536,10 +1544,11 @@ const venueCountMap = new Map(
 const countInfo = venueCountMap.get(String(value)) || {
     venueCount: 0,
     deviceCount: 0,
+    voiceRoomCount: 0,
     totalCount: 0
 };
 
-option.textContent = `${value} - ${label}（场地${countInfo.venueCount}次 / 设备${countInfo.deviceCount}次 / 合计${countInfo.totalCount}次）`;
+option.textContent = `${value} - ${label}（场地${countInfo.venueCount}次 / 设备${countInfo.deviceCount}次 / 语音房${countInfo.voiceRoomCount}次 / 合计${countInfo.totalCount}次）`;
 
                 venueSelect.appendChild(option);
             });
@@ -1580,6 +1589,8 @@ function renderRecords() {
         if (item.type === 'device') {
             const deviceName = item.name || item.serial_number || '未知设备';
             banContent = `封禁设备【${deviceName}】驾驶权限 ${formatDuration(item.ban_duration)}`;
+        } else if (item.type === 'voice_room') {
+            banContent = `封禁语音房【${venueName}】 ${formatDuration(item.ban_duration)}`;
         } else {
             banContent = `封禁场地【${venueName}】`;
         }
@@ -1597,8 +1608,18 @@ function renderRecords() {
             isOver = false;
         }
 
-        const statusText = isOver ? '已结束' : '进行中';
-        const statusStyle = `font-size: 12px; padding: 2px 8px; border-radius: 999px; color: ${isOver ? '#667085' : '#087c72'}; background: ${isOver ? '#eef2f6' : '#e9f8f5'}; border: 1px solid ${isOver ? '#d9e1ec' : 'rgba(17,157,142,.2)'}; margin-left: auto;`;
+        let pendingExpiry = false;
+        if (item.type === 'voice_room') {
+            // 手动解封时记录 status=2 优先；到期但记录仍 active，明确区分待解封。
+            if (String(item.ban_status) === '2' || item.voice_room_status === 'ended') {
+                isOver = true;
+            } else if (String(item.ban_status) === '1') {
+                pendingExpiry = item.voice_room_status === 'expired_pending';
+                isOver = false;
+            }
+        }
+        const statusText = pendingExpiry ? '已到期待解封' : (isOver ? '已结束' : '进行中');
+        const statusStyle = `font-size: 12px; padding: 2px 8px; border-radius: 999px; color: ${pendingExpiry ? '#9a6700' : (isOver ? '#667085' : '#087c72')}; background: ${pendingExpiry ? '#fff7e6' : (isOver ? '#eef2f6' : '#e9f8f5')}; border: 1px solid ${pendingExpiry ? '#eed6a7' : (isOver ? '#d9e1ec' : 'rgba(17,157,142,.2)')}; margin-left: auto;`;
 
         // ==============================
         // 违规截图/视频展示
@@ -1682,7 +1703,7 @@ function renderRecords() {
             `;
         }
 
-        const venueIdInfo = isMultiVenueMode
+        const venueIdInfo = (isMultiVenueMode || item.type === 'voice_room')
             ? `<span>所属场地(ID)：${escHtml(venueName)}(${escHtml(item.venue_id)})</span>`
             : '';
 
@@ -1696,6 +1717,11 @@ function renderRecords() {
                 label: '场地',
                 bg: '#fff3f1',
                 color: '#b44436'
+            },
+            voice_room: {
+                label: '语音房',
+                bg: '#eaf7f0',
+                color: '#287556'
             },
         };
 
@@ -1711,7 +1737,9 @@ function renderRecords() {
             </span>
         `;
 
-        const operatorHtml = '';
+        const operatorHtml = item.type === 'voice_room'
+            ? `<span>操作人UID：${escHtml(Number(item.operator_uid) > 0 ? item.operator_uid : '未记录')}</span>`
+            : '';
 
         const html = `
             <div class="complaint-item">

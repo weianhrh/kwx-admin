@@ -130,16 +130,33 @@ function getInputData(): array
 // ==========================
 function checkInternalKey(array $input): void
 {
-    if (INTERNAL_API_KEY === '') {
+    // 已配置内部密钥的服务继续可用；空密钥不再意味着公开可调用。
+    $headerKey = $_SERVER['HTTP_X_INTERNAL_KEY'] ?? '';
+    $postKey = $input['internal_key'] ?? '';
+    if (INTERNAL_API_KEY !== ''
+        && ((is_string($headerKey) && hash_equals(INTERNAL_API_KEY, $headerKey))
+            || (is_string($postKey) && hash_equals(INTERNAL_API_KEY, $postKey)))) {
         return;
     }
-
-    $headerKey = $_SERVER['HTTP_X_INTERNAL_KEY'] ?? '';
-    $postKey   = $input['internal_key'] ?? '';
-
-    if ($headerKey !== INTERNAL_API_KEY && $postKey !== INTERNAL_API_KEY) {
-        jsonOut(403, 'internal_key无效');
+    $sessionToken = $_COOKIE['session_token'] ?? '';
+    if (is_string($sessionToken) && $sessionToken !== '') {
+        try {
+            require_once __DIR__ . '/../Database.php';
+            require_once __DIR__ . '/../lib/venue_scope.php';
+            $db = new Database();
+            $user = $db->getUserBySessionToken($sessionToken);
+            if ($user && in_array((int)($user['role_id'] ?? 0), [1, 2], true)
+                && ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '') !== 'cross-site') {
+                if (!venue_scope_has_column($db, 'admin_users', 'session_expires')
+                    || $db->query('SELECT id FROM admin_users WHERE session_token = ? AND session_expires > NOW() LIMIT 1', [$sessionToken])) {
+                    return;
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('KWX voice room signal authorization failed');
+        }
     }
+    jsonOut(403, '无权发送语音房关播通知');
 }
 
 // ==========================
@@ -251,6 +268,12 @@ function generateSignatureMd5($appId, string $nonce, string $serverSecret, int $
 // ==========================
 // 主逻辑
 // ==========================
+// 管理端在已验证角色、提交处罚事务后直接包含本文件，只调用信令函数。
+// HTTP请求无法设置PHP常量，不会跳过下方独立入口的鉴权。
+if (defined('KWX_VOICE_ROOM_SIGNAL_LIBRARY_ONLY') && KWX_VOICE_ROOM_SIGNAL_LIBRARY_ONLY === true) {
+    return;
+}
+
 $requestId = bin2hex(random_bytes(6));
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
