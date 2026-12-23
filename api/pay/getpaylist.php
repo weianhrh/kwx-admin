@@ -12,16 +12,23 @@ header('Cache-Control: no-store');
 function getAllVenueFrozenAmounts(array $venueIds): array
 {
     $amounts = [];
+    $details = [];
     foreach ($venueIds as $venueId) {
         $amounts[(int)$venueId] = 0.0;
+        $details[(int)$venueId] = [
+            'record_count' => 0,
+            'next_release_at' => null,
+            'no_expiry_count' => 0,
+            'unknown_expiry_count' => 0,
+        ];
     }
 
     if (!$amounts) {
-        return ['amounts' => [], 'available' => true];
+        return ['amounts' => [], 'details' => [], 'available' => true];
     }
 
     if (!class_exists('Redis')) {
-        return ['amounts' => $amounts, 'available' => false];
+        return ['amounts' => $amounts, 'details' => [], 'available' => false];
     }
 
     $redis = null;
@@ -50,13 +57,32 @@ function getAllVenueFrozenAmounts(array $venueIds): array
             $value = $redis->get($key);
             if ($value !== false && $value !== null) {
                 $amounts[$venueId] += (float)$value;
+                // 与既有冻结汇总共用本次读取，TTL 仅作展示，不改变金融计算或记录。
+                $details[$venueId]['record_count']++;
+                try {
+                    $ttl = $redis->ttl($key);
+                    if (is_int($ttl) && $ttl >= 0) {
+                        $releaseAt = time() + $ttl;
+                        $next = $details[$venueId]['next_release_at'];
+                        if ($next === null || $releaseAt < $next) {
+                            $details[$venueId]['next_release_at'] = $releaseAt;
+                        }
+                    } elseif ($ttl === -1) {
+                        $details[$venueId]['no_expiry_count']++;
+                    } else {
+                        // GET 后可能刚好过期，标记待刷新而不是显示错误到期日。
+                        $details[$venueId]['unknown_expiry_count']++;
+                    }
+                } catch (Throwable $ttlError) {
+                    $details[$venueId]['unknown_expiry_count']++;
+                }
             }
         }
 
-        return ['amounts' => $amounts, 'available' => true];
+        return ['amounts' => $amounts, 'details' => $details, 'available' => true];
     } catch (Throwable $e) {
         error_log('提现审批冻结金额汇总失败: ' . $e->getMessage());
-        return ['amounts' => $amounts, 'available' => false];
+        return ['amounts' => $amounts, 'details' => [], 'available' => false];
     } finally {
         if ($redis instanceof RedisHelper) {
             try {
@@ -319,6 +345,7 @@ if (is_array($summaryRows)) {
     $deductionsAvailable = $frozenSummary['available'] && $voiceFees !== null;
     $quoteAvailable = $deductionsAvailable && $feeCalculationAvailable;
 
+    $frozenVenueNames = array_column($venues, 'venue_name', 'id');
     $summary = [
         'venue_count' => count($summaryRows),
         'total_balance' => 0.0,
@@ -330,6 +357,8 @@ if (is_array($summaryRows)) {
         'settlement_balance' => $deductionsAvailable ? 0.0 : null,
         'frozen_amount' => $frozenSummary['available'] ? 0.0 : null,
         'frozen_amount_available' => $frozenSummary['available'],
+        'frozen_details' => $frozenSummary['available'] ? [] : null,
+        'frozen_details_at' => $frozenSummary['available'] ? time() : null,
         'lock_order_count' => 0,
         'lock_amount' => 0.0,
         'not_checked_amount' => 0.0,
@@ -375,6 +404,14 @@ if (is_array($summaryRows)) {
         if ($frozenSummary['available']) {
             $frozenAmount = (float)($frozenSummary['amounts'][$venueId] ?? 0);
             $summary['frozen_amount'] += $frozenAmount;
+            $freezeDetail = $frozenSummary['details'][$venueId] ?? null;
+            if (is_array($freezeDetail) && $freezeDetail['record_count'] > 0) {
+                $summary['frozen_details'][] = array_merge([
+                    'venue_id' => $venueId,
+                    'venue_name' => (string)($frozenVenueNames[$venueId] ?? ''),
+                    'frozen_amount' => round($frozenAmount, 2),
+                ], $freezeDetail);
+            }
             if ($voiceFees === null) continue;
             $voiceAmount = $voiceFees[$venueId]['unsettled_fee'];
             $deductions = $frozenAmount + $refundAmount + $lockAmount + $imageAmount + $voiceAmount;
@@ -407,6 +444,11 @@ if (is_array($summaryRows)) {
                 }
             }
         }
+    }
+    if (is_array($summary['frozen_details'])) {
+        usort($summary['frozen_details'], static function (array $a, array $b): int {
+            return ($b['frozen_amount'] <=> $a['frozen_amount']) ?: ($a['venue_id'] <=> $b['venue_id']);
+        });
     }
     $summary['fee_calculation_available'] = $feeCalculationAvailable && $voiceFees !== null;
     $summary['fee_calculation_error'] = $voiceFees === null ? '语音房费用读取失败，请重新查询' : $feeCalculationError;

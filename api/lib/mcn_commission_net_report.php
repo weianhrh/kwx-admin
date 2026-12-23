@@ -44,7 +44,9 @@ function kwxMcnCommissionNetReport(Database $db, array $commission): array
     $commission['breakdown'] = null;
     $commission['venue_breakdown'] = [];
     $basis = '预计净结算基数＝期内已完成现金驾驶收入－对应订单有效登记退款－图传日账费用－期内语音房费用；各子场地净额最低为0，分别取10%后汇总。图传按已生成日账统计，未生成费用及未填退款金额未计入；冻结、锁定不是实际费用。预计收益不等于实际提现分账或已转入收益。';
-    $commission['basis'] = $basis . (empty($commission['active']) ? ' 正式机构尚未启用真实分账。' : '');
+    $commission['basis'] = $basis . (!empty($commission['manual_settlement'])
+        ? ' 本期收益仅作统计参考，新提现完全按场地提现配置执行，不额外扣除10%、不自动划入主场地。月底人工核对打款；旧分账记录须单独核对，不可重复支付。'
+        : (empty($commission['active']) ? ' 正式机构尚未启用真实分账。' : ''));
 
     try {
         $start = (string)($commission['start'] ?? '');

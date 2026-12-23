@@ -950,13 +950,13 @@ if ($module === 'withdraw') {
     }
     $snapshot = false;
     try {
-        // 70%到账比例由场地政策决定，与当前登录账号是否能查看机构收益无关。
+        // 实际提现报价由当前场地费率及是否启用真实分账决定，不受只读机构统计影响。
         $commissionPolicies = [];
         foreach ($venueIds as $id) {
             $policy = kwxMcnCommissionPolicyForVenue($db, $id);
             if ($policy !== null) $commissionPolicies[$id] = $policy;
         }
-        if ($commissionPolicies || ($commission !== null && !empty($commission['active']))) {
+        if ($commissionPolicies || $commission !== null) {
             kwxVoiceRoomBeginRead($db);
             $snapshot = true;
         }

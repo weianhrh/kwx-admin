@@ -60,7 +60,7 @@
       <p id="commission-breakdown-warning" class="commission-breakdown-warning" role="status" hidden></p>
     </section>
     <p id="commission-note" class="muted" hidden></p>
-    <p id="balance-note" class="muted" hidden>账户余额按查询时点显示。提现按申请日期统计，有打款时间的已打款记录按打款日期统计。</p>
+    <p id="balance-note" class="muted" hidden>账户余额按查询时点显示。期内收益为驾驶消费总额（扣费前），入账和提现扣账按资金流水时间统计。</p>
     <section id="demo-panel" class="demo-panel" aria-labelledby="demo-heading" hidden>
       <h2 id="demo-heading">7号场地模拟数据 · 不入账</h2>
       <p id="demo-note" class="demo-note"></p>
@@ -98,8 +98,8 @@ const dialog = $('detail');
 const yuan = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' });
 const money = value => value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? '—' : yuan.format(Number(value));
 const metrics = [
-  ['balance', '当前账户余额'], ['driving_income', '期内驾驶消费'], ['booked_income', '期内入账'],
-  ['withdrawal_debit', '期内提现扣账'], ['pending', '期内待打款'], ['paid', '期内已打款'], ['unchecked', '期内未核对收益']
+  ['balance', '当前账户余额'], ['driving_income', '期内收益'], ['booked_income', '期内入账'],
+  ['withdrawal_debit', '期内提现扣账'], ['unchecked', '期内未核对收益']
 ];
 const details = {
   ledger: [
@@ -156,14 +156,14 @@ function renderStats(target, row, commission = null) {
   if (commission) {
     const hasBreakdown = !!commission.breakdown;
     entries.push({
-      name: hasBreakdown ? '期内预计机构收益（净结算×10%）' : '期内预计机构收益（旧口径参考）',
+      name: hasBreakdown ? (commission.manual_settlement ? '期内机构收益统计（净结算×10%）' : '期内预计机构收益（净结算×10%）') : '期内预计机构收益（旧口径参考）',
       value: commission.net_estimate_available === false ? null : commission.amount,
       isCommission: true
     });
-    if (commission.credited !== null && commission.credited !== undefined) {
+    if (!commission.manual_settlement && commission.credited !== null && commission.credited !== undefined) {
       entries.push({name: '期内已划入主场地收益', value: commission.credited, isCommission: true});
     }
-    if (commission.total_credited !== null && commission.total_credited !== undefined) {
+    if (!commission.manual_settlement && commission.total_credited !== null && commission.total_credited !== undefined) {
       entries.push({name: '累计已划入主场地收益', value: commission.total_credited, isCommission: true});
     }
   }
@@ -260,10 +260,15 @@ function renderSummary() {
   const basis = hasBreakdown
     ? (commission.basis || '按所选时段完成订单收入减退款、图传与语音房费用，逐场地计算非负净结算基数；预计机构收益按净结算基数的10%计算。')
     : '当前接口为旧统计口径，未提供退款、图传及语音房扣费后的净结算数据；旧口径收益仅供参考，不代表本期可分账收益。';
-  $('commission-note').textContent = showCommission
-    ? `${commission.test ? '测试机构（仅测试场地）。' : (commission.active === false ? '正式机构仅预览，尚未启用真实分账。' : '')}${basis}。${commission.active === false ? '启用后，' : ''}实际机构收益直接划入${beneficiary}原有余额，随该场地原提现流程提取，已划入部分不重复扣平台费。`
+  const legacyNote = Number(commission?.total_credited || 0) > 0
+    ? ' 旧方案已自动入账：期内' + money(commission.credited) + '，历史累计' + money(commission.total_credited) + '（按入账时间，不是本期人工应付额；请单独对账）。'
     : '';
-  tableHead('venue-head', ['场地', ...metrics.map(([, label]) => label), ...(hasBreakdown ? ['预计净结算基数'] : []), ...(showCommission ? [hasBreakdown ? '预计机构收益（10%）' : '预计收益（旧口径参考）'] : []), '操作']);
+  $('commission-note').textContent = showCommission
+    ? commission.manual_settlement
+      ? `仅统计，月底人工打款；新提现按配置结算，不额外扣款、不自动入账。${basis}${legacyNote}`
+      : `${commission.test ? '测试机构（仅测试场地）。' : (commission.active === false ? '正式机构仅预览，尚未启用真实分账。' : '')}${basis}。${commission.active === false ? '启用后，' : ''}实际机构收益直接划入${beneficiary}原有余额，随该场地原提现流程提取，已划入部分不重复扣平台费。`
+    : '';
+  tableHead('venue-head', ['场地', ...metrics.map(([, label]) => label), ...(hasBreakdown ? ['预计净结算基数'] : []), ...(showCommission ? [hasBreakdown ? (commission.manual_settlement ? '机构收益统计（10%）' : '预计机构收益（10%）') : '预计收益（旧口径参考）'] : []), '操作']);
   $('venue-rows').replaceChildren();
   if (!report?.organization) return;
   renderStats('summary', report.totals, showCommission ? commission : null);
@@ -327,7 +332,8 @@ async function loadSummary() {
     $('balance-note').hidden = false;
     $('commission-toggle').hidden = !data.commission;
     $('commission-label').textContent = data.commission?.test ? '展示机构收益（10% · 测试）'
-      : (data.commission?.active === false ? '展示机构收益（10% · 仅预览）' : '展示机构收益（10%）');
+      : (data.commission?.manual_settlement ? '展示机构收益（10% · 人工结算）'
+        : (data.commission?.active === false ? '展示机构收益（10% · 仅预览）' : '展示机构收益（10%）'));
     if (!data.commission) $('show-commission').checked = false;
     renderSummary();
   } catch (error) {

@@ -304,14 +304,26 @@ try {
     }
 
     if ($action === 'loadingdata') {
-        $scope = venue_scope_has_table($database, 'mcn_organizations')
-            ? 'WHERE NOT EXISTS (SELECT 1 FROM mcn_organizations mo WHERE mo.admin_user_id = admin_users.id)'
-            : '';
-        $query = "SELECT
-            id, username, role_id, venue_name, venue_id, uid, created_at, updated_at
-        FROM admin_users
-        {$scope}
-        ORDER BY id DESC";
+        $hasMcn = venue_scope_has_table($database, 'mcn_organizations');
+        // Only FranchiseManagement opts in. Other callers (e.g. addDev) retain the existing list.
+        $includeMcn = $hasMcn && (($_POST['include_mcn'] ?? '') === '1');
+        if ($includeMcn) {
+            $query = "SELECT au.id, au.username, au.role_id, au.venue_name, au.venue_id,
+                au.uid, au.created_at, au.updated_at,
+                mo.id AS mcn_id, mo.mcn_name, mo.status AS mcn_status
+                FROM admin_users au
+                LEFT JOIN mcn_organizations mo ON mo.admin_user_id = au.id
+                ORDER BY au.id DESC";
+        } else {
+            $scope = $hasMcn
+                ? 'WHERE NOT EXISTS (SELECT 1 FROM mcn_organizations mo WHERE mo.admin_user_id = admin_users.id)'
+                : '';
+            $query = "SELECT
+                id, username, role_id, venue_name, venue_id, uid, created_at, updated_at
+            FROM admin_users
+            {$scope}
+            ORDER BY id DESC";
+        }
 
         $stmt = $database->getConnection()->prepare($query);
         if (!$stmt) throw new Exception('SQL准备失败: ' . $database->getConnection()->error);
@@ -330,11 +342,15 @@ try {
         $stmt->close();
 
         if ($list && venue_scope_has_table($database, 'admin_user_venues')) {
+            // Match the MCN management view for MCN accounts, while leaving ordinary franchise relations unchanged.
+            $relationScope = $includeMcn
+                ? "WHERE auv.relation_type = 'franchise' OR EXISTS (SELECT 1 FROM mcn_organizations mo WHERE mo.admin_user_id = auv.admin_user_id)"
+                : "WHERE auv.relation_type = 'franchise'";
             $relationRows = $database->query("
                 SELECT auv.admin_user_id, auv.venue_id, auv.relation_type, auv.is_primary, v.venue_name
                 FROM admin_user_venues auv
                 LEFT JOIN venues v ON v.id = auv.venue_id
-                WHERE auv.relation_type = 'franchise'
+                {$relationScope}
                 ORDER BY auv.admin_user_id ASC, auv.is_primary DESC, auv.venue_id ASC
             ") ?: [];
 

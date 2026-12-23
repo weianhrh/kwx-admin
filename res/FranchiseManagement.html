@@ -555,7 +555,7 @@
             <span id="franchise-count" class="badge">0</span>
           </button>
           <label class="search-box" for="search-input">
-            <input id="search-input" type="search" placeholder="搜索用户名 / 场地 / UID">
+            <input id="search-input" type="search" placeholder="搜索账号 / MCN / 场地 / UID">
           </label>
         </div>
       </header>
@@ -697,12 +697,12 @@
         });
       }
 
-      function postEncoded(action) {
+      function postEncoded(action, includeMcn) {
         return fetch(apiManagement, {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: 'action=' + encodeURIComponent(action)
+          body: 'action=' + encodeURIComponent(action) + (includeMcn === true ? '&include_mcn=1' : '')
         }).then(parseJson);
       }
 
@@ -722,6 +722,10 @@
 
       function valueOrDash(value) {
         return value === null || value === undefined || value === '' ? '-' : value;
+      }
+
+      function isMcnAccount(item) {
+        return Number(item && item.mcn_id) > 0;
       }
 
       function venueIdsOf(item) {
@@ -753,9 +757,14 @@
         return allVenues.find(function(item) { return String(item.id) === String(id); }) || null;
       }
 
-      function venueLabel(id) {
+      function venueLabel(id, account) {
         const item = venueById(id);
-        return item ? (item.id + '-' + (item.venue_name || '未命名场地')) : ('场地 ' + id);
+        if (item) return item.id + '-' + (item.venue_name || '未命名场地');
+        // Relation data is already available even if the venue lookup has not finished.
+        const related = account && Array.isArray(account.venues) && account.venues.find(function(row) {
+          return String(row.venue_id) === String(id);
+        });
+        return related && related.venue_name ? id + '-' + related.venue_name : ('场地 ' + id);
       }
 
       function primaryVenueLabel(item) {
@@ -766,7 +775,7 @@
 
       function subVenueLabel(item) {
         const ids = subVenueIdsOf(item);
-        return ids.length ? ids.map(venueLabel).join('、') : '无';
+        return ids.length ? ids.map(function(id) { return venueLabel(id, item); }).join('、') : '无';
       }
 
       function venueTagsHtml(item) {
@@ -776,7 +785,7 @@
         return '<div class="venue-tags">' + ids.map(function(id) {
           const isPrimary = String(id) === String(primaryId);
           return '<span class="venue-tag' + (isPrimary ? ' primary' : '') + '">' +
-            escapeHtml(isPrimary ? '主' : '子') + ' · ' + escapeHtml(venueLabel(id)) +
+            escapeHtml(isPrimary ? '主' : '子') + ' · ' + escapeHtml(venueLabel(id, item)) +
           '</span>';
         }).join('') + '</div>';
       }
@@ -828,26 +837,31 @@
 
       function updateSummary() {
         const boundVenueIds = new Set();
-        users.forEach(function(item) {
+        const franchiseUsers = users.filter(function(item) { return !isMcnAccount(item); });
+        franchiseUsers.forEach(function(item) {
           venueIdsOf(item).forEach(function(id) { boundVenueIds.add(String(id)); });
         });
-        document.getElementById('total-count').textContent = users.length;
+        document.getElementById('total-count').textContent = franchiseUsers.length;
         document.getElementById('venue-count').textContent = boundVenueIds.size;
       }
 
       function renderList(list) {
         if (!list.length) {
-          listContainer.innerHTML = '<div class="empty-state">暂无加盟账号数据</div>';
+          listContainer.innerHTML = searchInput.value.trim()
+            ? '<div class="empty-state">没有匹配的加盟或MCN机构账号</div>'
+            : '<div class="empty-state">暂无加盟账号数据</div>';
           return;
         }
 
         listContainer.innerHTML = list.map(function (item) {
+          const isMcn = isMcnAccount(item);
           return '<article class="account-card">' +
             '<div class="account-main">' +
-              '<h3>' + escapeHtml(valueOrDash(item.username)) + '</h3>' +
+              '<h3>' + escapeHtml(valueOrDash(item.username)) + (isMcn ? ' · MCN机构' : '') + '</h3>' +
               '<span>ID: ' + escapeHtml(valueOrDash(item.id)) + '</span>' +
             '</div>' +
             '<div class="info-grid">' +
+              (isMcn ? infoItem('机构名称', item.mcn_name) + infoItem('机构状态', Number(item.mcn_status) === 1 ? '启用' : '停用') : '') +
               infoItem('角色ID', item.role_id) +
               infoItem('主场地', primaryVenueLabel(item)) +
               infoItem('子场地', subVenueLabel(item)) +
@@ -857,8 +871,10 @@
             '</div>' +
             venueTagsHtml(item) +
             '<div class="card-actions">' +
-              '<button class="btn" type="button" data-action="edit" data-id="' + escapeHtml(item.id) + '">编辑账号</button>' +
-              '<button class="btn primary" type="button" data-action="venues" data-id="' + escapeHtml(item.id) + '">场地绑定</button>' +
+              (isMcn
+                ? '<button class="btn primary" type="button" data-action="mcn" data-id="' + escapeHtml(item.id) + '">前往MCN机构管理</button>'
+                : '<button class="btn" type="button" data-action="edit" data-id="' + escapeHtml(item.id) + '">编辑账号</button>' +
+                  '<button class="btn primary" type="button" data-action="venues" data-id="' + escapeHtml(item.id) + '">场地绑定</button>') +
             '</div>' +
           '</article>';
         }).join('');
@@ -871,7 +887,8 @@
       function applySearch() {
         const keyword = searchInput.value.trim().toLowerCase();
         if (!keyword) {
-          renderList(users);
+          // Keep the ordinary franchise list unchanged; MCN rows appear in search results only.
+          renderList(users.filter(function(item) { return !isMcnAccount(item); }));
           return;
         }
         renderList(users.filter(function (item) {
@@ -879,6 +896,9 @@
             item.id,
             item.username,
             item.role_id,
+            item.mcn_id,
+            item.mcn_name,
+            isMcnAccount(item) ? 'MCN机构' : '',
             venueNamesOf(item),
             venueIdsOf(item).join(' '),
             item.uid,
@@ -890,7 +910,7 @@
 
       function loadUsers() {
         listContainer.innerHTML = '<div class="empty-state">正在加载加盟账号...</div>';
-        return postEncoded('loadingdata').then(function (data) {
+        return postEncoded('loadingdata', true).then(function (data) {
           if (data.code !== 200) throw new Error(data.msg || '数据加载失败');
           users = Array.isArray(data.data) ? data.data : [];
           updateSummary();
@@ -1071,6 +1091,10 @@
           return String(row.id) === String(button.dataset.id);
         });
         if (!item) return;
+        if (isMcnAccount(item)) {
+          if (button.dataset.action === 'mcn') window.location.href = './MCNManagement.html?embed=dashboard';
+          return;
+        }
         if (button.dataset.action === 'edit') openModal('edit', item);
         if (button.dataset.action === 'venues') openVenueModal(item);
       });

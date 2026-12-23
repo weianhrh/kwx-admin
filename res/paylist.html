@@ -584,6 +584,30 @@ textarea {
 #admin-gift-open:hover { background: var(--primary-soft); }
 #admin-gift-open > span { display: block; }
 #admin-gift-open .summary-card-note.is-error { color: var(--danger); }
+#admin-frozen-open { width: 100%; text-align: left; font: inherit; }
+#admin-frozen-open > span { display: block; }
+#admin-frozen-dialog { position: fixed; inset: 0; width: min(880px, calc(100vw - 28px)); max-width: none; max-height: min(86vh, 780px); margin: auto; border: 1px solid var(--line); border-radius: 10px; color: var(--text); background: #fff; box-shadow: 0 20px 60px rgba(23,33,38,.24); overflow: hidden; padding: 0; }
+#admin-frozen-dialog[open] { display: flex; flex-direction: column; }
+#admin-frozen-dialog:not([open]) { display: none; }
+#admin-frozen-dialog::backdrop { background: rgba(29,48,55,.38); }
+#admin-frozen-table { min-width: 630px; }
+#admin-frozen-table th:first-child, #admin-frozen-table td:first-child { min-width: 150px; }
+#admin-frozen-dialog .admin-gift-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#admin-frozen-status.is-error { color: var(--danger); }
+#admin-frozen-detail-table { min-width: 740px; }
+#admin-frozen-history-table { min-width: 700px; }
+#admin-frozen-detail-title { color: var(--primary-dark); font-size: 16px; margin: 12px 0 8px; }
+#admin-frozen-confirm { margin: 12px 0; padding: 12px; border: 1px solid rgba(255,184,77,.65); border-radius: 8px; background: #fffaf1; display: grid; gap: 10px; }
+#admin-frozen-confirm-description { font-weight: 800; line-height: 1.5; }
+#admin-frozen-confirm label:not(.frozen-confirm-checkbox) { display: grid; gap: 5px; font-size: 13px; font-weight: 700; }
+#admin-frozen-confirm input:not([type=checkbox]) { width: 100%; max-width: 420px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: #fff; font: inherit; }
+#admin-frozen-confirm .frozen-confirm-checkbox { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+#admin-frozen-confirm .admin-gift-btn.is-release { background: #a56b06; color: white; border-color: #925b00; }
+#admin-frozen-confirm .admin-gift-btn.is-release:disabled { opacity: .5; }
+#admin-frozen-detail-status.is-error { color: var(--danger); }
+#admin-frozen-history-venue { min-height: 32px; max-width: 230px; padding: 6px 9px; border: 1px solid var(--line-strong); border-radius: 6px; background: #fff; color: var(--text); font: inherit; font-size: 13px; }
+#admin-frozen-history-heading { font-size: 13px; margin: 16px 0 8px; }
+#admin-frozen-detail-actions button { white-space: nowrap; }
 .admin-gift-btn { padding: 7px 12px; min-height: 32px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--primary-dark); background: #fff; font-weight: 800; font-size: 13px; cursor: pointer; }
 .admin-gift-btn:hover { border-color: var(--primary); background: var(--primary-soft); }
 .admin-gift-btn:disabled { opacity: .5; cursor: default; }
@@ -727,11 +751,11 @@ button.admin-gift-metric:hover { border-color: var(--primary); background: #f2fb
                         <div class="summary-card-value">加载中</div>
                         <div class="summary-card-note">已扣冻结、退款、锁定、未结算图传费及语音房费</div>
                     </div>
-                    <div class="summary-card is-warning is-loading" data-summary-key="frozen_amount">
-                        <div class="summary-card-label">冻结中</div>
-                        <div class="summary-card-value">加载中</div>
-                        <div class="summary-card-note">当前仍在冻结期内的金额</div>
-                    </div>
+                    <button type="button" class="summary-card summary-card-link is-warning is-loading" id="admin-frozen-open" data-summary-key="frozen_amount" aria-label="查看冻结金额场地明细" aria-haspopup="dialog">
+                        <span class="summary-card-label">冻结中</span>
+                        <span class="summary-card-value">加载中</span>
+                        <span class="summary-card-note">查看各场地冻结明细 →</span>
+                    </button>
                     <a class="summary-card is-loading summary-card-link" id="admin-locked-orders-card" href="withdrawal_locked_orders.html?scope=all" data-summary-key="lock_order_count" data-summary-format="count" aria-label="查看全部场地锁定订单">
                         <div class="summary-card-label">锁定订单</div>
                         <div class="summary-card-value">加载中</div>
@@ -830,6 +854,75 @@ button.admin-gift-metric:hover { border-color: var(--primary); background: #f2fb
             <div id="withdrawal-records" class="record-list"></div>
         </div>
     </div>
+
+    <dialog id="admin-frozen-dialog" aria-labelledby="admin-frozen-title">
+        <div class="admin-gift-dialog-header">
+            <h2 id="admin-frozen-title">冻结金额 · 各场地明细</h2>
+            <button type="button" class="admin-gift-close" id="admin-frozen-close" aria-label="关闭冻结明细">×</button>
+        </div>
+        <div class="admin-gift-dialog-body">
+          <section id="admin-frozen-summary-panel">
+            <div class="admin-gift-metrics">
+                <div class="admin-gift-metric is-pending"><span>当前冻结总额</span><strong id="admin-frozen-total">—</strong></div>
+                <div class="admin-gift-metric"><span>冻结场地 / 记录</span><strong id="admin-frozen-count">—</strong></div>
+            </div>
+            <p class="admin-gift-dialog-scope" id="admin-frozen-scope"></p>
+            <div class="admin-gift-toolbar">
+                <input type="search" id="admin-frozen-search" placeholder="场地ID / 名称" aria-label="搜索场地ID或名称" maxlength="80" autocomplete="off">
+                <button type="button" class="admin-gift-btn" id="admin-frozen-refresh">刷新明细</button>
+                <select id="admin-frozen-history-venue" aria-label="选择场地查看冻结和解冻历史">
+                    <option value="">查场地冻结及解冻历史</option>
+                </select>
+                <button type="button" class="admin-gift-btn" id="admin-frozen-history-open" disabled>查看记录</button>
+            </div>
+            <div class="admin-gift-table-wrap">
+                <table id="admin-frozen-table" class="admin-gift-table">
+                    <thead><tr><th>场地</th><th>冻结金额</th><th>冻结记录</th><th>最近预计解冻（北京时间）</th><th>操作</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <p class="admin-gift-status" id="admin-frozen-status" role="status" aria-live="polite"></p>
+          </section>
+          <section id="admin-frozen-detail-panel" hidden>
+            <div class="admin-gift-toolbar">
+                <button type="button" class="admin-gift-btn" id="admin-frozen-back">← 返回场地汇总</button>
+                <button type="button" class="admin-gift-btn" id="admin-frozen-detail-refresh">刷新该场地</button>
+            </div>
+            <h3 id="admin-frozen-detail-title">单笔冻结记录</h3>
+            <p class="admin-gift-dialog-scope">手动解冻仅解除指定记录的资金限制，不增加账户余额；需要已绑定的管理员独立验证器。</p>
+            <div class="admin-gift-table-wrap">
+                <table id="admin-frozen-detail-table" class="admin-gift-table">
+                    <thead><tr><th>封禁记录ID</th><th>冻结金额</th><th>封禁时间</th><th>预计解冻（北京时间）</th><th>操作</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <form id="admin-frozen-confirm" hidden>
+                <p id="admin-frozen-confirm-description"></p>
+                <label>解冻原因
+                    <input id="admin-frozen-reason" type="text" required minlength="3" maxlength="200" autocomplete="off">
+                </label>
+                <label>独立验证器动态码
+                    <input id="admin-frozen-otp" type="text" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code">
+                </label>
+                <label class="frozen-confirm-checkbox">
+                    <input id="admin-frozen-confirmed" type="checkbox" required> 我已核对场地、记录及金额，确认仅解除本笔冻结
+                </label>
+                <div class="admin-gift-toolbar">
+                    <button type="submit" class="admin-gift-btn is-release" id="admin-frozen-submit">确认手动解冻</button>
+                    <button type="button" class="admin-gift-btn" id="admin-frozen-cancel">取消</button>
+                </div>
+            </form>
+            <p class="admin-gift-status" id="admin-frozen-detail-status" role="status" aria-live="polite"></p>
+            <h4 id="admin-frozen-history-heading">最近手动解冻记录（最多30条）</h4>
+            <div class="admin-gift-table-wrap">
+                <table id="admin-frozen-history-table" class="admin-gift-table">
+                    <thead><tr><th>封禁记录ID</th><th>金额</th><th>管理员ID</th><th>状态</th><th>原因</th><th>操作时间</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+          </section>
+        </div>
+    </dialog>
 
     <dialog id="admin-gift-dialog" aria-labelledby="admin-gift-dialog-title">
         <div class="admin-gift-dialog-header">
@@ -1029,7 +1122,374 @@ button.admin-gift-metric:hover { border-color: var(--primary); background: #f2fb
             return formatSummaryMoney(amount);
         }
 
+        // 冻结明细与本次审批汇总使用同一份 Redis 读取结果，不另行改写余额。
+        let frozenDetailsSnapshot = null;
+        let frozenDetailsLoading = true;
+        const frozenDetailsDialog = byId('admin-frozen-dialog');
+
+        function frozenDisplayTime(timestamp) {
+            const seconds = Number(timestamp);
+            if (timestamp == null || !Number.isFinite(seconds) || seconds <= 0) return '—';
+            return new Intl.DateTimeFormat('zh-CN', {
+                timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+            }).format(new Date(seconds * 1000));
+        }
+
+        function frozenTableMessage(message) {
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = 5;
+            td.className = 'empty-cell';
+            td.textContent = message;
+            tr.appendChild(td);
+            byId('admin-frozen-table').tBodies[0].replaceChildren(tr);
+        }
+
+        function renderFrozenDetails() {
+            const snap = frozenDetailsSnapshot;
+            const status = byId('admin-frozen-status');
+            const scope = byId('admin-frozen-scope');
+            const total = byId('admin-frozen-total');
+            const count = byId('admin-frozen-count');
+            byId('admin-frozen-refresh').disabled = frozenDetailsLoading;
+            scope.textContent = venueLabel() + ' · 当前冻结余额，仅限制可提现额度；到期自动解除。';
+            syncFrozenHistoryVenueOptions();
+            status.classList.remove('is-error');
+            if (frozenDetailsLoading) {
+                total.textContent = count.textContent = '—';
+                status.textContent = '';
+                frozenTableMessage('正在读取冻结明细…');
+                return;
+            }
+            if (!snap || snap.frozen_amount_available !== true || snap.frozen_amount == null || !Array.isArray(snap.frozen_details)) {
+                total.textContent = count.textContent = '—';
+                status.classList.add('is-error');
+                status.textContent = '冻结明细暂不可读取，请刷新重试。';
+                frozenTableMessage('暂无可用数据（不代表冻结金额为零）');
+                return;
+            }
+            const rows = snap.frozen_details;
+            total.textContent = formatSummaryMoney(snap.frozen_amount);
+            count.textContent = rows.length + ' 个 / ' + rows.reduce((n, row) => n + Number(row.record_count || 0), 0) + ' 笔';
+            scope.textContent += ' 统计时间：' + frozenDisplayTime(snap.frozen_details_at);
+            const keyword = byId('admin-frozen-search').value.trim().toLocaleLowerCase();
+            const visible = rows.filter(row => String(row.venue_id).includes(keyword) || String(row.venue_name || '').toLocaleLowerCase().includes(keyword));
+            if (!visible.length) {
+                status.textContent = '';
+                frozenTableMessage(rows.length ? '没有符合搜索条件的场地' : '当前没有冻结记录');
+                return;
+            }
+            const rendered = visible.map(row => {
+                const tr = document.createElement('tr');
+                const venue = (row.venue_name || '未命名场地') + ' · ID ' + row.venue_id;
+                let release = row.next_release_at == null ? '—' : frozenDisplayTime(row.next_release_at);
+                const noExpiry = Number(row.no_expiry_count || 0);
+                const unknownExpiry = Number(row.unknown_expiry_count || 0);
+                if (noExpiry) release += '；' + noExpiry + ' 笔无到期时间';
+                if (unknownExpiry) release += '；' + unknownExpiry + ' 笔到期时间待刷新';
+                for (const text of [venue, formatSummaryMoney(row.frozen_amount), String(row.record_count) + ' 笔', release]) {
+                    const td = document.createElement('td');
+                    td.textContent = text;
+                    tr.appendChild(td);
+                }
+                const actionCell = document.createElement('td');
+                const open = document.createElement('button');
+                open.type = 'button';
+                open.className = 'admin-gift-btn';
+                open.textContent = '查看 / 解冻';
+                open.addEventListener('click', () => openFrozenVenue(row));
+                actionCell.appendChild(open);
+                tr.appendChild(actionCell);
+                return tr;
+            });
+            byId('admin-frozen-table').tBodies[0].replaceChildren(...rendered);
+            status.textContent = '显示 ' + visible.length + ' / ' + rows.length + ' 个冻结场地；总额为当前场地筛选范围内的全部冻结金额。';
+        }
+
+        function setFrozenDetails(summary, loading = false) {
+            frozenDetailsSnapshot = summary;
+            frozenDetailsLoading = loading;
+            if (frozenDetailsDialog.open) renderFrozenDetails();
+        }
+
+        const frozenManual = {
+            venueId: null, venueName: '', selected: null, readController: null,
+            submitting: false, records: []
+        };
+        const frozenManualEndpoint = '/api/pay/ManageFrozenRecord.php';
+
+        function syncFrozenHistoryVenueOptions() {
+            const select = byId('admin-frozen-history-venue');
+            const current = select.value;
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = '查场地冻结及解冻历史';
+            const allowed = venues.filter(venue => !filters.venue || String(venue.id) === String(filters.venue));
+            const options = allowed.map(venue => {
+                const option = document.createElement('option');
+                option.value = String(venue.id);
+                option.textContent = String(venue.venue_name || '') + ' · ID ' + venue.id;
+                return option;
+            });
+            select.replaceChildren(placeholder, ...options);
+            select.value = allowed.some(venue => String(venue.id) === current) ? current : '';
+            byId('admin-frozen-history-open').disabled = !select.value;
+        }
+
+        function frozenManualStatus(message, isError = false) {
+            const el = byId('admin-frozen-detail-status');
+            el.textContent = message;
+            el.classList.toggle('is-error', isError);
+        }
+
+        function frozenManualMessage(tableId, columns, message) {
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = columns;
+            td.className = 'empty-cell';
+            td.textContent = message;
+            tr.appendChild(td);
+            byId(tableId).tBodies[0].replaceChildren(tr);
+        }
+
+        function frozenManualCells(values) {
+            const tr = document.createElement('tr');
+            for (const value of values) {
+                const td = document.createElement('td');
+                td.textContent = String(value ?? '—');
+                tr.appendChild(td);
+            }
+            return tr;
+        }
+
+        function frozenManualResetConfirmation() {
+            frozenManual.selected = null;
+            byId('admin-frozen-confirm').reset();
+            byId('admin-frozen-confirm').hidden = true;
+        }
+
+        function frozenManualBusy(submitting) {
+            frozenManual.submitting = submitting;
+            for (const id of ['admin-frozen-close', 'admin-frozen-back', 'admin-frozen-detail-refresh',
+                'admin-frozen-submit', 'admin-frozen-cancel', 'admin-frozen-reason',
+                'admin-frozen-otp', 'admin-frozen-confirmed']) byId(id).disabled = submitting;
+            byId('admin-frozen-submit').textContent = submitting ? '处理中…' : '确认手动解冻';
+            byId('admin-frozen-detail-table').querySelectorAll('button').forEach(button => {
+                button.disabled = submitting || button.dataset.releaseAllowed !== '1';
+            });
+        }
+
+        function frozenManualShowSummary() {
+            if (frozenManual.submitting) return;
+            if (frozenManual.readController) frozenManual.readController.abort();
+            frozenManual.readController = null;
+            frozenManual.venueId = null;
+            frozenManual.records = [];
+            frozenManualResetConfirmation();
+            byId('admin-frozen-detail-panel').hidden = true;
+            byId('admin-frozen-summary-panel').hidden = false;
+            byId('admin-frozen-title').textContent = '冻结金额 · 各场地明细';
+            renderFrozenDetails();
+        }
+
+        function frozenManualSelect(record) {
+            if (frozenManual.submitting || !record.can_release || !record.record_version) return;
+            frozenManualResetConfirmation();
+            frozenManual.selected = record;
+            byId('admin-frozen-confirm-description').textContent =
+                frozenManual.venueName + '（ID ' + frozenManual.venueId + '） · 封禁记录 #' + record.ban_id +
+                ' · 本次解除冻结 ' + formatSummaryMoney(record.amount);
+            byId('admin-frozen-confirm').hidden = false;
+            frozenManualStatus('');
+            byId('admin-frozen-reason').focus();
+        }
+
+        function frozenManualRender(data) {
+            const records = Array.isArray(data.records) ? data.records : [];
+            frozenManual.records = records;
+            const body = byId('admin-frozen-detail-table').tBodies[0];
+            if (!records.length) frozenManualMessage('admin-frozen-detail-table', 5, '该场地当前没有可读取的冻结记录');
+            else body.replaceChildren(...records.map(record => {
+                const expires = record.no_expiry ? '无到期时间' : frozenDisplayTime(record.expires_at);
+                const tr = frozenManualCells([
+                    '#' + record.ban_id,
+                    record.amount == null ? '待核对' : formatSummaryMoney(record.amount),
+                    record.created_at || '—',
+                    expires
+                ]);
+                const action = document.createElement('td');
+                if (record.can_release && data.audit_available === true) {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'admin-gift-btn';
+                    button.textContent = '手动解冻';
+                    button.dataset.releaseAllowed = '1';
+                    button.disabled = frozenManual.submitting;
+                    button.addEventListener('click', () => frozenManualSelect(record));
+                    action.appendChild(button);
+                } else {
+                    action.textContent = record.release_note || '暂不可解冻';
+                }
+                tr.appendChild(action);
+                return tr;
+            }));
+
+            const history = Array.isArray(data.history) ? data.history : [];
+            if (data.audit_available !== true) {
+                frozenManualMessage('admin-frozen-history-table', 6, '审计账不可用，已禁止手动解冻');
+            } else if (!history.length) {
+                frozenManualMessage('admin-frozen-history-table', 6, '暂无手动解冻记录');
+            } else {
+                const labels = {pending: '待核对（不要重复提交）', released: '已解冻', not_applied: '未执行'};
+                byId('admin-frozen-history-table').tBodies[0].replaceChildren(...history.map(row =>
+                    frozenManualCells([
+                        '#' + row.ban_id, formatSummaryMoney(row.frozen_amount),
+                        row.admin_user_id, labels[row.status] || '待核对', row.reason, row.created_at
+                    ])
+                ));
+            }
+        }
+
+        async function loadFrozenVenue(notice = '', noticeError = false) {
+            if (!frozenManual.venueId || frozenManual.submitting) return;
+            if (frozenManual.readController) frozenManual.readController.abort();
+            const controller = new AbortController();
+            frozenManual.readController = controller;
+            frozenManualResetConfirmation();
+            const venueId = frozenManual.venueId;
+            byId('admin-frozen-detail-refresh').disabled = true;
+            frozenManualMessage('admin-frozen-detail-table', 5, '正在读取单笔冻结记录…');
+            frozenManualMessage('admin-frozen-history-table', 6, '正在读取审计记录…');
+            frozenManualStatus(notice || '正在查询…', noticeError);
+            const timeout = setTimeout(() => controller.abort(), 20000);
+            try {
+                const response = await fetch(frozenManualEndpoint + '?' + new URLSearchParams({venue_id: venueId}), {
+                    cache: 'no-store', credentials: 'same-origin', signal: controller.signal
+                });
+                const result = await response.json();
+                if (controller !== frozenManual.readController || venueId !== frozenManual.venueId || !frozenDetailsDialog.open) return;
+                if (!response.ok || result.code !== 0) throw new Error(result.msg || '冻结明细读取失败');
+                const data = result.data;
+                frozenManual.venueName = data.venue_name || frozenManual.venueName;
+                byId('admin-frozen-detail-title').textContent = frozenManual.venueName + ' · ID ' + frozenManual.venueId;
+                frozenManualRender(data);
+                if (data.audit_available !== true) {
+                    frozenManualStatus('手动解冻审计账不可用，仅供查看。', true);
+                } else if (data.mfa_ready !== true) {
+                    frozenManualStatus('当前账号尚未绑定独立验证器或验证服务不可用，仅供查看。', true);
+                } else {
+                    frozenManualStatus(notice || '请选择需要解除的单笔冻结记录。', noticeError);
+                }
+            } catch (error) {
+                if (controller !== frozenManual.readController) return;
+                frozenManualStatus(error.name === 'AbortError' ? '查询超时，请刷新。' : (error.message || '读取失败，请刷新。'), true);
+                frozenManualMessage('admin-frozen-detail-table', 5, '暂不可读取冻结记录');
+                frozenManualMessage('admin-frozen-history-table', 6, '暂不可读取审计记录');
+            } finally {
+                clearTimeout(timeout);
+                if (controller === frozenManual.readController) {
+                    byId('admin-frozen-detail-refresh').disabled = false;
+                    frozenManual.readController = null;
+                }
+            }
+        }
+
+        function openFrozenVenue(row) {
+            if (frozenManual.submitting) return;
+            frozenManual.venueId = String(row.venue_id);
+            frozenManual.venueName = String(row.venue_name || '未命名场地');
+            byId('admin-frozen-summary-panel').hidden = true;
+            byId('admin-frozen-detail-panel').hidden = false;
+            byId('admin-frozen-title').textContent = '冻结记录 · 单笔解冻';
+            byId('admin-frozen-detail-title').textContent = frozenManual.venueName + ' · ID ' + frozenManual.venueId;
+            loadFrozenVenue();
+        }
+
+        byId('admin-frozen-confirm').addEventListener('submit', async event => {
+            event.preventDefault();
+            const record = frozenManual.selected;
+            const venueId = frozenManual.venueId;
+            if (!record || !venueId || frozenManual.submitting) return;
+            const reason = byId('admin-frozen-reason').value.trim();
+            const otp = byId('admin-frozen-otp').value.trim();
+            if (Array.from(reason).length < 3 || Array.from(reason).length > 200 || !/^[0-9]{6}$/.test(otp)
+                || !byId('admin-frozen-confirmed').checked) {
+                frozenManualStatus('请填写有效原因、6位动态码并确认。', true);
+                return;
+            }
+            frozenManualBusy(true);
+            frozenManualStatus('正在验证并处理指定记录…');
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 20000);
+            let refresh = false;
+            let notice = '';
+            let noticeError = true;
+            try {
+                const response = await fetch(frozenManualEndpoint, {
+                    method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
+                    headers: {'Content-Type': 'application/json', 'X-KWX-OTP': otp},
+                    body: JSON.stringify({venue_id: venueId, ban_id: record.ban_id, record_version: record.record_version, reason, confirmed: true})
+                });
+                const result = await response.json();
+                if (response.ok && result.code === 0) {
+                    refresh = true;
+                    notice = '该笔冻结已解除；未增加账户余额。';
+                    noticeError = false;
+                } else if (result.code === 4601) {
+                    // A refused OTP causes no mutation; the administrator may enter a new code.
+                    frozenManualStatus(result.msg || '动态码验证未通过', true);
+                } else {
+                    refresh = true;
+                    notice = (result.msg || '处理结果待核对，请勿重复提交。') +
+                        (result.data?.request_id ? ' 审计编号：' + result.data.request_id : '');
+                }
+            } catch (error) {
+                // Never automatically retry a mutation after timeouts or broken connections.
+                refresh = true;
+                notice = '网络或服务异常，操作结果待核对，请勿重复提交。请先检查下方审计记录。';
+            } finally {
+                clearTimeout(timeout);
+                byId('admin-frozen-otp').value = '';
+                frozenManualBusy(false);
+            }
+            if (refresh) {
+                frozenManualResetConfirmation();
+                await loadFrozenVenue(notice, noticeError);
+                loadWithdrawalRecords();
+            }
+        });
+
+        byId('admin-frozen-open').addEventListener('click', () => {
+            if (frozenDetailsDialog.open) return;
+            byId('admin-frozen-search').value = '';
+            frozenManualShowSummary();
+            frozenDetailsDialog.showModal();
+            renderFrozenDetails();
+        });
+        byId('admin-frozen-close').addEventListener('click', () => {
+            if (!frozenManual.submitting) frozenDetailsDialog.close();
+        });
+        frozenDetailsDialog.addEventListener('cancel', event => {
+            if (frozenManual.submitting) event.preventDefault();
+        });
+        frozenDetailsDialog.addEventListener('close', frozenManualShowSummary);
+        byId('admin-frozen-search').addEventListener('input', renderFrozenDetails);
+        byId('admin-frozen-refresh').addEventListener('click', () => loadWithdrawalRecords());
+        byId('admin-frozen-history-venue').addEventListener('change', event => {
+            byId('admin-frozen-history-open').disabled = !event.target.value;
+        });
+        byId('admin-frozen-history-open').addEventListener('click', () => {
+            const id = byId('admin-frozen-history-venue').value;
+            const venue = venues.find(item => String(item.id) === id && (!filters.venue || String(filters.venue) === id));
+            if (venue) openFrozenVenue({venue_id: venue.id, venue_name: venue.venue_name});
+        });
+        byId('admin-frozen-back').addEventListener('click', frozenManualShowSummary);
+        byId('admin-frozen-detail-refresh').addEventListener('click', () => loadFrozenVenue());
+        byId('admin-frozen-cancel').addEventListener('click', frozenManualResetConfirmation);
+
         function displayWithdrawalSummary(summary) {
+            setFrozenDetails(summary, false);
             const values = summary || {};
             const hasCommission = values.institution_commission_visible === true;
             byId('institution-commission-card').hidden = !hasCommission;
@@ -1092,6 +1552,7 @@ button.admin-gift-metric:hover { border-color: var(--primary); background: #f2fb
             loadAdminGiftSummary();
             showFilterError('');
             displayWithdrawalSummary(null);
+            setFrozenDetails(null, true);
             displayActivity({});
             recordsForExport = [];
             byId('export-records').disabled = true;
@@ -1106,6 +1567,7 @@ button.admin-gift-metric:hover { border-color: var(--primary); background: #f2fb
                 syncScope();
                 if (!byId('venue-menu').hidden) renderVenues();
                 if (!filters.start) displayWithdrawalSummary(data.summary);
+                else setFrozenDetails(null, false);
                 displayActivity(data.activity);
                 if ([...document.querySelectorAll('[data-activity]')].some(el => !el.closest('[hidden]') && data.activity[el.dataset.activity] == null) || (!filters.start && !data.summary)) {
                     showFilterError('部分资金汇总暂时无法读取，请重新查询。');
@@ -1116,6 +1578,7 @@ button.admin-gift-metric:hover { border-color: var(--primary); background: #f2fb
                 byId('export-records').disabled = !recordsForExport.length;
             } catch (error) {
                 if (controller !== activeRequest) return;
+                setFrozenDetails(null, false);
                 list.textContent = '';
                 showFilterError(error.message || '读取失败，请重新查询');
             }

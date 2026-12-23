@@ -7,8 +7,10 @@ require_once __DIR__ . '/venue_scope.php';
 // 朵朵主场地固定为 2，避免切换机构默认场地后错误参与拆分。
 // 测试账号只允许查看自身绑定的测试子场地，正式发布前关闭测试开关。
 const KWX_MCN_COMMISSION_TEST_ENABLED = false;
-// 第一阶段只对测试机构的7号场地启用真实分账；上线朵朵前单独确认并切换。
-const KWX_MCN_COMMISSION_REAL_ENABLED = true;
+// 自本版启用后，新提现按原场地提现配置结算。机构10%仅作月末人工结算的统计参考。
+// 已有提现分账快照和历史入账仍由原账务流程处理，不改动、删除或重复入账。
+const KWX_MCN_COMMISSION_REAL_ENABLED = false;
+const KWX_MCN_COMMISSION_MANUAL_REPORT_ENABLED = true;
 const KWX_MCN_COMMISSION_RATE = 0.10;
 
 function kwxMcnCommissionAccount(string $username, int $accountId): ?array
@@ -41,6 +43,13 @@ function kwxMcnCommissionWindow(string $range, ?DateTimeImmutable $now = null): 
 function kwxMcnCommissionActive(array $policy): bool
 {
     return !empty($policy['test']) ? KWX_MCN_COMMISSION_TEST_ENABLED : KWX_MCN_COMMISSION_REAL_ENABLED;
+}
+
+// 读取报表权限与实际分账开关分开。仅已授权的正式机构可使用人工结算统计。
+function kwxMcnCommissionManualReport(array $policy): bool
+{
+    return KWX_MCN_COMMISSION_MANUAL_REPORT_ENABLED && empty($policy['test'])
+        && !kwxMcnCommissionActive($policy);
 }
 
 function kwxMcnCommissionRequireLedger(Database $db): void
@@ -210,8 +219,10 @@ function kwxMcnCommissionForOrganization(Database $db, array $organization, arra
         'venues' => array_map(static function ($cents) { return $cents / 100; }, $amounts),
         'test' => $policy['test'],
         'active' => $active,
+        'manual_settlement' => kwxMcnCommissionManualReport($policy),
         'beneficiary_venue_id' => (int)$policy['excluded_venue_id'],
-        'basis' => '按已完成现金驾驶订单（订单结束时间）收入×10%预计，不等于实际已转入主场地的收益' . ($active ? '' : '；正式机构尚未启用真实分账'),
+        'basis' => '按已完成现金驾驶订单（订单结束时间）收入×10%预计，不等于实际已转入主场地的收益' .
+            (kwxMcnCommissionManualReport($policy) ? '；仅统计，月底人工核对打款，新提现不额外扣10%' : ($active ? '' : '；正式机构尚未启用真实分账')),
     ];
     // 机构账按不可变的申请时归属统计（即使日后解除绑定也不能吞掉已入账收益）。
     if (venue_scope_has_table($db, 'kwx_mcn_withdrawal_commissions')) {
@@ -237,7 +248,7 @@ function kwxMcnCommissionForViewer(Database $db, array $user, array $venues, str
 {
     if ((int)($user['role_id'] ?? 0) !== 3) return null;
     $policy = kwxMcnCommissionAccount((string)($user['username'] ?? ''), (int)($user['id'] ?? 0));
-    if ($policy === null || !kwxMcnCommissionActive($policy)) return null;
+    if ($policy === null || (!kwxMcnCommissionActive($policy) && !kwxMcnCommissionManualReport($policy))) return null;
     return kwxMcnCommissionForOrganization($db, [
         'admin_user_id' => (int)($user['id'] ?? 0),
         'username' => (string)($user['username'] ?? ''),

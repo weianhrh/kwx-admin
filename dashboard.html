@@ -4234,7 +4234,8 @@
       const rangeNames = { today: '今天', yesterday: '昨天', week: '本周', month: '本月' };
       const range = Object.prototype.hasOwnProperty.call(rangeNames, commission.range) ? commission.range : 'today';
       const hasBreakdown = !!commission.breakdown && typeof commission.breakdown === 'object' && !Array.isArray(commission.breakdown);
-      const estimateLabel = hasBreakdown ? '机构预计收益（净结算 × 10%）' : '机构预计收益（旧口径）';
+      const manual = commission.manual_settlement === true;
+      const estimateLabel = hasBreakdown ? (manual ? '机构收益统计（净结算 × 10%）' : '机构预计收益（净结算 × 10%）') : '机构预计收益（旧口径）';
       const estimate = hasBreakdown && commission.net_estimate_available !== true ? null : commission.amount;
       return '<div class="franchise-commission-panel">' +
         '<label class="franchise-commission-toggle"><input type="checkbox"' + (showCommission ? ' checked' : '') + '> 展示机构收益（10%）' + (commission.test ? ' · 测试机构' : '') + '</label>' +
@@ -4246,15 +4247,17 @@
         '</div>' +
         '<div aria-live="polite">' + rangeNames[range] + (validFranchiseMcnDemo(demo) ? '真实' : '') + estimateLabel + '：<strong class="franchise-commission-amount">' +
           escapeHtml(franchiseCommissionMoney(estimate)) + '</strong></div>' +
-        (Object.prototype.hasOwnProperty.call(commission, 'credited') ? '<div>期内已转入主场地收益：<strong class="franchise-commission-amount">' + escapeHtml(franchiseCommissionMoney(commission.credited)) + '</strong></div>' : '') +
-        (Object.prototype.hasOwnProperty.call(commission, 'total_credited') ? '<div>累计已转入主场地：<strong class="franchise-commission-amount">' + escapeHtml(franchiseCommissionMoney(commission.total_credited)) + '</strong></div>' : '') +
+        (Object.prototype.hasOwnProperty.call(commission, 'credited') && (!manual || Number(commission.credited) > 0) ? '<div>' + (manual ? '旧方案期内已入账（按入账时间）：' : '期内已转入主场地收益：') + '<strong class="franchise-commission-amount">' + escapeHtml(franchiseCommissionMoney(commission.credited)) + '</strong></div>' : '') +
+        (Object.prototype.hasOwnProperty.call(commission, 'total_credited') && (!manual || Number(commission.total_credited) > 0) ? '<div>' + (manual ? '旧方案历史累计已入账：' : '累计已转入主场地：') + '<strong class="franchise-commission-amount">' + escapeHtml(franchiseCommissionMoney(commission.total_credited)) + '</strong></div>' : '') +
         franchiseCommissionBreakdownHtml(commission) +
         '<small class="franchise-commission-note">' + escapeHtml(commission.basis || '') + '</small>' +
         franchiseMcnDemoRangeHtml(demo, rangeNames[range]) +
         '</div>' +
-        '<div class="franchise-commission-note">' + (validFranchiseMcnDemo(demo) ? '真实资金' : '') + '卡片为当前余额全额提现时的分账金额。子场地打款后，机构收益转入主场地' +
-        (commission.beneficiary_venue_id ? '（ID：' + escapeHtml(String(commission.beneficiary_venue_id)) + '）' : '') +
-        '，可通过主场地原提现入口申请，不重复扣除平台费。</div>' +
+        '<div class="franchise-commission-note">' + (manual
+          ? '提现金额依场地提现配置计算。机构收益仅统计，月底人工核对打款；不自动扣款或转入主场地。旧分账记录需单独核对。'
+          : (validFranchiseMcnDemo(demo) ? '真实资金' : '') + '卡片为当前余额全额提现时的分账金额。子场地打款后，机构收益转入主场地' +
+            (commission.beneficiary_venue_id ? '（ID：' + escapeHtml(String(commission.beneficiary_venue_id)) + '）' : '') +
+            '，可通过主场地原提现入口申请，不重复扣除平台费。') + '</div>' +
         '</div>';
     }
 
