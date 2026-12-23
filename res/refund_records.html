@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){cancelRefundFromBtn(this)
+}],
+['click',function(event,kwArgs){copyOrderNo(this.dataset.order)
+}]]);</script><script src="/kwx-defense.js?v=20261223a"></script>
   <meta charset="UTF-8" />
   <title>退款记录（仅显示已退款）</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -182,7 +185,7 @@
         const resp = await fetch('/api/finance/getRefundRecords.php?' + buildQuery(), {credentials:'include'});
         const data = await resp.json();
         if(data.code !== 0){
-          list.innerHTML = `<div class="loading">${data.msg || '加载失败'}</div>`;
+          list.innerHTML = `<div class="loading">${window.kwxText(data.msg || '加载失败')}</div>`;
           document.getElementById('pageInfo').textContent = '';
           return;
         }
@@ -212,14 +215,14 @@
 
         card.innerHTML = `
           <div class="venue-info">
-            <div class="venue-name">${r.venue_name || '未知场地'}</div>
-            <span><b>订单：</b>${r.order_id || '—'}</span>
-            <span><b>用户ID：</b>${r.uid ?? '—'}</span>
+            <div class="venue-name">${window.kwxText(r.venue_name || '未知场地')}</div>
+            <span><b>订单：</b>${window.kwxText(r.order_id || '—')}</span>
+            <span><b>用户ID：</b>${window.kwxText(r.uid ?? '—')}</span>
             <span><b>金额：</b>${amountText}</span>
             <span><b>状态：</b>已退款</span>
             <span style="grid-column:1/-1;"><b>原因：</b>${reasonText}</span>
-            <span><b>退款人：</b>${r.applicant_admin_uid ?? '—'}</span>
-            <span><b>时间：</b>${r.created_at || '—'}</span>
+            <span><b>退款人：</b>${window.kwxText(r.applicant_admin_uid ?? '—')}</span>
+            <span><b>时间：</b>${window.kwxText(r.created_at || '—')}</span>
           </div>
         
           <div class="venue-actions">
@@ -228,7 +231,7 @@
               type="button"
               data-order="${escapeAttr(r.order_id || '')}"
               data-uid="${escapeAttr(r.uid ?? '')}"
-              onclick="cancelRefundFromBtn(this)"
+              data-kw-click="h0"
             >
               取消退款
             </button>
@@ -237,7 +240,7 @@
               class="action-btn secondary"
               type="button"
               data-order="${escapeAttr(r.order_id || '')}"
-              onclick="copyOrderNo(this.dataset.order)"
+              data-kw-click="h1"
             >
               复制订单号
             </button>

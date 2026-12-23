@@ -11,6 +11,8 @@ function json_exit($code, $msg, $extra = []) {
 }
 
 /** ---------- 入参与鉴权 ---------- */
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
 $orderID = $_GET['order_id'] ?? '';
 
 if (!$orderID) {
@@ -28,7 +30,7 @@ try {
 
     /** ---------- 1) 锁定订单行 ---------- */
     $stmt = $database->prepare(
-        "SELECT status, start_time, billing_rules,uid, payment_amount, pays_type 
+        "SELECT reservation_id, status, start_time, billing_rules,uid, payment_amount, pays_type 
          FROM orders 
          WHERE order_id = ? 
          FOR UPDATE"
@@ -43,7 +45,8 @@ try {
         json_exit(400, '订单不存在');
     }
 
-    $orderStatus = $orderRow['status'];
+    kwxRequireSite($database,$kwxActor,$orderRow['reservation_id']);
+$orderStatus = $orderRow['status'];
     $uid = $orderRow['uid'];
     
     if ($orderStatus !== '正在驾驶') {

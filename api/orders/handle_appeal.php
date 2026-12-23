@@ -1,8 +1,12 @@
 <?php
 require_once '../Database.php';
 header('Content-Type: application/json');
+header('Cache-Control: private, no-store');
 
 $database = new Database();
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
+$kwxFilter=kwxSitePredicate($database,$kwxActor,'o.reservation_id');
 
 // 鉴权
 $session_token = $_COOKIE['session_token'] ?? null;
@@ -22,7 +26,7 @@ $id = $_POST['appeal_id'] ?? null;
 $action = $_POST['action'] ?? null; // approve / reject
 $result = $_POST['result'] ?? '';
 
-if (!$id || !in_array($action, ['approve', 'reject'])) {
+if (!is_string($result) || preg_match('/<\s*[a-z!\/][^>]*>/iu',$result) || !$id || !in_array($action, ['approve', 'reject'])) {
     echo json_encode(['code' => 1003, 'msg' => '参数错误']);
     exit;
 }
@@ -30,7 +34,8 @@ if (!$id || !in_array($action, ['approve', 'reject'])) {
 $status = $action === 'approve' ? 1 : 2;
 $handled_at = date('Y-m-d H:i:s');
 
-$sql = "UPDATE order_appeals SET status = ?, result = ?, handler_uid = ?, handled_at = ? WHERE id = ?";
+$kwxHistory=venue_scope_is_platform_admin($kwxActor)?'1=1':"EXISTS(SELECT 1 FROM orders o WHERE o.order_id=order_appeals.order_id AND {$kwxFilter})";
+$sql = "UPDATE order_appeals SET status = ?, result = ?, handler_uid = ?, handled_at = ? WHERE id = ? AND status=0 AND EXISTS(SELECT 1 FROM orders own WHERE own.order_id=order_appeals.order_id AND own.uid=order_appeals.user_id) AND {$kwxHistory}";
 $affected = $database->query($sql, [$status, $result, $handler_uid, $handled_at, $id], true);
 
 if ($affected) {

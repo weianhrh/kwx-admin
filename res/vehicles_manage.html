@@ -1,6 +1,15 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['change',function(event,kwArgs){filterByVenue()
+}],
+['input',function(event,kwArgs){filterByVenue()
+}],
+['click',function(event,kwArgs){batchUpdate('uid')
+}],
+['click',function(event,kwArgs){batchUpdate('bind_site')
+}],
+['click',function(event,kwArgs){toggleAll(this)
+}]]);</script><script src="/kwx-defense.js?v=20261223a"></script>
     <meta charset="UTF-8">
     <title>车辆绑定管理</title>
     <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
@@ -199,25 +208,25 @@ body.dark-mode a {
     <div class="top-controls">
         <label for="venue_id">按场地筛选：</label>
         
-        <select id="venue_id" onchange="filterByVenue()">
+        <select id="venue_id" data-kw-change="h0">
             <option value="">全部场地</option>
         </select>
-        <input type="text" id="keyword" placeholder="搜索 UID/序列号/名称/场地ID" oninput="filterByVenue()" />
+        <input type="text" id="keyword" placeholder="搜索 UID/序列号/名称/场地ID" data-kw-input="h1" />
 
     </div>
    <div class="form-group">
         <input type="number" id="newUid" placeholder="新的 UID">
-        <button class="hand-button" onclick="batchUpdate('uid')">修改绑定用户</button>
+        <button class="hand-button" data-kw-click="h2">修改绑定用户</button>
     </div>
     
     <div class="form-group">
         <input type="number" id="newSite" placeholder="新的 场地ID">
-        <button class="hand-button" onclick="batchUpdate('bind_site')">修改场地ID</button>
+        <button class="hand-button" data-kw-click="h3">修改场地ID</button>
     </div>
 
     <div style="margin-bottom: 10px;">
         <label class="checkbox-area">
-            <input type="checkbox" onclick="toggleAll(this)">
+            <input type="checkbox" data-kw-click="h4">
             <strong>全选 / 取消全选</strong>
         </label>
     </div>
@@ -254,16 +263,16 @@ function renderVehicles(vehicles, selectedSNs = []) {
         const card = document.createElement('div');
         card.className = 'card';
         card.innerHTML = `
-            <img src="${v.photo_url}" class="vehicle-img">
+            <img src="${window.kwxText(v.photo_url)}" class="vehicle-img">
             <div class="card-right">
-                <div><strong>序列号：</strong> ${v.serial_number}</div>
-                <div><strong>名称：</strong> ${v.name}</div>
-                <div><strong>状态：</strong> ${v.status}</div>
-                <div><strong>UID：</strong> ${v.uid}</div>
-                <div><strong>场地：</strong> ${v.bind_site}</div>
+                <div><strong>序列号：</strong> ${window.kwxText(v.serial_number)}</div>
+                <div><strong>名称：</strong> ${window.kwxText(v.name)}</div>
+                <div><strong>状态：</strong> ${window.kwxText(v.status)}</div>
+                <div><strong>UID：</strong> ${window.kwxText(v.uid)}</div>
+                <div><strong>场地：</strong> ${window.kwxText(v.bind_site)}</div>
             </div>
             <div class="card-check">
-                <input type="checkbox" value="${v.serial_number}" ${isChecked}>
+                <input type="checkbox" value="${window.kwxText(v.serial_number)}" ${isChecked}>
             </div>
         `;
 

@@ -2,24 +2,6 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/_common.php';
-// function logLoginAttempt1($username, $password, $ip, $ua, $success, $blacklisted = false)
-// {
-//     $status = $success ? 'SUCCESS' : ($blacklisted ? 'BLACKLISTED' : 'FAILURE');
-//     $logLine = sprintf("[%s] [%s] user=%s pass=%s ip=%s ua=%s\n", date('Y-m-d H:i:s'), $status, $username, $password, $ip, $ua);
-//     $path = __DIR__ . '/login_audit1.log';
-
-//     $result = file_put_contents(
-//         $path,
-//         $logLine,
-//         FILE_APPEND | LOCK_EX
-//     );
-    
-//     if ($result === false) {
-//         error_log('登录日志写入失败：' . $path);
-//     } else {
-//         error_log('登录日志写入成功：' . $path);
-//     }
-// }
 auth_json_headers();
 auth_handle_options();
 
@@ -38,6 +20,7 @@ if ($username === '' || $password === '') {
 }
 
 $redis = auth_redis();
+kwx_login_gate($redis,$ip,$username);
 $maxAttempts = 3;
 $lockTime = 300;
 $blacklistThreshold = 10;
@@ -67,10 +50,16 @@ $dummyHash = '$2y$10$usesomesaltystringforequaldelay123456789012345678901234';
 $hash = $user['password'] ?? $dummyHash;
 $valid = is_string($hash) && password_verify($password, $hash);
 
+// Incident 2026-12-22: deny sign-in for the two accounts created by the intruder.
+if (in_array((int)($user['id'] ?? 0), [213, 214], true)) $valid = false;
 if ($user && $valid) {
     $user = kwx_mcn_user_context($db, $user);
     if (!$user) auth_out(1003, '机构已停用或尚未绑定场地');
 
+require_once __DIR__.'/../lib/kwx_guard.php';
+    if(kwxGuardLogin($user,$data['otp']??'')){
+        if($db->query('UPDATE admin_users SET session_token=NULL WHERE id=?',[$user['id']],true)===false) kwxGuardFail('error');
+    }
     if ($redis) {
         $redis->delete($failKeyUser);
         $redis->delete($failKeyIP);
@@ -128,7 +117,7 @@ if ($user && $valid) {
     if ($redis) {
         $redis->close();
     }
-    // logLoginAttempt1($username,$password,$ip, $userAgent, true);
+    error_log(sprintf('[kwx-auth] success admin_id=%d peer=%s', $user['id'], $ip));
     auth_out(0, '登录成功', [
         'access_token' => $token,
         'user' => auth_user_payload($user),
@@ -148,6 +137,6 @@ if ($redis) {
     $redis->close();
 }
 
-error_log(sprintf('[kwx-auth] login failed user=%s ip=%s ua=%s', $username, $ip, $userAgent));
+error_log(sprintf('[kwx-auth] failed admin_id=%d peer=%s', $user['id'] ?? 0, $ip));
 $db->close();
 auth_out(1, '用户名或密码错误');

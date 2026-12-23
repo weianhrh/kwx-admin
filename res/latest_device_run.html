@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>酷玩星设备面板</title>
@@ -175,10 +175,10 @@ function renderTop(data){
   const topN = Array.isArray(data) ? data.slice(0, data.length) : [];
   grid.innerHTML=topN.map(r=>`
     <div class="status-card">
-      <div class="kv"><b class="wrap">${r.venue_name||'-'}</b> / <span class="wrap">${r.device_name||'-'}</span></div>
+      <div class="kv"><b class="wrap">${window.kwxText(r.venue_name||'-')}</b> / <span class="wrap">${window.kwxText(r.device_name||'-')}</span></div>
       <div class="kv">在线状态：${colorStatus(r.online_status)}</div>
       <div class="kv">操作状态：${colorStatus(r.operation_status)}</div>
-      <div class="kv">驾驶人：<span class="wrap">${r.driver_nickname||'-'}</span></div>
+      <div class="kv">驾驶人：<span class="wrap">${window.kwxText(r.driver_nickname||'-')}</span></div>
       <div class="kv">开始时间：${fmtTime(r.start_time)}</div>
       <div class="kv">结束时间：${fmtTime(r.end_time)}</div>
     </div>`).join('');
@@ -193,11 +193,11 @@ function renderTable(data){
     const pay   = r.pay_type || '-';
     return `
       <tr>
-        <td data-label="场地名称"><span class="wrap">${r.venue_name||'-'}</span></td>
-        <td data-label="设备名称"><span class="wrap">${r.device_name||'-'}</span></td>
+        <td data-label="场地名称"><span class="wrap">${window.kwxText(r.venue_name||'-')}</span></td>
+        <td data-label="设备名称"><span class="wrap">${window.kwxText(r.device_name||'-')}</span></td>
         <td data-label="在线状态"><span>${colorStatus(r.online_status)}</span></td>
         <td data-label="操作状态"><span>${colorStatus(r.operation_status)}</span></td>
-        <td data-label="用户昵称"><span class="wrap">${r.driver_nickname||'-'}</span></td>
+        <td data-label="用户昵称"><span class="wrap">${window.kwxText(r.driver_nickname||'-')}</span></td>
         <td data-label="开始时间"><span>${fmtTime(r.start_time)}</span></td>
         <td data-label="结束时间"><span>${fmtTime(r.end_time)}</span></td>
         <td data-label="驾驶时长"><span>${dur}</span></td>

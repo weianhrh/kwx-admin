@@ -23,6 +23,9 @@ if (!$user || !$user['role_id']) {
 }
 
 $role_id  = (int)$user['role_id'];
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
+if (!venue_scope_is_platform_admin($kwxActor)) kwxRequireSite($database,$kwxActor,$kwxActor['venue_id']??0);
 $venue_id = $user['venue_id'];
 $username = $user['username'];
 
@@ -78,7 +81,7 @@ if (!in_array($role_id, [1, 2], true)) {
                    nickname AS username,
                    IFNULL(headimgurl, 'https://app.kwxapp.cn/img/logo.png') AS avatar,
                    created_at,
-                   wallet,
+                   NULL AS wallet,
                    last_login AS jointime,
                    deleted,
                IFNULL(is_mute, 0) AS is_mute
@@ -108,6 +111,14 @@ if (!in_array($role_id, [1, 2], true)) {
 // 条件查询
 $params = [];
 $filterSql = '';
+if (!venue_scope_is_platform_admin($kwxActor)) {
+    // Venue staff may look up an exact UID to grant local energy. Never enumerate unrelated accounts.
+    if ($id === '') {
+        $filterSql .= " AND (EXISTS (SELECT 1 FROM energy_records er WHERE er.user_uid=users.uid AND er.venue_id=?) OR EXISTS (SELECT 1 FROM orders o WHERE o.uid=users.uid AND o.reservation_id=?))";
+        $params[]=$venue_id; $params[]=$venue_id;
+    }
+    if ($phone!=='' || $invitation_code!=='') kwxAccessDenied();
+}
 
 if ($id !== '') {
     $filterSql .= " AND uid = ?";

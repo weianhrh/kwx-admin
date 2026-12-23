@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__.'/../lib/kwx_guard.php';
+if(($_SERVER['REQUEST_METHOD']??'')==='POST') kwxGuardStep($_COOKIE['session_token']??'');
+
 require_once '../Database.php';  // 确保路径正确
 
 // 创建数据库连接

@@ -2,7 +2,34 @@
 <!DOCTYPE html> 
 <html lang="zh-CN"> 
  
-<head> 
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){if(event.target===this) closeDeviceFieldModal()
+}],
+['click',function(event,kwArgs){closeDeviceFieldModal()
+}],
+['click',function(event,kwArgs){closeDeviceFieldModal()
+}],
+['click',function(event,kwArgs){submitDeviceFieldModal()
+}],
+['click',function(event,kwArgs){if(event.target===this) closeImageDeviceModal()
+}],
+['click',function(event,kwArgs){closeImageDeviceModal()
+}],
+['click',function(event,kwArgs){toggleBackImageEditor()
+}],
+['click',function(event,kwArgs){closeImageDeviceModal()
+}],
+['click',function(event,kwArgs){submitImageDeviceModal()
+}],
+['click',function(event,kwArgs){if(event.target===this) closeStreamStatusModal()
+}],
+['click',function(event,kwArgs){closeStreamStatusModal()
+}],
+['click',function(event,kwArgs){closeStreamStatusModal()
+}],
+['click',function(event,kwArgs){goToConfig(this)
+}],
+['click',function(event,kwArgs){goToModify(this)
+}]]);</script> 
     <meta charset="UTF-8"> 
     <meta name="viewport" content="width=device-width, initial-scale=1.0"> 
     <title>酷玩星设备管理</title> 
@@ -1562,14 +1589,14 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
 
 
 <!-- 场地ID / 用户ID 修改模态框 -->
-<div id="deviceFieldModal" class="modal device-mini-modal" onclick="if(event.target===this) closeDeviceFieldModal()">
+<div id="deviceFieldModal" class="modal device-mini-modal" data-kw-click="h0">
     <div class="modal-content">
         <div class="device-modal-head">
             <div>
                 <h2 id="deviceFieldModalTitle">修改信息</h2>
                 <p id="deviceFieldModalSub">点击胶囊标签即可修改对应字段</p>
             </div>
-            <span class="modal-close" onclick="closeDeviceFieldModal()">&times;</span>
+            <span class="modal-close" data-kw-click="h1">&times;</span>
         </div>
         <div class="device-modal-body">
             <div class="form-group">
@@ -1579,22 +1606,22 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
             <div class="device-modal-message" id="deviceFieldModalMessage"></div>
         </div>
         <div class="device-modal-actions">
-            <button type="button" onclick="closeDeviceFieldModal()">取消</button>
-            <button type="button" class="primary-action" id="deviceFieldModalSave" onclick="submitDeviceFieldModal()">保存修改</button>
+            <button type="button" data-kw-click="h2">取消</button>
+            <button type="button" class="primary-action" id="deviceFieldModalSave" data-kw-click="h3">保存修改</button>
         </div>
     </div>
 
 </div>
 
 <!-- 图传修改模态框 -->
-<div id="imageDeviceModal" class="modal device-mini-modal" onclick="if(event.target===this) closeImageDeviceModal()">
+<div id="imageDeviceModal" class="modal device-mini-modal" data-kw-click="h4">
     <div class="modal-content">
         <div class="device-modal-head">
             <div>
                 <h2>编辑图传</h2>
                 <p>前图传可填写 device_information.id 或 room_id，后图传默认收起。</p>
             </div>
-            <span class="modal-close" onclick="closeImageDeviceModal()">&times;</span>
+            <span class="modal-close" data-kw-click="h5">&times;</span>
         </div>
         <div class="device-modal-body">
             <div class="form-group">
@@ -1605,7 +1632,7 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
                 <label for="imageDeviceRoomInput">room_id</label>
                 <input type="text" id="imageDeviceRoomInput" readonly placeholder="保存后自动同步显示">
             </div>
-            <button type="button" class="image-back-toggle" id="imageBackToggle" onclick="toggleBackImageEditor()">
+            <button type="button" class="image-back-toggle" id="imageBackToggle" data-kw-click="h6">
                 <i class="fas fa-plus"></i><span>后图传编辑</span>
             </button>
             <div class="image-back-editor" id="imageBackEditor">
@@ -1617,21 +1644,21 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
             <div class="device-modal-message" id="imageDeviceModalMessage"></div>
         </div>
         <div class="device-modal-actions">
-            <button type="button" onclick="closeImageDeviceModal()">取消</button>
-            <button type="button" class="primary-action" id="imageDeviceModalSave" onclick="submitImageDeviceModal()">保存修改</button>
+            <button type="button" data-kw-click="h7">取消</button>
+            <button type="button" class="primary-action" id="imageDeviceModalSave" data-kw-click="h8">保存修改</button>
         </div>
     </div>
 </div>
 
 <!-- 流状态检测模态框 -->
-<div id="streamStatusModal" class="modal device-mini-modal" onclick="if(event.target===this) closeStreamStatusModal()">
+<div id="streamStatusModal" class="modal device-mini-modal" data-kw-click="h9">
     <div class="modal-content">
         <div class="device-modal-head">
             <div>
                 <h2>流状态检测</h2>
                 <p>检测结果在这里展示</p>
             </div>
-            <span class="modal-close" onclick="closeStreamStatusModal()">&times;</span>
+            <span class="modal-close" data-kw-click="h10">&times;</span>
         </div>
         <div class="device-modal-body">
             <div class="stream-status-box">
@@ -1641,7 +1668,7 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
             </div>
         </div>
         <div class="device-modal-actions">
-            <button type="button" onclick="closeStreamStatusModal()">关闭</button>
+            <button type="button" data-kw-click="h11">关闭</button>
         </div>
     </div>
 </div>
@@ -2186,7 +2213,7 @@ function displayDevices(devices) {
         const deviceNameText = truncateText(deviceNameFull, 8);
 
         card.innerHTML = `
-            <img class="device-img" src="${device.photo_url || ''}" alt="设备图片">
+            <img class="device-img" src="${window.kwxText(device.photo_url || '')}" alt="设备图片">
 
             <div class="device-info">
                 <div class="device-head">
@@ -2198,7 +2225,7 @@ function displayDevices(devices) {
                     </span>
                 </div>
 
-                <div class="device-serial">序列号：${device.serial_number || '-'}</div>
+                <div class="device-serial">序列号：${window.kwxText(device.serial_number || '-')}</div>
 
                 <div class="device-image-row">
                     <span class="device-image-pill device-front-image-serial"
@@ -2215,40 +2242,40 @@ function displayDevices(devices) {
                 <div class="device-tags">
                     <div class="device-tags-row">
                         <span class="device-tag editable-tag device-venue-id"
-                              data-serial="${device.serial_number || ''}"
-                              data-bind-site="${device.bind_site || ''}"
-                              title="点击修改场地ID">场地ID：${device.bind_site ?? '-'}</span>
+                              data-serial="${window.kwxText(device.serial_number || '')}"
+                              data-bind-site="${window.kwxText(device.bind_site || '')}"
+                              title="点击修改场地ID">场地ID：${window.kwxText(device.bind_site ?? '-')}</span>
                         <span class="device-tag editable-tag device-uid"
-                              data-serial="${device.serial_number || ''}"
-                              data-uid="${device.uid || ''}"
-                              title="点击修改绑定用户ID">绑定用户：${device.uid || '未绑定'}</span>
+                              data-serial="${window.kwxText(device.serial_number || '')}"
+                              data-uid="${window.kwxText(device.uid || '')}"
+                              title="点击修改绑定用户ID">绑定用户：${window.kwxText(device.uid || '未绑定')}</span>
                     </div>
                 </div>
 
-                <div class="ban-end-time" data-serial="${device.serial_number}">
+                <div class="ban-end-time" data-serial="${window.kwxText(device.serial_number)}">
                     ${device.is_banned ? '正在获取封禁结束时间...' : ''}
                 </div>
             </div>
 
             <div class="button-group">
-                <button class="modify-btn" data-serial="${device.serial_number}" data-banned="${device.is_banned ? 1 : 0}">
+                <button class="modify-btn" data-serial="${window.kwxText(device.serial_number)}" data-banned="${device.is_banned ? 1 : 0}">
                     <i class="fas ${device.is_banned ? 'fa-unlock' : 'fa-ban'}"></i><span>${device.is_banned ? '解封' : '封禁'}</span>
                 </button>
 
-                <button class="violation-notice-btn" data-serial="${device.serial_number}">
+                <button class="violation-notice-btn" data-serial="${window.kwxText(device.serial_number)}">
                     <i class="fas fa-bell"></i><span>违规通知</span>
                 </button>
 
-                <button class="modify-config-btn" onclick="goToConfig(this)" data-device='${JSON.stringify(device)}'>
+                <button class="modify-config-btn" data-kw-click="h12" data-device='${window.kwxText(JSON.stringify(device))}'>
                     <i class="fas fa-sliders-h"></i><span>配置</span>
                 </button>
 
-                <button class="modify-info-btn" onclick="goToModify(this)" data-device='${JSON.stringify(device)}'>
+                <button class="modify-info-btn" data-kw-click="h13" data-device='${window.kwxText(JSON.stringify(device))}'>
                     <i class="fas fa-pen"></i><span>信息</span>
                 </button>
                 <button class="check-stream-btn"
-                        data-serial="${device.serial_number || ''}"
-                        data-playing-stream-id="${device.image_device_room_id || ''}">
+                        data-serial="${window.kwxText(device.serial_number || '')}"
+                        data-playing-stream-id="${window.kwxText(device.image_device_room_id || '')}">
                     <i class="fas fa-broadcast-tower"></i><span>检测流状态</span>
                 </button>
                 ${canDeleteDevices && device.id ? `

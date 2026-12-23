@@ -1,7 +1,36 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <!-- PaymentDisbursement.html - Stitch风格优化版 -->
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){applyWithdrawal()
+}],
+['click',function(event,kwArgs){window.location.href=withdrawalDetailUrl('VenueFundChanges.html', accountCache.venue_id || pageVenueId)
+}],
+['click',function(event,kwArgs){closeCustomModal()
+}],
+['click',function(event,kwArgs){event.stopPropagation()
+}],
+['click',function(event,kwArgs){closeCustomModal()
+}],
+['click',function(event,kwArgs){closeCustomModal()
+}],
+['click',function(event,kwArgs){showImageFeeInfo(event)
+}],
+['click',function(event,kwArgs){showImageFeeInfo(event)
+}],
+['click',function(event,kwArgs){showWithdrawalDetail(kwArgs[0])
+}],
+['click',function(event,kwArgs){cancelWithdrawal(kwArgs[0], this)
+}],
+['click',function(event,kwArgs){changePage(1)
+}],
+['click',function(event,kwArgs){changePage(kwArgs[0])
+}],
+['click',function(event,kwArgs){changePage(kwArgs[0])
+}],
+['click',function(event,kwArgs){changePage(kwArgs[0])
+}],
+['click',function(event,kwArgs){changePage(kwArgs[0])
+}]]);</script><script src="/kwx-defense.js?v=20261223a"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>提现申请</title>
@@ -118,6 +147,23 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
+    }
+
+    .refresh-account-button {
+      flex: 0 0 auto;
+      padding: 7px 13px;
+      min-height: 30px;
+      border: 1px solid var(--primary);
+      border-radius: 7px;
+      background: transparent;
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .refresh-account-button:disabled {
+      opacity: .55;
+      cursor: not-allowed;
     }
 
     .section-title {
@@ -796,6 +842,168 @@
       text-align: left !important;
     }
 
+    /* 仅金币礼物明细使用宽表格弹窗，其他提示、提现确认及普通详情不受影响。 */
+    .custom-modal-mask.gift-income-modal .custom-modal {
+      width: min(1080px, 100%);
+      max-height: calc(100vh - 40px);
+      max-height: calc(100dvh - 40px);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .gift-income-modal .custom-modal-head,
+    .gift-income-modal .custom-modal-actions {
+      flex: 0 0 auto;
+    }
+
+    .gift-income-modal .custom-modal-content {
+      min-height: 0;
+      padding: 16px 20px 8px;
+      overflow-y: auto;
+      white-space: normal;
+      line-height: 1.4;
+    }
+
+    .gift-income-summary {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .gift-income-stat {
+      min-width: 0;
+      padding: 10px 12px;
+      border: 1px solid var(--border-light);
+      border-radius: 8px;
+      background: var(--card-soft);
+    }
+
+    .gift-income-stat-main {
+      border-color: rgba(15, 143, 140, .24);
+      background: var(--primary-soft);
+    }
+
+    .gift-income-stat-label {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.3;
+    }
+
+    .gift-income-stat strong {
+      display: block;
+      color: var(--text);
+      font-size: 18px;
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+
+    .gift-income-stat-main strong {
+      color: var(--primary-dark);
+    }
+
+    .gift-income-stat strong small {
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .gift-income-note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+      margin: 8px 0 12px;
+    }
+
+    .gift-income-table-wrap {
+      max-height: min(50vh, 430px);
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .gift-income-table {
+      width: 100%;
+      min-width: 780px;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .gift-income-table th,
+    .gift-income-table td {
+      height: auto;
+      padding: 8px 10px;
+      white-space: nowrap;
+      font-size: 12px;
+      line-height: 1.4;
+      text-align: left;
+    }
+
+    .gift-income-table th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: var(--card-soft);
+    }
+
+    .gift-income-table td:last-child,
+    .gift-income-table th:last-child,
+    .gift-income-table .gift-income-gold {
+      text-align: right;
+    }
+
+    .gift-income-table .gift-income-amount {
+      font-weight: 800;
+    }
+
+    .gift-income-table .gift-income-credit {
+      color: var(--success-text);
+    }
+
+    .gift-income-table .gift-income-debit {
+      color: var(--danger-text);
+    }
+
+    .gift-income-table .gift-income-empty {
+      padding: 22px 10px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .gift-income-modal .pager {
+      min-height: 38px;
+      padding: 8px 0 0;
+    }
+
+    .gift-income-modal .custom-modal-actions {
+      padding-bottom: 12px;
+    }
+
+    .gift-income-modal .custom-modal-btn {
+      height: 36px;
+    }
+
+    @media (max-width: 700px) {
+      .custom-modal-mask.gift-income-modal {
+        padding: 10px;
+      }
+
+      .custom-modal-mask.gift-income-modal .custom-modal {
+        max-height: calc(100vh - 20px);
+        max-height: calc(100dvh - 20px);
+      }
+
+      .gift-income-modal .custom-modal-content {
+        padding: 12px;
+      }
+
+      .gift-income-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
     .detail-list {
       display: grid;
       gap: 9px;
@@ -1117,7 +1325,10 @@
 
     <section class="section-card">
       <div class="section-head">
-        <div class="section-title">余额详情</div>
+        <div class="section-title-row">
+          <div class="section-title">余额详情</div>
+          <button type="button" id="refresh-account" class="refresh-account-button">刷新余额</button>
+        </div>
       </div>
       <div class="amount-grid" id="amount-info">
         <div class="amount-item"><div class="amount-icon">≋</div><div class="amount-content"><div class="amount-label">总余额:</div><div class="amount-value">--</div></div></div>
@@ -1144,8 +1355,8 @@
           <!--<span class="fee-tip">手续费：以系统计算为准</span>-->
         </div>
         <input type="number" id="withdraw-amount" class="withdraw-input" placeholder="申请到账金额" min="0" step="0.01" />
-        <button class="withdraw-button" id="withdraw-button" type="button" onclick="applyWithdrawal()">立即提现</button>
-        <button class="ledger-button" type="button" onclick="window.location.href='VenueFundChanges.html'">场地流水变动记录</button>
+        <button class="withdraw-button" id="withdraw-button" type="button" data-kw-click="h0">立即提现</button>
+        <button class="ledger-button" type="button" data-kw-click="h1">场地流水变动记录</button>
         <div id="status-message" class="status-message">正在申请提现...</div>
       </div>
     </section>
@@ -1175,24 +1386,26 @@
     </section>
   </div>
 
-  <div class="custom-modal-mask" id="custom-modal-mask" onclick="closeCustomModal()">
-    <div class="custom-modal" onclick="event.stopPropagation()">
+  <div class="custom-modal-mask" id="custom-modal-mask" data-kw-click="h2">
+    <div class="custom-modal" data-kw-click="h3">
       <div class="custom-modal-head">
         <div class="custom-modal-title" id="custom-modal-title">提示</div>
-        <button class="custom-modal-close" type="button" onclick="closeCustomModal()">×</button>
+        <button class="custom-modal-close" type="button" data-kw-click="h4">×</button>
       </div>
       <div class="custom-modal-content" id="custom-modal-content"></div>
       <div class="custom-modal-actions">
-        <button class="custom-modal-btn" type="button" onclick="closeCustomModal()">知道了</button>
+        <button class="custom-modal-btn" type="button" data-kw-click="h5">知道了</button>
       </div>
     </div>
   </div>
 
   <script>
     const API_ACCOUNT = '/api/pay/CalculateSettlements.php';
+    const API_SYNC_GIFT = '/api/pay/SyncGiftNetIncome.php';
     const API_APPLY = '/api/pay/ApplyWithdrawal.php';
     const API_RECORDS = '/api/pay/getWithdrawalRecords.php';
     const API_REVERSE = '/api/pay/handleWithdrawalReversal.php';
+    const API_GIFT_INCOME = '/api/pay/GetVenueFundChanges.php';
     const pageVenueId = new URLSearchParams(window.location.search).get('venue_id') || '';
 
     function withVenueParam(url) {
@@ -1241,7 +1454,9 @@
       }[s]));
     }
 
-    function openCustomModal(title, content, isHtml) {
+    function openCustomModal(title, content, isHtml, mode = '') {
+      const mask = document.getElementById('custom-modal-mask');
+      mask.classList.toggle('gift-income-modal', mode === 'gift-income');
       document.getElementById('custom-modal-title').textContent = title || '提示';
       const contentEl = document.getElementById('custom-modal-content');
       if (isHtml) {
@@ -1249,15 +1464,140 @@
       } else {
         contentEl.textContent = content || '';
       }
-      document.getElementById('custom-modal-mask').style.display = 'flex';
+      mask.style.display = 'flex';
     }
 
     function showCustomModal(title, content) {
       openCustomModal(title, content, false);
     }
 
+    let giftIncomeRequest = 0;
+    let accountLoadRequest = 0;
+    let withdrawalSubmitting = false;
+
     function closeCustomModal() {
-      document.getElementById('custom-modal-mask').style.display = 'none';
+      giftIncomeRequest++;
+      const mask = document.getElementById('custom-modal-mask');
+      mask.style.display = 'none';
+      mask.classList.remove('gift-income-modal');
+    }
+
+    // 查询已入账、提现扣减、撤销退回的完整台账；历史记录不因提现而删除。
+    function loadGiftIncomePage(page = 1) {
+      const venue = String(accountCache.venue_id || pageVenueId || '');
+      if (!/^\d+$/.test(venue) || Number(venue) <= 0
+          || (pageVenueId && Number(venue) !== Number(pageVenueId))) {
+        showCustomModal('金币礼物净收益', '暂时无法确认当前场地，请刷新页面后重试。');
+        return;
+      }
+      page = Number.isSafeInteger(page) && page > 0 ? page : 1;
+      const title = '金币礼物净收益明细';
+      const requestId = ++giftIncomeRequest;
+      const showGiftModal = (content, isHtml = false) => openCustomModal(title, content, isHtml, 'gift-income');
+      showGiftModal('正在加载资金明细...');
+      const stillCurrent = () => requestId === giftIncomeRequest
+        && document.getElementById('custom-modal-mask').classList.contains('gift-income-modal')
+        && document.getElementById('custom-modal-mask').style.display === 'flex'
+        && document.getElementById('custom-modal-title').textContent === title;
+      const params = new URLSearchParams({
+        venue_id: venue, change_type: 'gift_net_ledger', page: String(page), page_size: '10'
+      });
+      fetch(API_GIFT_INCOME + '?' + params.toString(), {cache: 'no-store', credentials: 'same-origin'})
+        .then(response => response.json())
+        .then(response => {
+          if (!stillCurrent()) return;
+          const result = response.data;
+          if (response.code !== 0 || !result || String(result.venue_id) !== venue
+              || !Array.isArray(result.rows)) {
+            showGiftModal(response.code !== 0 ? (response.msg || '读取明细失败，请重试。')
+              : '流水所属场地无法确认，请刷新页面后重试。', false);
+            return;
+          }
+          const current = Number(result.page);
+          const pageSize = Number(result.page_size);
+          const total = Number(result.total);
+          if (![current, pageSize, total].every(Number.isSafeInteger)
+              || current <= 0 || pageSize <= 0 || total < 0) {
+            showGiftModal('流水分页数据异常，请刷新页面后重试。', false);
+            return;
+          }
+          const pages = Math.max(1, Math.ceil(total / pageSize));
+          const rows = result.rows;
+          const typeLabels = {
+            gift_net_income: '金币礼物入账',
+            gift_net_withdrawal: '提现扣减金币收益',
+            gift_net_reversal: '撤销提现退回金币收益'
+          };
+          const validAmount = row => Number.isFinite(Number(row.change_amount))
+            && (row.source_type === 'gift_net_withdrawal' ? Number(row.change_amount) < 0 : Number(row.change_amount) > 0);
+          if (rows.some(row => String(row.venue_id) !== venue
+              || !Object.prototype.hasOwnProperty.call(typeLabels, row.source_type) || !validAmount(row))) {
+            showGiftModal('流水记录与当前场地不符，请刷新后重试。', false);
+            return;
+          }
+          const rowsHtml = rows.length ? rows.map(row => {
+            const positive = Number(row.change_amount) > 0;
+            const sourceLabel = row.source_type === 'gift_net_income' ? '礼物' : '提现';
+            return `
+              <tr>
+                <td>${esc(row.change_date || '-')}</td>
+                <td>${typeLabels[row.source_type]}</td>
+                <td>${sourceLabel} #${esc(row.source_id ?? '-')}</td>
+                <td class="gift-income-gold">${esc(row.consumed_gold ?? '-')}</td>
+                <td>${esc(row.send_time || '-')}</td>
+                <td class="gift-income-amount ${positive ? 'gift-income-credit' : 'gift-income-debit'}">${positive ? '+' : ''}${money(row.change_amount)}</td>
+              </tr>`;
+          }).join('') : '<tr><td colspan="6" class="gift-income-empty">暂无金币礼物净收益变动记录</td></tr>';
+          const summary = result.summary || {};
+          if (['gift_net_remaining','gift_net_income_total','gift_net_withdrawal_total','gift_net_reversal_total']
+              .some(k => summary[k] == null || !Number.isFinite(Number(summary[k])) || Number(summary[k]) < 0)) {
+            showGiftModal('收益汇总异常，请刷新页面后重试。', false);
+            return;
+          }
+          showGiftModal(`
+            <div class="gift-income-summary">
+              <div class="gift-income-stat gift-income-stat-main">
+                <span class="gift-income-stat-label">剩余待提现</span>
+                <strong>${money(summary.gift_net_remaining)} <small>元</small></strong>
+              </div>
+              <div class="gift-income-stat">
+                <span class="gift-income-stat-label">累计入账</span>
+                <strong>${money(summary.gift_net_income_total)} <small>元</small></strong>
+              </div>
+              <div class="gift-income-stat">
+                <span class="gift-income-stat-label">提现扣减</span>
+                <strong>${money(summary.gift_net_withdrawal_total)} <small>元</small></strong>
+              </div>
+              <div class="gift-income-stat">
+                <span class="gift-income-stat-label">撤销退回</span>
+                <strong>${money(summary.gift_net_reversal_total)} <small>元</small></strong>
+              </div>
+            </div>
+            <p class="gift-income-note">已计入普通资金余额；提现先用电池收益，再用金币收益，金币收益不重复扣除平台分成或提现手续费。</p>
+            <div class="gift-income-table-wrap">
+              <table class="gift-income-table" aria-label="金币礼物净收益变动记录">
+                <thead><tr>
+                  <th scope="col">变动时间</th>
+                  <th scope="col">变动类型</th>
+                  <th scope="col">关联单号（ID）</th>
+                  <th scope="col" class="gift-income-gold">消费金币</th>
+                  <th scope="col">送礼时间</th>
+                  <th scope="col">收益变动（元）</th>
+                </tr></thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
+            <div class="pager">
+              <button type="button" id="gift-income-prev" ${current <= 1 ? 'disabled' : ''}>上一页</button>
+              <span>${current} / ${pages} 页，共 ${total} 笔</span>
+              <button type="button" id="gift-income-next" ${current >= pages ? 'disabled' : ''}>下一页</button>
+            </div>`, true);
+          document.getElementById('gift-income-prev').onclick = () => loadGiftIncomePage(current - 1);
+          document.getElementById('gift-income-next').onclick = () => loadGiftIncomePage(current + 1);
+        })
+        .catch(() => {
+          if (stillCurrent()) showGiftModal('网络异常，请稍后重试。', false);
+        });
     }
 
     function formatAmount(value, unit) {
@@ -1324,7 +1664,7 @@ const feeHelp = `
   <button
     type="button"
     class="help-dot"
-    onclick="showImageFeeInfo(event)"
+    data-kw-click="h6"
     aria-label="图传费用说明"
   >?</button>
 `;
@@ -1335,6 +1675,10 @@ const feeHelp = `
           <div class="amount-icon">≋</div>
           <div class="amount-content"><div class="amount-label">总余额:</div><div class="amount-value">${formatAmount(data.account_balance)}</div></div>
         </div>
+<a class="amount-item amount-link is-muted" id="gift-income-card" href="#gift-income-detail" aria-label="查看金币礼物净收益及提现变动明细">
+  <div class="amount-icon">¥</div>
+  <div class="amount-content"><div class="amount-label">金币礼物净收益（剩余待提现）</div><div class="amount-value">${formatAmount(data.gift_net_remaining)}</div><div class="amount-caption">${Number(data.gift_available) < Number(data.gift_net_remaining) ? `本次可用 ${money(data.gift_available)} 元 · ` : ''}点击查看明细 ›</div></div>
+</a>
 <div class="amount-item is-primary">
   <div class="amount-icon">❄</div>
   <div class="amount-content"><div class="amount-label">可提现${data.actual_payout_rate_text ? `（${esc(data.actual_payout_rate_text)}）` : ''}:</div><div class="amount-value">${formatAmount(data.available_balance)}</div></div>
@@ -1376,7 +1720,7 @@ ${data.institution_commission_amount == null ? '' : `
   <div class="amount-icon">↺</div>
   <div class="amount-content"><div class="amount-label">退款金额:</div><div class="amount-value">${formatAmount(data.total_refund)}</div></div>
 </div>
-<div class="amount-item is-warning help-clickable" onclick="showImageFeeInfo(event)">
+<div class="amount-item is-warning help-clickable" data-kw-click="h7">
   <div class="amount-icon">▥</div>
   <div class="amount-content">
     <div class="amount-label">未结算图传:${feeHelp}</div>
@@ -1395,75 +1739,171 @@ ${data.institution_commission_amount == null ? '' : `
   </div>
 </div>
       `;
+      document.getElementById('gift-income-card').onclick = event => {
+        event.preventDefault();
+        loadGiftIncomePage(1);
+      };
       document.getElementById('voice-fee-explanation').onclick = () => showCustomModal(
         '本场地语音房费',
         `自 2026 年 11 月 1 日起，累计 ${money(data.voice_room_total_fee)} 元，当前未结算 ${money(data.unsettled_voice_room_fee)} 元。\n\n未扣费时长按每 1000 分钟 7 元（每分钟 0.007 元）计费。按本场地累计开播秒数折算，四舍五入到分。已扣费用按原金额计入累计，普通提现时只扣未结算部分。`
       );
     }
 
-    function loadAccountInfo() {
+    async function loadAccountInfo() {
+      const request = ++accountLoadRequest;
       accountCache = {};
       document.getElementById('available-balance').value = '0';
+      document.getElementById('unsettled-image-fee-total').value = '0';
+      document.getElementById('unsettled-image-ids').value = '[]';
+      const refreshButton = document.getElementById('refresh-account');
+      refreshButton.disabled = true;
+      document.getElementById('withdraw-amount').value = '';
+      document.getElementById('account-info').innerHTML = '<span class="account-chip">正在同步金币收益...</span>';
+      document.getElementById('amount-info').innerHTML = '<div class="amount-item"><div class="amount-content">余额更新中...</div></div>';
       updateWithdrawButtonState();
-      fetch(withVenueParam(API_ACCOUNT))
-        .then(response => response.json())
-        .then(data => {
-          if (data.code === 0) {
-            accountCache = data;
-            renderAccountInfo(data);
-            renderAmountInfo(data);
-            const withdrawAmountInput = document.getElementById('withdraw-amount');
-            withdrawAmountInput.value = money(data.available_balance);
-            updateWithdrawButtonState();
-          } else if (data.code === 1002) {
-            if (confirm('需要先绑定收款账号才可以提现，是否立即绑定？')) {
-              window.location.href = paymentAccountBindingUrl(data.venue_id || pageVenueId);
-            } else {
-              window.history.back();
-            }
-          } else {
-            showCustomModal('加载失败', data.msg || '加载账户信息失败，请稍后再试。');
+      try {
+        // 同步仅限当前授权场地。服务端自行查询 eligible 订单及真实金币金额并防重复。
+        const body = pageVenueId ? {venue_id:pageVenueId} : {};
+        const sync = await fetch(API_SYNC_GIFT, {
+          method: 'POST', credentials:'same-origin', cache:'no-store', redirect:'error',
+          headers:{'Content-Type':'application/json; charset=UTF-8','X-Requested-With':'XMLHttpRequest'},
+          body:JSON.stringify(body)
+        }).then(response => response.json());
+        if (request !== accountLoadRequest) return;
+        const syncedVenue = Number(sync.data?.venue_id);
+        if (sync.code !== 0 || !Number.isSafeInteger(syncedVenue) || syncedVenue <= 0
+            || (pageVenueId && Number(pageVenueId) !== syncedVenue)) {
+          throw new Error(sync.msg || '金币收益同步失败，请刷新余额。');
+        }
+        const data = await fetch(API_ACCOUNT + '?venue_id=' + encodeURIComponent(syncedVenue), {
+          cache:'no-store', credentials:'same-origin'
+        }).then(response => response.json());
+        if (request !== accountLoadRequest) return;
+        if (data.code === 0) {
+          if (Number(data.venue_id) !== syncedVenue
+              || ['gift_net_remaining', 'gift_available', 'legacy_available', 'other_exempt_available']
+                .some(k => data[k] == null || !Number.isFinite(Number(data[k])) || Number(data[k]) < 0)) {
+            throw new Error('收益数据或场地校验失败，请确认服务端已更新。');
           }
-        })
-        .catch(error => {
-          console.error('请求失败:', error);
-          showCustomModal('加载失败', '加载账户信息失败，请重试。');
-        });
+          accountCache = data;
+          renderAccountInfo(data);
+          renderAmountInfo(data);
+          document.getElementById('withdraw-amount').value = money(data.available_balance);
+          updateWithdrawButtonState();
+        } else if (data.code === 1002) {
+          if (confirm('需要先绑定收款账号才可以提现，是否立即绑定？')) {
+            window.location.href = paymentAccountBindingUrl(data.venue_id || pageVenueId);
+          } else {
+            window.history.back();
+          }
+        } else {
+          throw new Error(data.msg || '加载账户信息失败，请稍后再试。');
+        }
+      } catch (error) {
+        if (request !== accountLoadRequest) return;
+        accountCache = {};
+        document.getElementById('available-balance').value = '0';
+        document.getElementById('amount-info').innerHTML = '<div class="amount-item"><div class="amount-content">余额暂未更新，请刷新后重试。</div></div>';
+        document.getElementById('account-info').innerHTML = '<span class="account-chip">暂无法读取账户</span>';
+        showCustomModal('余额更新失败', error?.message || '金币收益同步未完成，请刷新重试。');
+        updateWithdrawButtonState();
+      } finally {
+        if (request === accountLoadRequest) refreshButton.disabled = false;
+      }
     }
+    document.getElementById('refresh-account').onclick = () => loadAccountInfo();
 
     function updateWithdrawButtonState() {
       const withdrawAmount = parseFloat(document.getElementById('withdraw-amount').value);
       const maxWithdrawAmount = parseFloat(document.getElementById('available-balance').value) || 0;
       const btn = document.getElementById('withdraw-button');
-      btn.disabled = !(withdrawAmount > 0 && withdrawAmount <= maxWithdrawAmount);
+      btn.disabled = withdrawalSubmitting || !(accountCache.venue_id && withdrawAmount > 0 && withdrawAmount <= maxWithdrawAmount);
     }
 
-    // 80%拆分为场地70%、平台20%、机构10%之后，两个费用必须分别按分舍入。
-    // 直接以70%反算可能出现1分钱差异。仅对这种分账费率使用精确的整数分反算。
-    function getSettlementCentsForSplit(receivedCents, maxSettlementCents, exemptCents) {
+    // 按服务端规则分开计算每项费用（分为单位）；不能直接用到账比例反算，
+    // 因多个费用独立四舍五入会导致差1分，合并后到账金额甚至可能局部不单调。
+    function getSettlementCentsForPayout(receivedCents, maxSettlementCents, otherExemptCents, legacyAvailableCents,
+      giftAvailableCents, platformRate, withdrawalFeeRate, institutionRate, preferFull) {
+      if (![receivedCents, maxSettlementCents, otherExemptCents, legacyAvailableCents, giftAvailableCents].every(Number.isSafeInteger)
+          || receivedCents <= 0 || maxSettlementCents <= 0 || receivedCents > maxSettlementCents
+          || otherExemptCents < 0 || legacyAvailableCents < 0 || giftAvailableCents < 0
+          || maxSettlementCents > 9999999999
+          || otherExemptCents + legacyAvailableCents + giftAvailableCents !== maxSettlementCents) return null;
+
+      // 保留原免扣资金分摊；之后是普通电池收益，金币礼物收益最后使用。
+      // 费率为万分比整数，每项费用独立四舍五入到分。
+      const rates = [platformRate, withdrawalFeeRate, institutionRate];
+      if (rates.some(rate => !Number.isFinite(rate) || rate < 0 || rate > 1)) return null;
+      const bps = rates.map(rate => Math.round(rate * 10000));
+      const legacyPayoutBps = 10000 - bps.reduce((sum, rate) => sum + rate, 0);
+      const beforeGift = otherExemptCents + legacyAvailableCents;
       const payoutCents = (settlement) => {
-        const legacy = Math.max(0, settlement - exemptCents);
-        const platform = Math.floor((legacy * 20 + 50) / 100);
-        const share = Math.floor((legacy * 10 + 50) / 100);
-        return settlement - platform - share;
+        const legacy = Math.max(0, Math.min(legacyAvailableCents, settlement - otherExemptCents));
+        return settlement - bps.reduce((fee, rate) => fee + Math.floor((legacy * rate + 5000) / 10000), 0);
       };
-      let lo = 0;
-      let hi = maxSettlementCents;
-      while (lo < hi) {
-        const mid = Math.floor((lo + hi) / 2);
-        if (payoutCents(mid) < receivedCents) lo = mid + 1;
-        else hi = mid;
+
+      if (preferFull && (legacyPayoutBps > 0 || legacyAvailableCents === 0)
+          && payoutCents(maxSettlementCents) === receivedCents) return maxSettlementCents;
+      if (receivedCents <= otherExemptCents) return receivedCents;
+      if (legacyAvailableCents > 0 && legacyPayoutBps <= 0) return null;
+
+      // 第二段仅普通收益计费：用舍入误差界限定搜索，不依赖费用后到账额的局部单调性。
+      if (legacyAvailableCents > 0) {
+        const wantedLegacy = receivedCents - otherExemptCents;
+        const activeFeeCount = bps.filter(rate => rate > 0).length;
+        const lo = Math.max(1, Math.floor((wantedLegacy * 2 - activeFeeCount) * 10000 / (2 * legacyPayoutBps)) - 1);
+        const hi = Math.min(legacyAvailableCents,
+          Math.ceil((wantedLegacy * 2 + activeFeeCount) * 10000 / (2 * legacyPayoutBps)) + 1);
+        for (let legacy = lo; legacy <= hi; legacy++) {
+          const total = otherExemptCents + legacy;
+          if (payoutCents(total) === receivedCents) return total;
+        }
       }
-      return payoutCents(lo) === receivedCents ? lo : null;
+      // 第三段先耗尽普通收益，再按 1:1 使用金币净收益。
+      const giftSpent = receivedCents - payoutCents(beforeGift);
+      if (giftSpent < 0 || giftSpent > giftAvailableCents) return null;
+      const total = beforeGift + giftSpent;
+      return payoutCents(total) === receivedCents ? total : null;
     }
 
     function applyWithdrawal() {
+      if (withdrawalSubmitting || !accountCache.venue_id) return;
       const withdrawButton = document.getElementById('withdraw-button');
       const statusMessage = document.getElementById('status-message');
       const withdrawAmount = parseFloat(document.getElementById('withdraw-amount').value);
 
-      if (isNaN(withdrawAmount) || withdrawAmount <= 0) {
-        showCustomModal('提现提示', '请输入有效的提现金额。');
+      const receivedCents = Math.round(withdrawAmount * 100);
+      if (!Number.isSafeInteger(receivedCents) || receivedCents <= 0
+          || Math.abs(withdrawAmount * 100 - receivedCents) > 0.0001) {
+        showCustomModal('提现提示', '请输入有效的提现金额，最多保留两位小数。');
+        return;
+      }
+
+      // 输入框显示实际到账额，提交的 amount 是参与结算金额；客户端仅做精确计算，
+      // 最终由服务端在事务内校验 expected_actual_amount，不能自动更改用户已确认的金额。
+      const payoutRate = Number(accountCache.actual_payout_rate || 0);
+      const platformRate = Number(accountCache.platform_deduction_rate);
+      const withdrawalFeeRate = Number(accountCache.withdrawal_fee_rate);
+      const otherExemptCents = Math.round(Number(accountCache.other_exempt_available) * 100);
+      const legacyAvailableCents = Math.round(Number(accountCache.legacy_available) * 100);
+      const giftAvailableCents = Math.round(Number(accountCache.gift_available) * 100);
+      const maxWithdrawCents = Math.round(Number(accountCache.available_balance || 0) * 100);
+      const maxSettlementCents = Math.round(Number(accountCache.settlement_balance || 0) * 100);
+      if (!(payoutRate > 0) && legacyAvailableCents > 0 && receivedCents > otherExemptCents) {
+        showCustomModal('提现提示', '当前场地费率配置下，该金额无法提现，请联系平台核对提现配置。');
+        return;
+      }
+      // 按服务端原有 MCN 标准费率识别机构分账；其他场地不加扣机构费用。
+      const splitMode = Math.abs(payoutRate - 0.70) < 0.000001
+        && Math.abs(platformRate - 0.20) < 0.000001
+        && Math.abs(withdrawalFeeRate) < 0.000001;
+      const settlementCents = receivedCents <= maxWithdrawCents
+        ? getSettlementCentsForPayout(receivedCents, maxSettlementCents, otherExemptCents, legacyAvailableCents,
+          giftAvailableCents, platformRate, withdrawalFeeRate, splitMode ? 0.10 : 0, receivedCents === maxWithdrawCents)
+        : null;
+      if (settlementCents === null) {
+        showCustomModal('提现提示', '当前额度或费率下无法精确匹配该到账金额，请刷新余额后重新输入。');
+        loadAccountInfo();
         return;
       }
 
@@ -1474,59 +1914,27 @@ ${data.institution_commission_amount == null ? '' : `
       }
 
       statusMessage.style.display = 'block';
+      withdrawalSubmitting = true;
+      document.getElementById('refresh-account').disabled = true;
       withdrawButton.disabled = true;
 
-      // 输入框展示的是加盟商实际可到账金额；接口仍以参与结算金额记账。
-      const payoutRate = parseFloat(accountCache.actual_payout_rate || 0);
-      const exemptAvailable = parseFloat(accountCache.fee_exempt_available || 0);
-      if (!(payoutRate > 0) && withdrawAmount > exemptAvailable + 0.001) {
-        showCustomModal('提现提示', '当前场地费率配置下，该金额无法提现，请联系平台核对提现配置。');
-        withdrawButton.disabled = false;
-        statusMessage.style.display = 'none';
-        return;
-      }
-      // 全部提现时直接使用后端计算出的参与结算金额。
-      // available_balance 已按到账比例四舍五入，若再除以比例反算，部分金额会多出 0.01，
-      // 导致后端实际扣款大于账户余额，从而出现“更新账户余额失败”。
-      const maxWithdrawAmount = parseFloat(accountCache.available_balance || 0);
-      const fullSettlementAmount = parseFloat(accountCache.settlement_balance || 0);
-      const isFullWithdrawal = Math.abs(withdrawAmount - maxWithdrawAmount) < 0.01;
-      const netPart = Math.min(withdrawAmount, exemptAvailable);
-      let settlementAmount = isFullWithdrawal && fullSettlementAmount > 0 && payoutRate > 0
-        ? Math.round(fullSettlementAmount * 100) / 100
-        : Math.round((netPart + (payoutRate > 0 ? (withdrawAmount - netPart) / payoutRate : 0)) * 100) / 100;
-      const splitMode = Math.abs(payoutRate - 0.70) < 0.000001
-        && Math.abs(Number(accountCache.platform_deduction_rate) - 0.20) < 0.000001
-        && Math.abs(Number(accountCache.withdrawal_fee_rate)) < 0.000001;
-      if (splitMode && !isFullWithdrawal) {
-        const settlementCents = getSettlementCentsForSplit(
-          Math.round(withdrawAmount * 100), Math.round(fullSettlementAmount * 100),
-          Math.round(exemptAvailable * 100)
-        );
-        if (settlementCents == null) {
-          showCustomModal('提现提示', '到账金额已变化，请刷新页面重试。');
-          statusMessage.style.display = 'none';
-          loadAccountInfo();
-          return;
-        }
-        settlementAmount = settlementCents / 100;
-      }
-
       const data = {
-        amount: settlementAmount,
-        expected_actual_amount: Number(withdrawAmount).toFixed(2),
+        amount: settlementCents / 100,
+        expected_actual_amount: (receivedCents / 100).toFixed(2),
         unsettled_image_transmission_fee: document.getElementById('unsettled-image-fee-total').value || 0,
         unsettled_image_ids: document.getElementById('unsettled-image-ids').value || '[]'
       };
-      if (pageVenueId) data.venue_id = pageVenueId;
+      data.venue_id = String(accountCache.venue_id);
 
-      fetch(withVenueParam(API_APPLY), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+      fetch(API_APPLY, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' },
         body: new URLSearchParams(data).toString()
       })
         .then(response => response.json())
         .then(data => {
+          withdrawalSubmitting = false;
+          document.getElementById('refresh-account').disabled = false;
           statusMessage.style.display = 'none';
           if (data.code === 0) {
             showCustomModal('提现申请成功', '提现申请已提交，请等待平台处理。');
@@ -1551,9 +1959,14 @@ ${data.institution_commission_amount == null ? '' : `
         })
         .catch(error => {
           console.error('提现申请失败:', error);
+          withdrawalSubmitting = false;
+          document.getElementById('refresh-account').disabled = false;
           statusMessage.style.display = 'none';
-          showCustomModal('提现失败', '提现申请失败，请重试。');
+          accountCache = {};
+          document.getElementById('available-balance').value = '0';
+          showCustomModal('提现状态待确认', '未收到提现处理结果，请先刷新余额、核对提现记录，避免重复提交。');
           updateWithdrawButtonState();
+          loadWithdrawalRecords();
         });
     }
 
@@ -1658,8 +2071,8 @@ function listStatusBadgeClass(record) {
             <td class="amount-cell">${money(receivedAmount)} 元</td>
             <td>
               <div class="record-actions">
-                <button class="detail-link" type="button" onclick="showWithdrawalDetail(${globalIndex})">查看详情</button>
-                ${Number(record.can_cancel) === 1 ? `<button class="cancel-link" type="button" onclick="cancelWithdrawal(${globalIndex}, this)">取消申请</button>` : ''}
+                <button class="detail-link" type="button" data-kw-click="h8:${window.kwxPack([globalIndex])}">查看详情</button>
+                ${Number(record.can_cancel) === 1 ? `<button class="cancel-link" type="button" data-kw-click="h9:${window.kwxPack([globalIndex])}">取消申请</button>` : ''}
               </div>
             </td>
           </tr>
@@ -1713,19 +2126,19 @@ function listStatusBadgeClass(record) {
       const pager = document.getElementById('record-pager');
       const buttons = [];
       buttons.push(`<span>共${totalPages}页</span>`);
-      buttons.push(`<button type="button" ${currentPage <= 1 ? 'disabled' : ''} onclick="changePage(1)">|&lt;</button>`);
-      buttons.push(`<button type="button" ${currentPage <= 1 ? 'disabled' : ''} onclick="changePage(${currentPage - 1})">&lt;</button>`);
+      buttons.push(`<button type="button" ${currentPage <= 1 ? 'disabled' : ''} data-kw-click="h10">|&lt;</button>`);
+      buttons.push(`<button type="button" ${currentPage <= 1 ? 'disabled' : ''} data-kw-click="h11:${window.kwxPack([currentPage - 1])}">&lt;</button>`);
 
       for (let i = 1; i <= totalPages; i++) {
         if (i === 1 || i === totalPages || Math.abs(i - currentPage) <= 1) {
-          buttons.push(`<button type="button" class="${i === currentPage ? 'active' : ''}" onclick="changePage(${i})">${i}</button>`);
+          buttons.push(`<button type="button" class="${i === currentPage ? 'active' : ''}" data-kw-click="h12:${window.kwxPack([i])}">${i}</button>`);
         } else if (i === currentPage - 2 || i === currentPage + 2) {
           buttons.push('<span>...</span>');
         }
       }
 
-      buttons.push(`<button type="button" ${currentPage >= totalPages ? 'disabled' : ''} onclick="changePage(${currentPage + 1})">&gt;</button>`);
-      buttons.push(`<button type="button" ${currentPage >= totalPages ? 'disabled' : ''} onclick="changePage(${totalPages})">&gt;|</button>`);
+      buttons.push(`<button type="button" ${currentPage >= totalPages ? 'disabled' : ''} data-kw-click="h13:${window.kwxPack([currentPage + 1])}">&gt;</button>`);
+      buttons.push(`<button type="button" ${currentPage >= totalPages ? 'disabled' : ''} data-kw-click="h14:${window.kwxPack([totalPages])}">&gt;|</button>`);
       pager.innerHTML = buttons.join('');
     }
 

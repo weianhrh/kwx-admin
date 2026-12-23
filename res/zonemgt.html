@@ -1,6 +1,47 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){openAddModal()
+}],
+['click',function(event,kwArgs){setStatsFilter('all')
+}],
+['click',function(event,kwArgs){setStatsFilter('visible')
+}],
+['click',function(event,kwArgs){setStatsFilter('hidden')
+}],
+['click',function(event,kwArgs){setStatsFilter('claw')
+}],
+['input',function(event,kwArgs){renderZones()
+}],
+['click',function(event,kwArgs){closeAddModal()
+}],
+['click',function(event,kwArgs){event.stopPropagation()
+}],
+['click',function(event,kwArgs){closeAddModal()
+}],
+['input',function(event,kwArgs){updateImagePreview()
+}],
+['click',function(event,kwArgs){chooseZoneImage()
+}],
+['click',function(event,kwArgs){closeAddModal()
+}],
+['click',function(event,kwArgs){submitZone()
+}],
+['click',function(event,kwArgs){closeConfirm()
+}],
+['click',function(event,kwArgs){event.stopPropagation()
+}],
+['click',function(event,kwArgs){closeConfirm()
+}],
+['error',function(event,kwArgs){handleImageError(this)
+}],
+['error',function(event,kwArgs){this.parentElement.innerHTML='图片加载失败，请检查 URL'
+}],
+['click',function(event,kwArgs){location.href='zone_detail.html?zone_id=kwArgs[0]'
+}],
+['click',function(event,kwArgs){editZone(kwArgs[0])
+}],
+['click',function(event,kwArgs){confirmDelete(kwArgs[0])
+}]]);</script>
   <meta charset="UTF-8" />
   <title>专区管理</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -942,24 +983,24 @@ textarea {
         <div class="hero-desc">管理首页专区、展示状态、排序和专区封面图。</div>
       </div>
       <div class="hero-actions">
-        <button class="btn" type="button" onclick="openAddModal()">＋ 添加专区</button>
+        <button class="btn" type="button" data-kw-click="h0">＋ 添加专区</button>
       </div>
     </section>
 
     <section class="stats-grid">
-      <button class="stat-card active" type="button" data-stat-filter="all" onclick="setStatsFilter('all')">
+      <button class="stat-card active" type="button" data-stat-filter="all" data-kw-click="h1">
         <div class="stat-label">专区总数</div>
         <div class="stat-value" id="statTotal">0</div>
       </button>
-      <button class="stat-card" type="button" data-stat-filter="visible" onclick="setStatsFilter('visible')">
+      <button class="stat-card" type="button" data-stat-filter="visible" data-kw-click="h2">
         <div class="stat-label">显示中</div>
         <div class="stat-value" id="statVisible">0</div>
       </button>
-      <button class="stat-card" type="button" data-stat-filter="hidden" onclick="setStatsFilter('hidden')">
+      <button class="stat-card" type="button" data-stat-filter="hidden" data-kw-click="h3">
         <div class="stat-label">隐藏中</div>
         <div class="stat-value" id="statHidden">0</div>
       </button>
-      <button class="stat-card" type="button" data-stat-filter="claw" onclick="setStatsFilter('claw')">
+      <button class="stat-card" type="button" data-stat-filter="claw" data-kw-click="h4">
         <div class="stat-label">娃娃机专区</div>
         <div class="stat-value" id="statClaw">0</div>
       </button>
@@ -972,7 +1013,7 @@ textarea {
           <div class="section-subtitle" id="listFilterTip">当前显示：全部专区；支持按专区名称、ID、类型快速过滤。</div>
         </div>
         <div class="filter-wrap">
-          <input class="filter-input" id="filterInput" type="text" placeholder="搜索专区名称 / ID / 类型" oninput="renderZones()" />
+          <input class="filter-input" id="filterInput" type="text" placeholder="搜索专区名称 / ID / 类型" data-kw-input="h5" />
         </div>
       </div>
 
@@ -983,14 +1024,14 @@ textarea {
   </div>
 
   <!-- 添加 / 编辑专区弹窗 -->
-  <div class="modal" id="addModal" onclick="closeAddModal()">
-    <div class="modal-panel" onclick="event.stopPropagation()">
+  <div class="modal" id="addModal" data-kw-click="h6">
+    <div class="modal-panel" data-kw-click="h7">
       <div class="modal-head">
         <div>
           <div class="modal-title" id="modalTitle">添加专区</div>
           <div class="modal-desc">图片可以手动填写 URL，也可以直接上传后自动回填。</div>
         </div>
-        <button class="modal-close" type="button" onclick="closeAddModal()">×</button>
+        <button class="modal-close" type="button" data-kw-click="h8">×</button>
       </div>
 
       <div class="form-grid">
@@ -1035,8 +1076,8 @@ textarea {
         <div class="form-item full">
           <label class="form-label" for="addImage">专区图片 URL</label>
           <div class="image-row">
-            <input class="form-control" type="text" placeholder="图片 URL，上传后会自动回填" id="addImage" oninput="updateImagePreview()" />
-            <button class="btn secondary" id="uploadImageBtn" type="button" onclick="chooseZoneImage()">上传图片</button>
+            <input class="form-control" type="text" placeholder="图片 URL，上传后会自动回填" id="addImage" data-kw-input="h9" />
+            <button class="btn secondary" id="uploadImageBtn" type="button" data-kw-click="h10">上传图片</button>
           </div>
           <input type="file" id="zoneImageFile" accept="image/*" style="display:none" />
         </div>
@@ -1047,20 +1088,20 @@ textarea {
         </div>
 
         <div class="modal-actions">
-          <button class="btn secondary" type="button" onclick="closeAddModal()">取消</button>
-          <button class="btn" id="submitBtn" type="button" onclick="submitZone()">保存提交</button>
+          <button class="btn secondary" type="button" data-kw-click="h11">取消</button>
+          <button class="btn" id="submitBtn" type="button" data-kw-click="h12">保存提交</button>
         </div>
       </div>
     </div>
   </div>
 
   <!-- 删除确认弹窗 -->
-  <div class="modal" id="confirmModal" onclick="closeConfirm()">
-    <div class="confirm-panel" onclick="event.stopPropagation()">
+  <div class="modal" id="confirmModal" data-kw-click="h13">
+    <div class="confirm-panel" data-kw-click="h14">
       <div class="confirm-title" id="confirmTitle">确认操作</div>
       <div class="confirm-desc" id="confirmDesc">确认继续？</div>
       <div class="confirm-actions">
-        <button class="btn secondary" type="button" onclick="closeConfirm()">取消</button>
+        <button class="btn secondary" type="button" data-kw-click="h15">取消</button>
         <button class="btn danger" id="confirmOkBtn" type="button">确认删除</button>
       </div>
     </div>
@@ -1140,7 +1181,7 @@ textarea {
     function renderImage(url) {
       const imgUrl = normalizeUrl(url);
       if (!imgUrl) return '<div>暂无图片</div>';
-      return `<img src="${escapeHtml(imgUrl)}" alt="专区图" onerror="handleImageError(this)" />`;
+      return `<img src="${escapeHtml(imgUrl)}" alt="专区图" data-kw-error="h16" />`;
     }
 
     function handleImageError(img) {
@@ -1296,7 +1337,7 @@ textarea {
         return;
       }
 
-      preview.innerHTML = `<img src="${escapeHtml(url)}" alt="图片预览" onerror="this.parentElement.innerHTML='图片加载失败，请检查 URL'" />`;
+      preview.innerHTML = `<img src="${escapeHtml(url)}" alt="图片预览" data-kw-error="h17" />`;
     }
 
     async function submitZone() {
@@ -1464,9 +1505,9 @@ textarea {
           </div>
 
           <div class="zone-actions">
-            <button class="btn small" type="button" onclick="location.href='zone_detail.html?zone_id=${Number(zone.zone_id)}'">详情</button>
-            <button class="btn small secondary" type="button" onclick="editZone(${Number(zone.zone_id)})">修改</button>
-            <button class="btn small danger" type="button" onclick="confirmDelete(${Number(zone.zone_id)})">删除</button>
+            <button class="btn small" type="button" data-kw-click="h18:${window.kwxPack([Number(zone.zone_id)])}">详情</button>
+            <button class="btn small secondary" type="button" data-kw-click="h19:${window.kwxPack([Number(zone.zone_id)])}">修改</button>
+            <button class="btn small danger" type="button" data-kw-click="h20:${window.kwxPack([Number(zone.zone_id)])}">删除</button>
           </div>
         `;
 

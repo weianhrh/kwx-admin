@@ -1,6 +1,15 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){closeReplyModal()
+}],
+['click',function(event,kwArgs){submitReply()
+}],
+['click',function(event,kwArgs){closeCreateModal()
+}],
+['click',function(event,kwArgs){createFeedback()
+}],
+['click',function(event,kwArgs){openReplyModal(kwArgs[0], decodeURIComponent(this.getAttribute('data-reply')))
+}]]);</script><script src="/kwx-defense.js?v=20261223a"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>意见反馈管理</title>
@@ -552,8 +561,8 @@
         <textarea id="replyContent" class="input" placeholder="请输入回复内容…"></textarea>
       </div>
       <div class="btns">
-        <button class="btn" onclick="closeReplyModal()">取消</button>
-        <button class="btn btn-primary" onclick="submitReply()">提交</button>
+        <button class="btn" data-kw-click="h0">取消</button>
+        <button class="btn btn-primary" data-kw-click="h1">提交</button>
       </div>
     </div>
   </div>
@@ -567,8 +576,8 @@
         <textarea id="createMessage" class="input" placeholder="请输入反馈内容…"></textarea>
       </div>
       <div class="btns">
-        <button class="btn" onclick="closeCreateModal()">取消</button>
-        <button class="btn btn-primary" onclick="createFeedback()">提交</button>
+        <button class="btn" data-kw-click="h2">取消</button>
+        <button class="btn btn-primary" data-kw-click="h3">提交</button>
       </div>
     </div>
   </div>
@@ -727,7 +736,7 @@
         const replyBlock = replyContent ? `<div class=\"reply\">${escapeHtml(replyContent)}</div>` : '<div class=\"reply\" style=\"opacity:.7\">— 暂无回复 —</div>';
         const encReply = encodeURIComponent(replyContent || '');
         const adminActions = `<div class=\"actions\">
-            <button class=\"btn btn-primary reply-btn\" data-reply=\"${encReply}\" onclick=\"openReplyModal(${fid}, decodeURIComponent(this.getAttribute('data-reply')))\">回复</button>
+            <button class=\"btn btn-primary reply-btn\" data-reply=\"${encReply}\" data-kw-click=\"h4:${window.kwxPack([fid])}\">回复</button>
           </div>`;
 
         return `<div class=\"feedback-card\">

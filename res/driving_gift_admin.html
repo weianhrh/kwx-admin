@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['error',function(event,kwArgs){this.style.display='none'
+}],
+['error',function(event,kwArgs){this.style.display='none'
+}]]);</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>驾驶礼物库</title>
@@ -621,7 +624,7 @@
 
     function imageCell(row) {
       const image = row.image_url
-        ? `<img class="thumb" src="${escapeHtml(row.image_url)}" alt="" onerror="this.style.display='none'">`
+        ? `<img class="thumb" src="${escapeHtml(row.image_url)}" alt="" data-kw-error="h0">`
         : '<div class="thumb thumb-empty">无图片</div>';
       const source = franchiseMode() && Number(row.source_gift_id || 0) > 0
         ? `<div class="gift-id">公共库 ID：${Number(row.source_gift_id)}</div>`
@@ -960,7 +963,7 @@
         const selected = Number(row.selected || 0) === 1;
         const checked = state.libraryChecked.has(id);
         const image = row.image_url
-          ? `<img class="thumb" src="${escapeHtml(row.image_url)}" alt="" onerror="this.style.display='none'">`
+          ? `<img class="thumb" src="${escapeHtml(row.image_url)}" alt="" data-kw-error="h1">`
           : '<div class="thumb thumb-empty">无图片</div>';
         return `<label class="library-card ${selected ? 'selected' : ''} ${checked ? 'checked' : ''}">
           <input class="library-card-check" type="checkbox" data-library-check="${id}" ${selected ? 'checked disabled' : (checked ? 'checked' : '')}>

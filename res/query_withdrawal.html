@@ -1,7 +1,12 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){queryRecords()
+}],
+['click',function(event,kwArgs){resetToday()
+}],
+['click',function(event,kwArgs){queryAllDates()
+}]]);</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>查询提现记录</title>
@@ -467,9 +472,9 @@ textarea {
                 </label>
             </div>
             <div class="filter-actions">
-                <button type="button" class="action-button" onclick="queryRecords()">查询</button>
-                <button type="button" class="action-button secondary-button" onclick="resetToday()">重置为今日</button>
-                <button type="button" class="action-button secondary-button" onclick="queryAllDates()">全部日期</button>
+                <button type="button" class="action-button" data-kw-click="h0">查询</button>
+                <button type="button" class="action-button secondary-button" data-kw-click="h1">重置为今日</button>
+                <button type="button" class="action-button secondary-button" data-kw-click="h2">全部日期</button>
             </div>
             <p id="query-summary" class="query-summary" aria-live="polite">默认查询今日记录，按申请时间从新到旧排列。</p>
             <div id="query-results" class="record-list" aria-live="polite"></div>

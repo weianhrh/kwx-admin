@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>用户消费记录</title>
@@ -335,14 +335,14 @@ textarea {
             }
 
             card.innerHTML = `
-              <div class="record-item"><strong>用户 ID:</strong> ${record.user_id}</div>
+              <div class="record-item"><strong>用户 ID:</strong> ${window.kwxText(record.user_id)}</div>
               <div class="record-item"><strong>变动金额:</strong> <span class="${amountClass}">${symbol}${amount}</span></div>
-              <div class="record-item"><strong>变动前余额:</strong> ${record.balance_before}</div>
-              <div class="record-item"><strong>变动后余额:</strong> ${record.balance_after}</div>
-              <div class="record-item"><strong>变动类型:</strong> ${record.change_type}</div>
-              <div class="record-item"><strong>描述:</strong> ${record.description || '无'}</div>
-              <div class="record-item"><strong>支付渠道:</strong> ${record.payment_channel}</div>
-              <div class="record-item"><strong>创建时间:</strong> ${record.created_at}</div>
+              <div class="record-item"><strong>变动前余额:</strong> ${window.kwxText(record.balance_before)}</div>
+              <div class="record-item"><strong>变动后余额:</strong> ${window.kwxText(record.balance_after)}</div>
+              <div class="record-item"><strong>变动类型:</strong> ${window.kwxText(record.change_type)}</div>
+              <div class="record-item"><strong>描述:</strong> ${window.kwxText(record.description || '无')}</div>
+              <div class="record-item"><strong>支付渠道:</strong> ${window.kwxText(record.payment_channel)}</div>
+              <div class="record-item"><strong>创建时间:</strong> ${window.kwxText(record.created_at)}</div>
             `;
             container.appendChild(card);
           });

@@ -1,7 +1,8 @@
 
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){unmuteRecord(kwArgs[0], kwArgs[1], kwArgs[2])
+}]]);</script><script src="/kwx-defense.js?v=20261223a"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>用户禁言记录</title>
@@ -793,7 +794,7 @@ resetBtn.addEventListener('click', function () {
         : '<span class="tag ended">已结束</span>';
       const endTime = row.end_time || '<span class="muted">永久 / 未设置</span>';
       const actionBtn = active
-        ? `<button class="btn danger" onclick="unmuteRecord(${Number(row.id)}, ${Number(row.venue_id)}, ${Number(row.banned_uid)})">解除禁言</button>`
+        ? `<button class="btn danger" data-kw-click="h0:${window.kwxPack([Number(row.id),Number(row.venue_id),Number(row.banned_uid)])}">解除禁言</button>`
         : '<button class="btn" disabled>已解除</button>';
 
       return `

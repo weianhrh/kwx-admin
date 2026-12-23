@@ -1,6 +1,19 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){batchAdd()
+}],
+['click',function(event,kwArgs){loadWords()
+}],
+['input',function(event,kwArgs){handleSearch()
+}],
+['click',function(event,kwArgs){goPage(1)
+}],
+['click',function(event,kwArgs){goPage(currentPage - 1)
+}],
+['click',function(event,kwArgs){goPage(currentPage + 1)
+}],
+['click',function(event,kwArgs){goPage(totalPages)
+}]]);</script>
     <meta charset="UTF-8">
     <title>弹幕违禁词管理</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -211,8 +224,8 @@
         <textarea id="batchInput" placeholder="输入违禁词：支持单个添加，也支持一行一个、逗号、顿号、竖线分隔批量添加"></textarea>
 
         <div class="row" style="margin-top: 10px;">
-            <button class="green" onclick="batchAdd()">添加违禁词</button>
-            <button class="gray" onclick="loadWords()">刷新列表</button>
+            <button class="green" data-kw-click="h0">添加违禁词</button>
+            <button class="gray" data-kw-click="h1">刷新列表</button>
             <span class="stat" id="stat">未加载</span>
         </div>
 
@@ -226,7 +239,7 @@
     <div class="card">
         <div class="toolbar">
             <div class="row">
-                <input id="searchInput" type="text" placeholder="搜索违禁词" oninput="handleSearch()">
+                <input id="searchInput" type="text" placeholder="搜索违禁词" data-kw-input="h2">
             </div>
             <div class="stat" id="pageStat">每页 10 个</div>
         </div>
@@ -247,11 +260,11 @@
         </table>
 
         <div class="pagination">
-            <button class="gray" id="firstBtn" onclick="goPage(1)">首页</button>
-            <button class="gray" id="prevBtn" onclick="goPage(currentPage - 1)">上一页</button>
+            <button class="gray" id="firstBtn" data-kw-click="h3">首页</button>
+            <button class="gray" id="prevBtn" data-kw-click="h4">上一页</button>
             <span class="page-info" id="pageInfo">第 1 / 1 页</span>
-            <button class="gray" id="nextBtn" onclick="goPage(currentPage + 1)">下一页</button>
-            <button class="gray" id="lastBtn" onclick="goPage(totalPages)">尾页</button>
+            <button class="gray" id="nextBtn" data-kw-click="h5">下一页</button>
+            <button class="gray" id="lastBtn" data-kw-click="h6">尾页</button>
         </div>
     </div>
 </div>

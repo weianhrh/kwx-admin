@@ -1,6 +1,27 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){location.href='zonemgt.html'
+}],
+['click',function(event,kwArgs){openAddVenueModal()
+}],
+['click',function(event,kwArgs){closeAddVenueModal()
+}],
+['click',function(event,kwArgs){event.stopPropagation()
+}],
+['click',function(event,kwArgs){closeAddVenueModal()
+}],
+['input',function(event,kwArgs){onVenueSearchInput()
+}],
+['click',function(event,kwArgs){closeAddVenueModal()
+}],
+['click',function(event,kwArgs){submitAddVenueToZone()
+}],
+['error',function(event,kwArgs){handleImageError(this)
+}],
+['click',function(event,kwArgs){toggleEdit(kwArgs[0])
+}],
+['click',function(event,kwArgs){cancelEdit(kwArgs[0])
+}]]);</script>
   <meta charset="UTF-8" />
   <title>专区详情</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -942,8 +963,8 @@ textarea {
         <div class="hero-desc" id="zoneDesc">查看该专区下的场地，并支持直接用专区下拉框调整场地归属。</div>
       </div>
       <div class="hero-actions">
-        <button class="btn secondary" type="button" onclick="location.href='zonemgt.html'">返回列表</button>
-        <button class="btn" type="button" onclick="openAddVenueModal()">＋ 添加场地</button>
+        <button class="btn secondary" type="button" data-kw-click="h0">返回列表</button>
+        <button class="btn" type="button" data-kw-click="h1">＋ 添加场地</button>
       </div>
     </section>
 
@@ -977,14 +998,14 @@ textarea {
   </div>
 
   <!-- 添加场地弹窗 -->
-  <div class="modal" id="addVenueModal" onclick="closeAddVenueModal()">
-    <div class="modal-panel" onclick="event.stopPropagation()">
+  <div class="modal" id="addVenueModal" data-kw-click="h2">
+    <div class="modal-panel" data-kw-click="h3">
       <div class="modal-head">
         <div>
           <div class="modal-title">添加场地到当前专区</div>
           <div class="modal-desc">可以输入场地名称或 ID 搜索，然后提交到当前专区。</div>
         </div>
-        <button class="modal-close" type="button" onclick="closeAddVenueModal()">×</button>
+        <button class="modal-close" type="button" data-kw-click="h4">×</button>
       </div>
 
       <div class="modal-body">
@@ -994,7 +1015,7 @@ textarea {
           id="venueSearchInput"
           placeholder="输入场地名称或 ID 快速搜索，例如：朵朵、远程、1001"
           autocomplete="off"
-          oninput="onVenueSearchInput()"
+          data-kw-input="h5"
         />
 
         <div id="venueDropdown" class="venue-dropdown">
@@ -1008,8 +1029,8 @@ textarea {
         </div>
 
         <div class="modal-actions">
-          <button class="btn secondary" type="button" onclick="closeAddVenueModal()">取消</button>
-          <button class="btn" type="button" id="addVenueSubmitBtn" onclick="submitAddVenueToZone()">确认添加</button>
+          <button class="btn secondary" type="button" data-kw-click="h6">取消</button>
+          <button class="btn" type="button" id="addVenueSubmitBtn" data-kw-click="h7">确认添加</button>
         </div>
       </div>
     </div>
@@ -1062,7 +1083,7 @@ textarea {
     function renderImage(url) {
       const imgUrl = normalizeUrl(url);
       if (!imgUrl) return '<div>暂无图片</div>';
-      return `<img src="${escapeHtml(imgUrl)}" alt="场地图" onerror="handleImageError(this)" />`;
+      return `<img src="${escapeHtml(imgUrl)}" alt="场地图" data-kw-error="h8" />`;
     }
 
     function handleImageError(img) {
@@ -1231,8 +1252,8 @@ textarea {
             </div>
 
             <div class="venue-actions">
-              <button class="btn small" id="edit_btn_${venueId}" type="button" onclick="toggleEdit(${venueId})">修改专区</button>
-              <button class="btn small secondary" id="cancel_btn_${venueId}" type="button" onclick="cancelEdit(${venueId})" style="display:none">取消</button>
+              <button class="btn small" id="edit_btn_${venueId}" type="button" data-kw-click="h9:${window.kwxPack([venueId])}">修改专区</button>
+              <button class="btn small secondary" id="cancel_btn_${venueId}" type="button" data-kw-click="h10:${window.kwxPack([venueId])}" style="display:none">取消</button>
             </div>
           </div>
         `;

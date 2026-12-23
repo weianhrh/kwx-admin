@@ -15,6 +15,9 @@ if (!$user) {
     exit;
 }
 
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
+if (!venue_scope_is_platform_admin($kwxActor)) kwxRequireSite($database,$kwxActor,$kwxActor['venue_id']??0);
 $role_id = $user['role_id'];
 $venue_id = (in_array($role_id, [1, 2], true) && isset($_GET['venue_id'])) ? (int)$_GET['venue_id'] : $user['venue_id'];
 

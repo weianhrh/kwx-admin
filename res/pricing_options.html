@@ -1,7 +1,20 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){openAddModal()
+}],
+['change',function(event,kwArgs){loadPricingData()
+}],
+['click',function(event,kwArgs){closeAddModal()
+}],
+['click',function(event,kwArgs){addPricingOption()
+}],
+['click',function(event,kwArgs){enableEdit(kwArgs[0])
+}],
+['click',function(event,kwArgs){saveChanges(kwArgs[0])
+}],
+['click',function(event,kwArgs){deletePricingOption(kwArgs[0])
+}]]);</script><script src="/kwx-defense.js?v=20261223a"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>场地资费套餐</title>
@@ -465,10 +478,10 @@ textarea {
     <div class="card-title-left">场地资费套餐</div>
 
     <div class="card-title-right">
-        <button class="add-btn" onclick="openAddModal()">添加套餐</button>
+        <button class="add-btn" data-kw-click="h0">添加套餐</button>
         <div id="venue-select-wrapper" class="select-wrap" style="display: none;">
             <label for="venue_id"></label>
-            <select id="venue_id" class="modal-select" onchange="loadPricingData()"></select>
+            <select id="venue_id" class="modal-select" data-kw-change="h1"></select>
         </div>
     </div>
 </div>
@@ -484,7 +497,7 @@ textarea {
     <!-- 模态框 -->
     <div id="add-modal" class="modal">
         <div class="modal-content">
-            <span class="close" onclick="closeAddModal()">&times;</span>
+            <span class="close" data-kw-click="h2">&times;</span>
             <h2>添加套餐</h2>
             <div class="pricing-item">
                 <div class="label">可驾驶时长（分钟）</div>
@@ -507,7 +520,7 @@ textarea {
                     <option value="(超值)">(超值)</option>
                 </select>
             </div>
-            <button class="add-btn" onclick="addPricingOption()">添加</button>
+            <button class="add-btn" data-kw-click="h3">添加</button>
         </div>
     </div>
 
@@ -676,9 +689,9 @@ function setupVenueSelectAndLoad() {
                         const tag = pricing.Tag || '(福利)';
                         pricingItem.innerHTML = `
                             <div class="label">套餐名称</div>
-                            <div class="value" id="title-${pricing.ID}">
-                                ${pricing.Minutes}分钟${parseInt(pricing.Battery)}电池
-                                <select id="tag-select-${pricing.ID}" class="package-tag-select" disabled>
+                            <div class="value" id="title-${window.kwxText(pricing.ID)}">
+                                ${window.kwxText(pricing.Minutes)}分钟${parseInt(pricing.Battery)}电池
+                                <select id="tag-select-${window.kwxText(pricing.ID)}" class="package-tag-select" disabled>
                                     <option value="(福利)" ${pricing.Title.includes("福利") ? "selected" : ""}>(福利)</option>
                                     <option value="(推荐)" ${pricing.Title.includes("推荐") ? "selected" : ""}>(推荐)</option>
                                     <option value="(划算)" ${pricing.Title.includes("划算") ? "selected" : ""}>(划算)</option>
@@ -687,21 +700,21 @@ function setupVenueSelectAndLoad() {
                             </div>
     
                             <div class="label">可驾驶时长</div>
-                            <div class="value" id="minutes-${pricing.ID}">${pricing.Minutes ? pricing.Minutes + '分钟' : '无'}</div>
+                            <div class="value" id="minutes-${window.kwxText(pricing.ID)}">${pricing.Minutes ? pricing.Minutes + '分钟' : '无'}</div>
     
                             <div class="label">可驾驶时长的电池费用</div>
-                            <div class="value" id="battery-${pricing.ID}">${pricing.Battery ? pricing.Battery : '无'}</div>
+                            <div class="value" id="battery-${window.kwxText(pricing.ID)}">${pricing.Battery ? pricing.Battery : '无'}</div>
     
                             <div class="label">备注</div>
-                            <div class="value" id="notes-${pricing.ID}">${pricing.Notes ? pricing.Notes : '无'}</div>
+                            <div class="value" id="notes-${window.kwxText(pricing.ID)}">${pricing.Notes ? pricing.Notes : '无'}</div>
     
                             <div class="label">资费类型</div>
-                            <div class="value" id="pricingType-${pricing.ID}">${pricing.PricingType}</div>
+                            <div class="value" id="pricingType-${window.kwxText(pricing.ID)}">${window.kwxText(pricing.PricingType)}</div>
     
 <div class="pricing-actions">
-  <button class="edit-btn" onclick="enableEdit(${pricing.ID})">修改套餐</button>
-  <button class="save-btn" style="display:none;" onclick="saveChanges(${pricing.ID})">保存</button>
-  <button class="delete-btn" onclick="deletePricingOption(${pricing.ID})">删除套餐</button>
+  <button class="edit-btn" data-kw-click="h4:${window.kwxPack([pricing.ID])}">修改套餐</button>
+  <button class="save-btn" style="display:none;" data-kw-click="h5:${window.kwxPack([pricing.ID])}">保存</button>
+  <button class="delete-btn" data-kw-click="h6:${window.kwxPack([pricing.ID])}">删除套餐</button>
 </div>
                         `;
     

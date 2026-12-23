@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){queryData()
+}]]);</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>批量上传图传序列号</title>
@@ -389,7 +390,7 @@ pre {
         <div class="card">
             <div class="card-title-container">
                 <h2 class="card-title">查询图传序列号</h2>
-                <button onclick="queryData()" class="action-button">查询</button>
+                <button data-kw-click="h0" class="action-button">查询</button>
             </div>
             <div class="form-group">
                 <label for="queryArea">选择区域</label>
@@ -568,10 +569,10 @@ pre {
             data.forEach(item => {
                 html += `
                     <tr>
-                        <td>${item.image_device_serial}</td>
-                        <td>${item.area}</td>
+                        <td>${window.kwxText(item.image_device_serial)}</td>
+                        <td>${window.kwxText(item.area)}</td>
                         <td>第${item.group_number}组</td>
-                        <td>${item.created_at}</td>
+                        <td>${window.kwxText(item.created_at)}</td>
                     </tr>
                 `;
             });

@@ -1,7 +1,18 @@
 <!DOCTYPE html> 
 <html lang="zh-CN"> 
  
-<head> 
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){history.back()
+}],
+['input',function(event,kwArgs){updateThrottleMaxValue(this.value)
+}],
+['input',function(event,kwArgs){updateValue('direction_mid', this.value)
+}],
+['input',function(event,kwArgs){updateThrottleMidValue(this.value)
+}],
+['input',function(event,kwArgs){updateThrottleMinValue(this.value)
+}],
+['input',function(event,kwArgs){updateCooldownValue(this.value)
+}]]);</script> 
     <meta charset="UTF-8"> 
     <meta name="viewport" content="width=device-width, initial-scale=1.0"> 
     <title>酷玩星修改设备配置</title> 
@@ -300,7 +311,7 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
                 <div class="device-side-item"><i class="fas fa-tachometer-alt"></i><span>油门与方向</span></div>
                 <div class="device-side-item"><i class="fas fa-broadcast-tower"></i><span>通道配置</span></div>
             </div>
-            <button type="button" class="device-side-back" onclick="history.back()">
+            <button type="button" class="device-side-back" data-kw-click="h0">
                 <i class="fas fa-arrow-left"></i><span>返回设备管理</span>
             </button>
         </aside>
@@ -322,7 +333,7 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
                 <input type="hidden" id="device_id" name="device_id"> 
                 <div class="form-field"> 
                     <label for="throttle_max">油门最大值</label> 
-                    <input type="range" id="throttle_max_range" min="0" max="100" oninput="updateThrottleMaxValue(this.value)">   
+                    <input type="range" id="throttle_max_range" min="0" max="100" data-kw-input="h1">   
                     <input type="number"
        id="throttle_max"
        name="throttle_max"
@@ -333,7 +344,7 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
                 </div> 
                 <div class="form-field"> 
                     <label for="direction_mid">方向中位值</label> 
-                    <input type="range" id="direction_mid_range" min="0" max="100" oninput="updateValue('direction_mid', this.value)">   
+                    <input type="range" id="direction_mid_range" min="0" max="100" data-kw-input="h2">   
                     <input type="number"
        id="direction_mid"
        name="direction_mid"
@@ -343,13 +354,13 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
                 </div> 
                 <div class="form-field" id="throttle-mid-field" style="display: none">
                     <label for="throttle_mid">油门中位值</label>
-                    <input type="range" id="throttle_mid_range" min="0" max="100" oninput="updateThrottleMidValue(this.value)">
+                    <input type="range" id="throttle_mid_range" min="0" max="100" data-kw-input="h3">
                     <input type="number" id="throttle_mid" name="throttle_mid">
                 </div>
 
                 <div class="form-field"> 
                     <label for="throttle_min">油门最小值</label> 
-                    <input type="range" id="throttle_min_range" min="0" max="100" oninput="updateThrottleMinValue(this.value)">   
+                    <input type="range" id="throttle_min_range" min="0" max="100" data-kw-input="h4">   
                     <input type="number"
        id="throttle_min"
        name="throttle_min"
@@ -387,7 +398,7 @@ if (window.self !== window.top || new URLSearchParams(window.location.search).ge
 
   <div class="form-field" id="cooldown-field" style="display:none;">
     <label for="cooldown">冷却时间</label>
-    <input type="range" id="cooldown_range" min="100" max="500" oninput="updateCooldownValue(this.value)">
+    <input type="range" id="cooldown_range" min="100" max="500" data-kw-input="h5">
     <input type="number" id="cooldown" name="cooldown" readonly>
   </div>
 
@@ -704,15 +715,15 @@ function renderChannels(data){
         <div id="${ch}_inputs" class="channel-inputs" style="display:${info.status==='true'?'flex':'none'};">
           <div class="channel-field">
             <span>最大</span>
-            <input type="number" id="${ch}_max" value="${info.max}" min="1000" max="2500" step="1">
+            <input type="number" id="${ch}_max" value="${window.kwxText(info.max)}" min="1000" max="2500" step="1">
           </div>
           <div class="channel-field">
             <span>最小</span>
-            <input type="number" id="${ch}_min" value="${info.min}" min="800"  max="2000" step="1">
+            <input type="number" id="${ch}_min" value="${window.kwxText(info.min)}" min="800"  max="2000" step="1">
           </div>
           <div class="channel-field">
             <span>中位</span>
-            <input type="number" id="${ch}_mid" value="${info.mid}" min="900"  max="2100" step="1">
+            <input type="number" id="${ch}_mid" value="${window.kwxText(info.mid)}" min="900"  max="2100" step="1">
           </div>
         </div>
       </div>`;

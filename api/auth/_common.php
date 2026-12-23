@@ -45,22 +45,8 @@ function auth_request_data(): array
     return $data;
 }
 
-function auth_client_ip(): string
-{
-    foreach (['HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP', 'REMOTE_ADDR'] as $key) {
-        if (empty($_SERVER[$key])) {
-            continue;
-        }
-        $value = trim((string)$_SERVER[$key]);
-        if ($key === 'HTTP_X_FORWARDED_FOR') {
-            $value = trim(explode(',', $value)[0]);
-        }
-        if ($value !== '') {
-            return $value;
-        }
-    }
-    return 'unknown';
-}
+require_once LEGACY_API_ROOT . '/ir_login_guard.php';
+function auth_client_ip(): string { return kwx_peer_ip(); }
 
 function auth_has_column(Database $db, string $table, string $column): bool
 {

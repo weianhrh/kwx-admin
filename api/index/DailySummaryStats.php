@@ -28,6 +28,9 @@ if (!$user || !$user['role_id']) {
 $role_id = $user['role_id'];
 $today = date('Y-m-d');
 $todayEnd = date('Y-m-d', strtotime($today . ' +1 day'));
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
+if (!venue_scope_is_platform_admin($kwxActor)) kwxRequireSite($database,$kwxActor,$kwxActor['venue_id']??0);
 $venue_id = ($role_id != 0) ? $user['venue_id'] : null;
 $venue_name = null; // Default value
 

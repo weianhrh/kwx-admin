@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>当日故障设备查看</title>
@@ -326,15 +326,15 @@ button {
                 item.classList.add('fault-item'); 
 
                 item.innerHTML  = `
-                     <!-- 隐藏故障设备编号 <span class="fault-title">故障设备编号：${record.serial_number}</span>  -->
-                    <span>车辆名称：${record.name}</span>
-                    <span>客户 ID：${record.user_id}</span> 
-                    <span>场地 ID：${record.bind_site}</span> 
-                    <span>问题原因：${record.fault_reason}</span> 
+                     <!-- 隐藏故障设备编号 <span class="fault-title">故障设备编号：${window.kwxText(record.serial_number)}</span>  -->
+                    <span>车辆名称：${window.kwxText(record.name)}</span>
+                    <span>客户 ID：${window.kwxText(record.user_id)}</span> 
+                    <span>场地 ID：${window.kwxText(record.bind_site)}</span> 
+                    <span>问题原因：${window.kwxText(record.fault_reason)}</span> 
                     <span>处理状态：${record.resolved_status  === 0 ? '未处理' : '已处理'}</span>
-                    <span>举报次数：${record.reportCount}</span> 
+                    <span>举报次数：${window.kwxText(record.reportCount)}</span> 
 
-                    <button class="update-status-btn" data-serial="${record.serial_number}"  data-status="${record.resolved_status}"> 
+                    <button class="update-status-btn" data-serial="${window.kwxText(record.serial_number)}"  data-status="${window.kwxText(record.resolved_status)}"> 
                         ${record.resolved_status  === 0 ? '标记为已处理' : '标记为未处理'}
                     </button>
                 `;

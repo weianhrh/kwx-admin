@@ -1,6 +1,23 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){approve(kwArgs[0])
+}],
+['click',function(event,kwArgs){toggleReject(kwArgs[0])
+}],
+['click',function(event,kwArgs){reject(kwArgs[0])
+}],
+['click',function(event,kwArgs){approveDevice(kwArgs[0], kwArgs[1])
+}],
+['click',function(event,kwArgs){toggleRejectDevice(kwArgs[0], kwArgs[1])
+}],
+['click',function(event,kwArgs){rejectDevice(kwArgs[0], kwArgs[1])
+}],
+['click',function(event,kwArgs){toggleRejectDesc(kwArgs[0])
+}],
+['click',function(event,kwArgs){approveImage(kwArgs[0])
+}],
+['click',function(event,kwArgs){rejectImage(kwArgs[0])
+}]]);</script>
   <meta charset="UTF-8">
   <title>图文审核平台</title>
   <style>
@@ -380,17 +397,17 @@
     card.className = "venue-card";
     card.innerHTML = `
       <div class="venue-info">
-        <span class="venue-name">场地名称：${item.venue_name}</span>
-        <span>场地ID: ${item.venue_id}</span>
+        <span class="venue-name">场地名称：${window.kwxText(item.venue_name)}</span>
+        <span>场地ID: ${window.kwxText(item.venue_id)}</span>
         <span>提交时间: ${time}</span>
       </div>
       <div class="venue-actions">
-        <button class="edit-btn" onclick="approve(${item.venue_id})">通过</button>
-        <button class="edit-btn danger" onclick="toggleReject(${item.venue_id})">拒绝</button>
+        <button class="edit-btn" data-kw-click="h0:${window.kwxPack([item.venue_id])}">通过</button>
+        <button class="edit-btn danger" data-kw-click="h1:${window.kwxPack([item.venue_id])}">拒绝</button>
       </div>
-      <div class="textarea-box" id="reject-box-${item.venue_id}" style="display:none;">
-        <textarea id="reason-${item.venue_id}" rows="2" placeholder="请输入拒绝理由">内容不适宜</textarea>
-        <button class="danger" onclick="reject(${item.venue_id})" style="margin-top:8px;">确认拒绝</button>
+      <div class="textarea-box" id="reject-box-${window.kwxText(item.venue_id)}" style="display:none;">
+        <textarea id="reason-${window.kwxText(item.venue_id)}" rows="2" placeholder="请输入拒绝理由">内容不适宜</textarea>
+        <button class="danger" data-kw-click="h2:${window.kwxPack([item.venue_id])}" style="margin-top:8px;">确认拒绝</button>
       </div>
     `;
     container.appendChild(card);
@@ -435,17 +452,17 @@
         ${valueHtml}
         <div class="device-audit-meta">
           <span class="device-audit-type">${fieldText}</span>
-          <span>设备ID：${item.device_id}</span>
+          <span>设备ID：${window.kwxText(item.device_id)}</span>
           <span>提交时间：${time}</span>
         </div>
       </div>
       <div class="venue-actions">
-        <button class="edit-btn" onclick="approveDevice('${item.device_id}', '${item.field}')">通过</button>
-        <button class="edit-btn danger" onclick="toggleRejectDevice('${item.device_id}', '${item.field}')">拒绝</button>
+        <button class="edit-btn" data-kw-click="h3:${window.kwxPack([item.device_id,item.field])}">通过</button>
+        <button class="edit-btn danger" data-kw-click="h4:${window.kwxPack([item.device_id,item.field])}">拒绝</button>
       </div>
-      <div class="textarea-box" id="reject-box-${item.device_id}-${item.field}" style="display:none;">
-        <textarea id="reason-${item.device_id}-${item.field}" rows="2" placeholder="请输入拒绝理由">内容不适宜</textarea>
-        <button class="danger" onclick="rejectDevice('${item.device_id}', '${item.field}')" style="margin-top:8px;">确认拒绝</button>
+      <div class="textarea-box" id="reject-box-${item.device_id}-${window.kwxText(item.field)}" style="display:none;">
+        <textarea id="reason-${item.device_id}-${window.kwxText(item.field)}" rows="2" placeholder="请输入拒绝理由">内容不适宜</textarea>
+        <button class="danger" data-kw-click="h5:${window.kwxPack([item.device_id,item.field])}" style="margin-top:8px;">确认拒绝</button>
       </div>
     `;
     container.appendChild(card);
@@ -470,15 +487,15 @@
     card.innerHTML = `
       <div class="venue-info">
         <span class="venue-name">场地描述：<span data-description></span></span>
-        <span>场地ID: ${item.venue_id}</span>
+        <span>场地ID: ${window.kwxText(item.venue_id)}</span>
         <span>提交时间: ${time}</span>
       </div>
       <div class="venue-actions">
         <button class="edit-btn" data-approve>通过</button>
-        <button class="edit-btn danger" onclick="toggleRejectDesc(${item.venue_id})">拒绝</button>
+        <button class="edit-btn danger" data-kw-click="h6:${window.kwxPack([item.venue_id])}">拒绝</button>
       </div>
-      <div class="textarea-box" id="reject-desc-box-${item.venue_id}" style="display:none;">
-        <textarea id="reason-desc-${item.venue_id}" rows="2" placeholder="请输入拒绝理由">内容不适宜</textarea>
+      <div class="textarea-box" id="reject-desc-box-${window.kwxText(item.venue_id)}" style="display:none;">
+        <textarea id="reason-desc-${window.kwxText(item.venue_id)}" rows="2" placeholder="请输入拒绝理由">内容不适宜</textarea>
         <button class="danger" data-reject style="margin-top:8px;">确认拒绝</button>
       </div>
     `;
@@ -769,8 +786,8 @@ function loadPendingImages() {
                             <span>上传时间: ${escapeHtmlAttribute(item.upload_time)}</span>
                         </div>
                         <div class="venue-actions">
-                            <button type="button" class="edit-btn" data-image-action="approve"${isVoiceBackground ? '' : ` onclick="approveImage(${venueId})"`}>审核通过</button>
-                            <button type="button" class="edit-btn danger" data-image-action="reject"${isVoiceBackground ? '' : ` onclick="rejectImage(${venueId})"`}>拒绝</button>
+                            <button type="button" class="edit-btn" data-image-action="approve"${isVoiceBackground ? '' : ` data-kw-click="h7:${window.kwxPack([venueId])}" data-kw-image-approve="${Number(venueId)}"`}>审核通过</button>
+                            <button type="button" class="edit-btn danger" data-image-action="reject"${isVoiceBackground ? '' : ` data-kw-click="h8:${window.kwxPack([venueId])}" data-kw-image-reject="${Number(venueId)}"`}>拒绝</button>
                         </div>
                     `;
 
@@ -849,7 +866,7 @@ async function reviewVoiceRoomBackground(item, action, card) {
 //     if (!confirm("确认通过该图片审核，并上传设为场地头像？")) {
 //             return;
 //     }
-//     const card = document.querySelector(`.venue-card button[onclick="approveImage(${venueId})"]`).closest('.venue-card');
+//     const card = document.querySelector(`.venue-card button[data-kw-image-approve="${Number(venueId)}"]`).closest('.venue-card');
 //     const imgUrl = card.querySelector('img').getAttribute('src');
 
 //     if (!ossConfig) {
@@ -924,7 +941,7 @@ async function reviewVoiceRoomBackground(item, action, card) {
 async function approveImage(venueId) {
     if (!confirm("确认通过该图片审核，并设为场地头像？")) return;
 
-    const approveButton = document.querySelector(`.venue-card button[onclick="approveImage(${venueId})"]`);
+    const approveButton = document.querySelector(`.venue-card button[data-kw-image-approve="${Number(venueId)}"]`);
     const card = approveButton && approveButton.closest('.venue-card');
     const image = card && card.querySelector('img');
     if (!approveButton || !card || !image) {
@@ -1010,7 +1027,7 @@ async function rejectImage(venueId) {
     const reason = prompt("请输入拒绝原因：", "内容不适宜");
     if (!reason) return;
 
-    const rejectButton = document.querySelector(`.venue-card button[onclick="rejectImage(${venueId})"]`);
+    const rejectButton = document.querySelector(`.venue-card button[data-kw-image-reject="${Number(venueId)}"]`);
     const card = rejectButton && rejectButton.closest('.venue-card');
     const image = card && card.querySelector('img');
     if (!rejectButton || !card || !image) {

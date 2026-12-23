@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){completeOrder(kwArgs[0], this)
+}]]);</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>订单管理</title>
@@ -256,25 +257,25 @@ textarea {
 
                         // 订单编号和状态
                         orderItem.innerHTML = `
-                            <div class="order-id">订单编号：${order.order_number}</div>
+                            <div class="order-id">订单编号：${window.kwxText(order.order_number)}</div>
                             <div class="status ${getStatusClass(order.order_status)}">${getStatusText(order.order_status)}</div>
 
                             <div class="label">用户昵称</div>
-                            <div class="value">${order.nickname} (ID: ${order.user_id})</div>
+                            <div class="value">${window.kwxText(order.nickname)} (ID: ${order.user_id})</div>
 
                             <div class="label">可驾驶时长</div>
-                            <div class="value">${order.driving_duration}分钟</div>
+                            <div class="value">${window.kwxText(order.driving_duration)}分钟</div>
 
                             <div class="label">驾驶开始时间</div>
-                            <div class="value">${order.driving_start_time}</div>
+                            <div class="value">${window.kwxText(order.driving_start_time)}</div>
 
                             <div class="label">支付方式</div>
-                            <div class="value">${order.pay_type}</div>
+                            <div class="value">${window.kwxText(order.pay_type)}</div>
 
                             <div class="label">驾驶车辆</div>
-                            <div class="value">${order.vehicle_name}</div>
+                            <div class="value">${window.kwxText(order.vehicle_name)}</div>
                         
-                            <button class="complete-btn" ${order.order_status !== "正在驾驶" ? "disabled" : ""} onclick="completeOrder('${order.order_number}', this)">结束订单</button>
+                            <button class="complete-btn" ${order.order_status !== "正在驾驶" ? "disabled" : ""} data-kw-click="h0:${window.kwxPack([order.order_number])}">结束订单</button>
                         `;
 
                     

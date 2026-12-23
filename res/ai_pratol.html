@@ -1,6 +1,37 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){event.stopPropagation()
+}],
+['click',function(event,kwArgs){confirmBan()
+}],
+['click',function(event,kwArgs){closeBanModal()
+}],
+['click',function(event,kwArgs){toggleSoundAlert()
+}],
+['click',function(event,kwArgs){togglePredictedMode()
+}],
+['click',function(event,kwArgs){location.href='/api/operat/checkin_report.php'
+}],
+['click',function(event,kwArgs){closeImageModal()
+}],
+['click',function(event,kwArgs){closeCustomAlert()
+}],
+['click',function(event,kwArgs){goToReportReview()
+}],
+['click',function(event,kwArgs){showImageModal(kwArgs[0])
+}],
+['click',function(event,kwArgs){banDevice(kwArgs[0])
+}],
+['click',function(event,kwArgs){offbanDevice(kwArgs[0])
+}],
+['click',function(event,kwArgs){showImageModal(kwArgs[0])
+}],
+['error',function(event,kwArgs){imgFallback(this)
+}],
+['click',function(event,kwArgs){banDevice(this, kwArgs[0])
+}],
+['click',function(event,kwArgs){offbanDevice(this, kwArgs[0])
+}]]);</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>智能违规巡查系统</title>
@@ -149,7 +180,7 @@
 <body class="kwx-legacy-page ai-patrol-page">
     <!-- 封禁弹窗 -->
 <div class="modal" id="banModal">
-    <div class="modal-content" onclick="event.stopPropagation()">
+    <div class="modal-content" data-kw-click="h0">
 
         <p>封禁设备：<span id="banDeviceKey"></span></p>
         <label for="banDuration">封禁时长：</label>
@@ -171,8 +202,8 @@
         <label for="banReason">封禁原因：</label><br>
         <textarea id="banReason" rows="3" style="width: 100%;"></textarea>
         <br><br>
-        <button onclick="confirmBan()">确认封禁</button>
-        <button onclick="closeBanModal()" style="background-color: #999;">取消</button>
+        <button data-kw-click="h1">确认封禁</button>
+        <button data-kw-click="h2" style="background-color: #999;">取消</button>
     </div>
 </div>
 
@@ -184,9 +215,9 @@
 <div id="todayVendorCounters" class="today-counters" aria-live="polite" style="margin-top:10px;">厂商抓图统计加载中…</div>
         </div>
 
-        <button id="toggleSoundBtn" onclick="toggleSoundAlert()">声音提醒: 关闭</button>
-        <button id="togglePredictedBtn" onclick="togglePredictedMode()">全部显示</button>
-    <button id="viewCheckinBtn" onclick="location.href='/api/operat/checkin_report.php'">签到记录查看</button>
+        <button id="toggleSoundBtn" data-kw-click="h3">声音提醒: 关闭</button>
+        <button id="togglePredictedBtn" data-kw-click="h4">全部显示</button>
+    <button id="viewCheckinBtn" data-kw-click="h5">签到记录查看</button>
     <div id="reviewCheckinStatus" class="review-checkin" role="status" hidden></div>
 
 
@@ -210,13 +241,13 @@
     <audio id="alertSound" src="001.mp3"></audio>
 
     <!-- 图片放大模态框 -->
-    <div class="modal" id="imageModal" onclick="closeImageModal()">
+    <div class="modal" id="imageModal" data-kw-click="h6">
         <img id="modalImage" src="" alt="放大图片">
     </div>
     <div id="customAlert">
-        <div id="customAlertClose" onclick="closeCustomAlert()">×</div>
+        <div id="customAlertClose" data-kw-click="h7">×</div>
         <div id="customAlertMessage">有举报待处理，是否立即前往？</div>
-        <button onclick="goToReportReview()">立即处理</button>
+        <button data-kw-click="h8">立即处理</button>
     </div>
 <!--<script src="canvas-nest-colorful.js"></script>-->
     <script>
@@ -395,7 +426,7 @@ function filterPredictedCards() {
 
         //     card.innerHTML = `
         //         <div class="image-wrapper">
-        //             <img src="${violation.image_url}" alt="违规截图" class="card-image" loading="lazy" onclick="showImageModal('${violation.image_url}')">
+        //             <img src="${violation.image_url}" alt="违规截图" class="card-image" loading="lazy" data-kw-click="h9:${window.kwxPack([violation.image_url])}">
         //             <div class="time-overlay">${violation.time}</div>
         //         </div>
         //         <div class="card-content">
@@ -425,8 +456,8 @@ function filterPredictedCards() {
         //               </select>
         //             </div>
 
-        //             <button onclick="banDevice('${violation.key}')">${violation.is_banned === 1 ? '已封禁' : '封禁'}</button>
-        //             <button class="button-off" onclick="offbanDevice('${violation.key}')">忽略</button>
+        //             <button data-kw-click="h10:${window.kwxPack([violation.key])}">${violation.is_banned === 1 ? '已封禁' : '封禁'}</button>
+        //             <button class="button-off" data-kw-click="h11:${window.kwxPack([violation.key])}">忽略</button>
         //         </div>
         //     `;
 
@@ -484,13 +515,13 @@ function filterPredictedCards() {
 
         card.innerHTML = `
             <div class="image-wrapper">
-                <img src="${displayUrl}"
+                <img src="${window.kwxText(displayUrl)}"
                     alt="违规截图"
                     class="card-image"
                     loading="lazy"
-                    onclick="showImageModal('${displayUrl}')"
-                    onerror="imgFallback(this)">
-                <div class="time-overlay">${violation.time || ''}</div>
+                    data-kw-click="h12:${window.kwxPack([displayUrl])}"
+                    data-kw-error="h13">
+                <div class="time-overlay">${window.kwxText(violation.time || '')}</div>
             </div>
             <div class="card-content">
                 <div class="risk-and-count">
@@ -498,24 +529,24 @@ function filterPredictedCards() {
                         ${getRiskText(violation.risk_level)}
                     </div>
                     <div class="violation-count">
-                        <span class="count-num">${violation.hit_count ?? 0}</span> 次违规
+                        <span class="count-num">${window.kwxText(violation.hit_count ?? 0)}</span> 次违规
                     </div>
                 </div>
 
                 <div class="card-venue ${isSensitiveVenue ? 'hl' : ''}">
-                    场地：${venueName}
+                    场地：${window.kwxText(venueName)}
                 </div>
 
                 <div class="card">
-                    违规次数：<span class="count-num">${violation.violation_count ?? 0}</span> 次违规
+                    违规次数：<span class="count-num">${window.kwxText(violation.violation_count ?? 0)}</span> 次违规
                 </div>
-                <div class="card-reason">描述：${violation.reason || ''}</div>
+                <div class="card-reason">描述：${window.kwxText(violation.reason || '')}</div>
 
-                ${violation.remark ? `<div class="card-remark">备注：${violation.remark}</div>` : ''}
+                ${violation.remark ? `<div class="card-remark">备注：${window.kwxText(violation.remark)}</div>` : ''}
 
                 <div class="manual-tagging">
-                  <label for="riskLabel_${violation.key}">实际标记：</label>
-                  <select id="riskLabel_${violation.key}" class="manual-risk-label">
+                  <label for="riskLabel_${window.kwxText(violation.key)}">实际标记：</label>
+                  <select id="riskLabel_${window.kwxText(violation.key)}" class="manual-risk-label">
                       <option value="">请选择</option>
                       <option value="safe">安全</option>
                       <option value="low">低风险</option>
@@ -524,10 +555,10 @@ function filterPredictedCards() {
                   </select>
                 </div>
 
-                <button onclick="banDevice(this, '${violation.key}')">
+                <button data-kw-click="h14:${window.kwxPack([violation.key])}">
                     ${violation.is_banned === 1 ? '已封禁' : '封禁'}
                 </button>
-                <button class="button-off" onclick="offbanDevice(this, '${violation.key}')">
+                <button class="button-off" data-kw-click="h15:${window.kwxPack([violation.key])}">
                     忽略
                 </button>
             </div>
@@ -1039,7 +1070,7 @@ setTimeout(() => {
     box.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;z-index:9999;';
     box.innerHTML=`
       <div style="background:#fff;padding:20px;border-radius:10px;text-align:center;min-width:220px">
-        <div style="margin-bottom:10px;">计划时间：${info.planned_at}</div>
+        <div style="margin-bottom:10px;">计划时间：${window.kwxText(info.planned_at)}</div>
         <button id="btnCheck" style="padding:6px 16px;border:none;border-radius:6px;background:#5b8cff;color:#fff;">我在</button>
       </div>`;
     document.body.appendChild(box);

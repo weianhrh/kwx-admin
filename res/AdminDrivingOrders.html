@@ -1,7 +1,12 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <!--res/views/venues/AdminDrivingOrders.html-->
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){searchOrders()
+}],
+['click',function(event,kwArgs){return openUserManagement(this.dataset.uid)
+}],
+['error',function(event,kwArgs){this.style.display='none'
+}]]);</script><script src="/kwx-defense.js?v=20261223a"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>驾驶记录查询</title>
@@ -955,7 +960,7 @@ select.form-input,
             </div>
             <div class="form-item">
                 <label class="form-label">&nbsp;</label>
-                <button onclick="searchOrders()" class="form-button">查询</button>
+                <button data-kw-click="h0" class="form-button">查询</button>
             </div>
         </div>
 
@@ -1260,7 +1265,7 @@ function showOrderQueryError(message) {
         const value = String(uid ?? '').trim();
         if (!value) return '-';
         const safeValue = escapeOrderHtml(value);
-        return `<button type="button" class="user-id-link" data-uid="${safeValue}" onclick="return openUserManagement(this.dataset.uid)" title="查看用户 ${safeValue}">${safeValue}</button>`;
+        return `<button type="button" class="user-id-link" data-uid="${safeValue}" data-kw-click="h1" title="查看用户 ${safeValue}">${safeValue}</button>`;
     }
 
     function goldStatusInfo(status) {
@@ -1362,7 +1367,7 @@ function showOrderQueryError(message) {
     function renderOrderFields(order) {
         if (order.order_type === 'gift') {
             const giftImage = order.gift_image_url
-                ? `<img class="gift-order-thumb" src="${escapeOrderHtml(order.gift_image_url)}" alt="" onerror="this.style.display='none'">`
+                ? `<img class="gift-order-thumb" src="${escapeOrderHtml(order.gift_image_url)}" alt="" data-kw-error="h2">`
                 : '';
             const animationLink = order.gift_gif_url
                 ? `<a class="gift-resource-link" href="${escapeOrderHtml(order.gift_gif_url)}" target="_blank" rel="noopener">查看动画 / SVGA</a>`
@@ -1417,31 +1422,31 @@ function showOrderQueryError(message) {
           </div>
           <div class="order-field">
             <span class="field-label">用户昵称</span>
-            <span class="field-value">${order.nickname || '-'}</span>
+            <span class="field-value">${window.kwxText(order.nickname || '-')}</span>
           </div>
           <div class="order-field">
             <span class="field-label">设备ID</span>
-            <span class="field-value mono">${order.serial_number || '-'}${order.device_name ? `（${order.device_name}）` : ''}</span>
+            <span class="field-value mono">${window.kwxText(order.serial_number || '-')}${order.device_name ? `（${order.device_name}）` : ''}</span>
           </div>
           <div class="order-field">
             <span class="field-label">驾驶场地</span>
-            <span class="field-value">${order.venue_name || '-'}</span>
+            <span class="field-value">${window.kwxText(order.venue_name || '-')}</span>
           </div>
           <div class="order-field">
             <span class="field-label">可驾驶时长</span>
-            <span class="field-value">${order.billing_rules || '-'}</span>
+            <span class="field-value">${window.kwxText(order.billing_rules || '-')}</span>
           </div>
           <div class="order-field">
             <span class="field-label">支付类型</span>
-            <span class="field-value">${order.pays_type || '-'}</span>
+            <span class="field-value">${window.kwxText(order.pays_type || '-')}</span>
           </div>
           <div class="order-field">
             <span class="field-label">驾驶开始时间</span>
-            <span class="field-value mono">${order.start_time || '-'}</span>
+            <span class="field-value mono">${window.kwxText(order.start_time || '-')}</span>
           </div>
           <div class="order-field">
             <span class="field-label">驾驶结束时间</span>
-            <span class="field-value mono">${order.end_time || '-'}</span>
+            <span class="field-value mono">${window.kwxText(order.end_time || '-')}</span>
           </div>
           <div class="order-field">
             <span class="field-label">退款状态</span>
@@ -1512,9 +1517,9 @@ let lockBtnHtml = '';
 if (canManageOrder) {
   refundBtnHtml = `
     <button class="form-button ${hasRefundRecord ? 'cancel-refund-btn' : 'refund-btn'}"
-            data-order-id="${order.order_id}"
-            data-uid="${order.uid}"
-            data-amount="${order.payment_amount ?? ''}"
+            data-order-id="${window.kwxText(order.order_id)}"
+            data-uid="${window.kwxText(order.uid)}"
+            data-amount="${window.kwxText(order.payment_amount ?? '')}"
             style="${hasRefundRecord ? 'background-color:#ff4d4f;' : ''}">
       ${hasRefundRecord ? '取消退款' : '退款'}
     </button>`;
@@ -1522,7 +1527,7 @@ if (canManageOrder) {
   if ((order.pays_type || '').trim() !== '能量') {
     lockBtnHtml = `
       <button class="form-button lock-btn ${isLocked ? 'unlock-action-btn' : 'lock-action-btn'}"
-              data-order-id="${order.order_id}"
+              data-order-id="${window.kwxText(order.order_id)}"
               data-lock-status="${isLocked ? 1 : 2}">
         ${isLocked ? '解锁' : '锁定'}
       </button>`;
@@ -1533,10 +1538,10 @@ card.innerHTML = `
   <div class="order-head">
     <div class="order-no">
       <span class="order-no-label">订单编号</span>
-      <span class="order-no-value">${order.order_id || '-'}</span>
+      <span class="order-no-value">${window.kwxText(order.order_id || '-')}</span>
     </div>
 
-    <span class="status-badge ${statusClass}">${order.status || '-'}</span>
+    <span class="status-badge ${statusClass}">${window.kwxText(order.status || '-')}</span>
 
     <div class="order-money">
       <span class="order-money-label">支付金额</span>

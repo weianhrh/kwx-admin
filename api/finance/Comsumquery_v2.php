@@ -103,6 +103,9 @@ if (!$user || !isset($user['role_id']) || (isset($user['session_token']) && !has
 
 $role_id   = (int)$user['role_id'];
 $myVenueId = isset($user['venue_id']) ? (int)$user['venue_id'] : 0;
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
+if (!venue_scope_is_platform_admin($kwxActor)) kwxRequireSite($database,$kwxActor,$kwxActor['venue_id']??0);
 $canViewGold = in_array($role_id, [1, 2], true);
 
 // 前端可在未输入 UID 时查询权限；金币流水数据仍在服务端独立校验权限。
@@ -125,6 +128,8 @@ $limit                 = preg_match('/^[0-9]+$/D', $limitRaw) ? (int)$limitRaw :
 
 $allowedModes = ['all', 'money', 'energy', 'gold', 'backpack'];
 if (!in_array($mode, $allowedModes, true)) $mode = 'all';
+if (!$canViewGold && !in_array($mode,['all','energy'],true)) json_response(403,'仅可查询本场地能量流水',[]);
+if (!$canViewGold) $mode='energy';
 if ($mode === 'gold' && !$canViewGold) {
     json_response(403, '无权查看金币变动记录', ['can_view_gold' => false]);
 }

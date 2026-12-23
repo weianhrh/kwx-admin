@@ -33,6 +33,9 @@ $dateEnd = date('Y-m-d', strtotime($date . ' +1 day'));
 
 // 查询营业中的场地 ID
 $activeVenuesSql = "SELECT id FROM venues WHERE venue_status = '营业中'";
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
+$activeVenuesSql .= ' AND '.kwxSitePredicate($database,$kwxActor,'id');
 $activeVenuesResult = $database->query($activeVenuesSql);
 $activeVenues = [];
 if ($activeVenuesResult) {

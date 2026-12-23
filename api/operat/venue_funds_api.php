@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__.'/../lib/kwx_guard.php';
+if(true && in_array((($_GET['action']??'')===''?(($_SERVER['REQUEST_METHOD']??'')==='POST'?'create':'list'):$_GET['action']),["create", "update", "delete"],true)) kwxGuardStep($_COOKIE['session_token']??'');
+
 require_once '../Database.php';
 header('Content-Type: application/json; charset=utf-8');
 
@@ -29,6 +32,8 @@ if (!$session_token) json_out(1001, '用户未登录或会话已过期', []);
 $user = $db->getUserBySessionToken($session_token);
 if (!$user || !isset($user['role_id'])) json_out(1001, '用户未登录或无权访问', []);
 
+require_once __DIR__.'/../lib/venue_access_check.php';
+$user=kwxOperator($db,[1,2,3]);
 $role_id = (int)$user['role_id'];
 $user_venue_id = isset($user['venue_id']) ? (int)$user['venue_id'] : 0;
 

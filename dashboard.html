@@ -1,6 +1,51 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){toggleFranchiseVenueStatus(this)
+}],
+['click',function(event,kwArgs){openFranchiseVenuePricing(event, this)
+}],
+['click',function(event,kwArgs){openFranchiseVenueGift(event, this)
+}],
+['click',function(event,kwArgs){openFranchiseVenue(this)
+}],
+['click',function(event,kwArgs){openCategoryChild(this)
+}],
+['click',function(event,kwArgs){openDashboardNoticeById(kwArgs[0])
+}],
+['click',function(event,kwArgs){changeDashboardNoticePage(kwArgs[0])
+}],
+['click',function(event,kwArgs){changeDashboardNoticePage(kwArgs[0])
+}],
+['click',function(event,kwArgs){changeDashboardNoticePage(kwArgs[0])
+}],
+['click',function(event,kwArgs){closeDashboardNoticeModal()
+}],
+['click',function(event,kwArgs){closeDashboardNoticeModal()
+}],
+['click',function(event,kwArgs){markDashboardNoticeRead()
+}],
+['click',function(event,kwArgs){location.reload()
+}],
+['click',function(event,kwArgs){renderWorkbench()
+}],
+['click',function(event,kwArgs){loadDashboardMessages()
+}],
+['click',function(event,kwArgs){openFranchiseVenueModal()
+}],
+['click',function(event,kwArgs){if(event.target===this) closeFranchiseVenueModal()
+}],
+['click',function(event,kwArgs){closeFranchiseVenueModal()
+}],
+['click',function(event,kwArgs){closeFranchiseVenueModal()
+}],
+['click',function(event,kwArgs){openDashboardMetricDetail(this)
+}],
+['keydown',function(event,kwArgs){if(event.key==='Enter'||event.key===' '){event.preventDefault();openDashboardMetricDetail(this);}
+}],
+['click',function(event,kwArgs){openLegacyModule(this)
+}],
+['click',function(event,kwArgs){openLegacyModule(this)
+}]]);</script><script src="/kwx-defense.js?v=20261223a"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="酷玩星后台管理模板" />
@@ -4265,14 +4310,14 @@
       const statusTag = canToggleStatus
         ? '<button class="tag ' + statusClass + ' franchise-venue-status" type="button"' +
           ' data-venue-id="' + escapeHtml(String(venue.id)) + '" title="点击切换营业状态"' +
-          ' onclick="toggleFranchiseVenueStatus(this)">' + escapeHtml(status) + '</button>'
+          ' data-kw-click="h0">' + escapeHtml(status) + '</button>'
         : '<span class="tag ' + statusClass + '">' + escapeHtml(status) + '</span>';
       const showPricingShortcut = isVenueDetailModule(item);
       const pricingButton = showPricingShortcut
-        ? '<button class="primary-btn franchise-pricing-btn" type="button" data-menu-id="' + escapeHtml(String(item.id)) + '" data-venue-id="' + escapeHtml(String(venue.id)) + '" onclick="openFranchiseVenuePricing(event, this)">进入资费套餐</button>'
+        ? '<button class="primary-btn franchise-pricing-btn" type="button" data-menu-id="' + escapeHtml(String(item.id)) + '" data-venue-id="' + escapeHtml(String(venue.id)) + '" data-kw-click="h1">进入资费套餐</button>'
         : '';
       const giftButton = showPricingShortcut
-        ? '<button class="primary-btn franchise-gift-btn" type="button" data-menu-id="' + escapeHtml(String(item.id)) + '" data-venue-id="' + escapeHtml(String(venue.id)) + '" onclick="openFranchiseVenueGift(event, this)">进入礼物库</button>'
+        ? '<button class="primary-btn franchise-gift-btn" type="button" data-menu-id="' + escapeHtml(String(item.id)) + '" data-venue-id="' + escapeHtml(String(venue.id)) + '" data-kw-click="h2">进入礼物库</button>'
         : '';
       const stats = Array.isArray(venue.overview_stats) && venue.overview_stats.length
         ? venue.overview_stats
@@ -4298,7 +4343,7 @@
         '<div class="franchise-venue-actions">' +
         pricingButton +
         giftButton +
-        '<button class="primary-btn franchise-manage-btn" type="button" data-menu-id="' + escapeHtml(String(item.id)) + '" data-venue-id="' + escapeHtml(String(venue.id)) + '" onclick="openFranchiseVenue(this)">' + (validFranchiseMcnDemo(demo) ? '进入真实提现申请' : '进入' + escapeHtml(item.title)) + '</button>' +
+        '<button class="primary-btn franchise-manage-btn" type="button" data-menu-id="' + escapeHtml(String(item.id)) + '" data-venue-id="' + escapeHtml(String(venue.id)) + '" data-kw-click="h3">' + (validFranchiseMcnDemo(demo) ? '进入真实提现申请' : '进入' + escapeHtml(item.title)) + '</button>' +
         '</div>' +
         '</article>';
     }
@@ -4416,7 +4461,7 @@
     function categoryCard(item) {
       const desc = moduleDescription(item);
     
-      return '<article class="category-card" data-menu-id="' + item.id + '" onclick="openCategoryChild(this)">' +
+      return '<article class="category-card" data-menu-id="' + item.id + '" data-kw-click="h4">' +
         '<div class="category-card-head">' +
         '<div>' +
         '<h3>' + escapeHtml(item.title) + '</h3>' +
@@ -4755,7 +4800,7 @@ function renderDashboardNotices() {
         '</div>' +
         '<div class="dashboard-notice-content">' + dashboardLinkify(notice.content || '') + '</div>' +
         '<div class="dashboard-notice-actions">' +
-          '<button class="ghost-btn" type="button" onclick="openDashboardNoticeById(' + id + ')">查看详情</button>' +
+          '<button class="ghost-btn" type="button" data-kw-click="h5:' + window.kwxPack([id]) + '">查看详情</button>' +
         '</div>' +
       '</article>';
   }).join('');
@@ -4770,13 +4815,13 @@ function renderDashboardNoticePager(page, totalPages, total) {
   const buttons = [];
 
   buttons.push(
-    '<button type="button" ' + (page <= 1 ? 'disabled' : '') + ' onclick="changeDashboardNoticePage(' + (page - 1) + ')">上一页</button>'
+    '<button type="button" ' + (page <= 1 ? 'disabled' : '') + ' data-kw-click="h6:' + window.kwxPack([(page - 1)]) + '">上一页</button>'
   );
 
   for (let i = 1; i <= totalPages; i++) {
     if (i === 1 || i === totalPages || Math.abs(i - page) <= 1) {
       buttons.push(
-        '<button type="button" class="' + (i === page ? 'active' : '') + '" onclick="changeDashboardNoticePage(' + i + ')">' + i + '</button>'
+        '<button type="button" class="' + (i === page ? 'active' : '') + '" data-kw-click="h7:' + window.kwxPack([i]) + '">' + i + '</button>'
       );
     } else if (i === page - 2 || i === page + 2) {
       buttons.push('<span class="notice-page-ellipsis">...</span>');
@@ -4784,7 +4829,7 @@ function renderDashboardNoticePager(page, totalPages, total) {
   }
 
   buttons.push(
-    '<button type="button" ' + (page >= totalPages ? 'disabled' : '') + ' onclick="changeDashboardNoticePage(' + (page + 1) + ')">下一页</button>'
+    '<button type="button" ' + (page >= totalPages ? 'disabled' : '') + ' data-kw-click="h8:' + window.kwxPack([(page + 1)]) + '">下一页</button>'
   );
 
   return '' +
@@ -4806,12 +4851,12 @@ function ensureDashboardNoticeModal() {
       '<div class="dashboard-notice-modal" role="dialog" aria-modal="true">' +
         '<div class="dashboard-notice-modal-head">' +
           '<div class="dashboard-notice-modal-title" id="dashboardNoticeModalTitle">通知详情</div>' +
-          '<button class="ghost-btn" type="button" onclick="closeDashboardNoticeModal()">关闭</button>' +
+          '<button class="ghost-btn" type="button" data-kw-click="h9">关闭</button>' +
         '</div>' +
         '<div class="dashboard-notice-modal-content" id="dashboardNoticeModalContent"></div>' +
         '<div class="dashboard-notice-modal-foot">' +
-          '<button class="ghost-btn" type="button" onclick="closeDashboardNoticeModal()">稍后再看</button>' +
-          '<button class="primary-btn" type="button" onclick="markDashboardNoticeRead()">标记已读</button>' +
+          '<button class="ghost-btn" type="button" data-kw-click="h10">稍后再看</button>' +
+          '<button class="primary-btn" type="button" data-kw-click="h11">标记已读</button>' +
         '</div>' +
       '</div>' +
     '</div>'
@@ -4933,7 +4978,7 @@ window.changeDashboardNoticePage = changeDashboardNoticePage;
         '<div class="admin-workbench">' +
         '<div class="workbench-head">' +
         '<div class="workbench-title"><h2>' + escapeHtml(data.venue_name || '酷玩星工作台') + '</h2><p>当前展示今日实时概览</p></div>' +
-        '<button class="ghost-btn" type="button" onclick="location.reload()">刷新数据</button>' +
+        '<button class="ghost-btn" type="button" data-kw-click="h12">刷新数据</button>' +
         '</div>' +
         '<div class="stats">' +
         statCard('今日注册', formatInt(metrics.registerCount) + ' 人', 'APP 新注册用户', 'user', {
@@ -4953,7 +4998,7 @@ window.changeDashboardNoticePage = changeDashboardNoticePage;
           url: './api/index/recharge_detail.php?period=day',
           title: '平台充值收益统计'
         }) +
-        statCard('实际消费', formatMoney(metrics.totalUserConsumption), '订单消费汇总', 'order') +
+        statCard('订单与礼物汇总', formatMoney(metrics.totalUserConsumption), '驾驶消费 + 礼物净收益', 'order') +
         '</div>' +
         '<div class="workbench-grid">' +
         '<section class="panel"><div class="panel-head"><div class="panel-title"><strong>快捷入口</strong><span></span></div></div><div class="quick-grid">' +
@@ -5032,7 +5077,7 @@ window.changeDashboardNoticePage = changeDashboardNoticePage;
         '<h2>' + escapeHtml(mcnName || '首页') + '</h2>' +
         '<p>' + escapeHtml(mcnName ? 'MCN机构工作台 · ' + titleVenueText : (titleVenueText || '酷玩星加盟商工作台')) + ' · 场地运营数据实时概览</p>' +
       '</div>' +
-      '<button class="ghost-btn" type="button" onclick="renderWorkbench()">刷新数据</button>' +
+      '<button class="ghost-btn" type="button" data-kw-click="h13">刷新数据</button>' +
     '</div>' +
 
     '<div class="stats">' +
@@ -5073,7 +5118,7 @@ window.changeDashboardNoticePage = changeDashboardNoticePage;
             '<strong>官方通知</strong>' +
             '<span>平台公告与运营通知</span>' +
           '</div>' +
-          '<button class="ghost-btn" type="button" onclick="loadDashboardMessages()">刷新通知</button>' +
+          '<button class="ghost-btn" type="button" data-kw-click="h14">刷新通知</button>' +
         '</div>' +
         '<div class="dashboard-notice-list" id="dashboardNoticeList">' +
           '<div class="empty-state">官方通知加载中...</div>' +
@@ -5199,7 +5244,7 @@ function franchiseVenuePillsHtml(list, type) {
 
 function franchiseOverviewPillItem(label, html, icon) {
   return '' +
-    '<div class="franchise-overview-item is-clickable has-venue-summary" onclick="openFranchiseVenueModal()" title="点击查看全部主/子场地">' +
+    '<div class="franchise-overview-item is-clickable has-venue-summary" data-kw-click="h15" title="点击查看全部主/子场地">' +
       '<div>' +
         '<strong>' + escapeHtml(label) + '</strong>' +
         html +
@@ -5213,18 +5258,18 @@ function ensureFranchiseVenueModal() {
   if (modal) return modal;
 
   document.body.insertAdjacentHTML('beforeend', '' +
-    '<div class="franchise-venue-modal-mask" id="franchiseVenueModal" onclick="if(event.target===this) closeFranchiseVenueModal()">' +
+    '<div class="franchise-venue-modal-mask" id="franchiseVenueModal" data-kw-click="h16">' +
       '<div class="franchise-venue-modal" role="dialog" aria-modal="true">' +
         '<div class="franchise-venue-modal-head">' +
           '<div class="franchise-venue-modal-title">' +
             '<strong>绑定场地详情</strong>' +
             '<span>主场地与子场地完整列表</span>' +
           '</div>' +
-          '<button class="franchise-venue-modal-close" type="button" onclick="closeFranchiseVenueModal()">×</button>' +
+          '<button class="franchise-venue-modal-close" type="button" data-kw-click="h17">×</button>' +
         '</div>' +
         '<div class="franchise-venue-modal-body" id="franchiseVenueModalBody"></div>' +
         '<div class="franchise-venue-modal-foot">' +
-          '<button class="ghost-btn" type="button" onclick="closeFranchiseVenueModal()">关闭</button>' +
+          '<button class="ghost-btn" type="button" data-kw-click="h18">关闭</button>' +
         '</div>' +
       '</div>' +
     '</div>');
@@ -5283,7 +5328,7 @@ function franchiseOverviewItem(label, value, icon) {
       const detailTitle = String(options.title || label || '数据详情');
       const classes = 'stat' + (detailUrl || menuId ? ' is-clickable' : '');
       const attrs = detailUrl || menuId
-        ? ' role="button" tabindex="0" title="点击查看详情" data-dashboard-detail-url="' + escapeHtml(detailUrl) + '" data-dashboard-menu-id="' + escapeHtml(menuId) + '" data-dashboard-detail-title="' + escapeHtml(detailTitle) + '" onclick="openDashboardMetricDetail(this)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openDashboardMetricDetail(this);}"'
+        ? ' role="button" tabindex="0" title="点击查看详情" data-dashboard-detail-url="' + escapeHtml(detailUrl) + '" data-dashboard-menu-id="' + escapeHtml(menuId) + '" data-dashboard-detail-title="' + escapeHtml(detailTitle) + '" data-kw-click="h19" data-kw-keydown="h20"'
         : '';
 
       return '<article class="' + classes + '"' + attrs + '>' + statInner(label, value, note, icon) + '</article>';
@@ -5323,7 +5368,7 @@ function franchiseOverviewItem(label, value, icon) {
 
     function quickAction(item) {
       const badge = Number(item.badge || 0);
-      return '<div class="quick-card" data-legacy-jump="' + escapeHtml(item.jump || '') + '" onclick="openLegacyModule(this)">' +
+      return '<div class="quick-card" data-legacy-jump="' + escapeHtml(item.jump || '') + '" data-kw-click="h21">' +
         menuIcon(item.group || 'tools') +
         '<span>' + escapeHtml(item.title || '-') + '</span>' +
         (badge > 0 ? '<i class="quick-badge">' + badge + '</i>' : '') +
@@ -5332,7 +5377,7 @@ function franchiseOverviewItem(label, value, icon) {
 
     function todoItem(title, text, count, jump) {
       count = Number(count || 0);
-      return '<div class="todo-link" data-legacy-jump="' + escapeHtml(jump) + '" onclick="openLegacyModule(this)">' +
+      return '<div class="todo-link" data-legacy-jump="' + escapeHtml(jump) + '" data-kw-click="h22">' +
         '<div><strong>' + escapeHtml(title) + '</strong><span>' + escapeHtml(text) + '</span></div>' +
         '<i class="todo-count ' + (count > 0 ? 'warn' : '') + '">' + count + '</i>' +
         '</div>';

@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['error',function(event,kwArgs){this.src='https://app.kwxapp.cn/img/logo.png'
+}],
+['error',function(event,kwArgs){this.src='https://app.kwxapp.cn/img/logo.png'
+}]]);</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>用户排行榜</title>
@@ -827,7 +830,7 @@ select.btn.ghost {
         topWrap.insertAdjacentHTML("beforeend", `
           <div class="top-card ${cls}">
             <div class="crown">${crown}</div>
-            <img class="avatar" src="${esc(u.headimgurl)}" alt="avatar" onerror="this.src='https://app.kwxapp.cn/img/logo.png'"/>
+            <img class="avatar" src="${esc(u.headimgurl)}" alt="avatar" data-kw-error="h0"/>
             <div class="name">${esc(u.nickname || ("UID " + u.uid))}</div>
             <div class="badge">
               <span class="dot"></span>
@@ -866,7 +869,7 @@ select.btn.ghost {
         listEl.insertAdjacentHTML("beforeend", `
           <div class="row">
             <div class="rank">${esc(u.rank)}</div>
-            <img class="avatar" src="${esc(u.headimgurl)}" alt="avatar" onerror="this.src='https://app.kwxapp.cn/img/logo.png'"/>
+            <img class="avatar" src="${esc(u.headimgurl)}" alt="avatar" data-kw-error="h1"/>
             <div class="info">
               <div class="name" style="text-align:left; max-width: 100%;">${esc(u.nickname || ("UID " + u.uid))}</div>
               <div class="subline">

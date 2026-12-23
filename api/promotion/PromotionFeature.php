@@ -78,14 +78,21 @@ function kwx_promotion_preview_for_venues(Database $db, array $boundVenueIds, st
         throw new RuntimeException('查询预估驾驶收益失败');
     }
 
+    // 礼物净收益按实际入账额；待入账新订单计0，历史/背包仍保留各场地原统计口径。
     $gifts = $db->query(
-        "SELECT reservation_id AS venue_id,
-                ROUND(COALESCE(SUM(payment_amount) / 10 * 0.6, 0), 2) AS gift_income
-         FROM gift_orders
-         WHERE send_time >= ? AND send_time < ?
-           AND reservation_id IN ({$marks})
-           AND status = '已完成'
-         GROUP BY reservation_id",
+        "SELECT g.reservation_id AS venue_id,
+                COALESCE(SUM(e.amount), 0) + ROUND(COALESCE(SUM(CASE WHEN e.id IS NOT NULL OR (c.id IS NOT NULL AND g.id > c.start_after_order_id AND g.pays_type = '金币' AND g.note IN ('gift', 'venue_gift') AND g.status = '已完成') THEN 0 ELSE g.payment_amount END), 0) / 10 * 0.6, 2) AS gift_income
+         FROM gift_orders g
+         LEFT JOIN kwx_8899_fee_exempt_ledger e
+           ON e.source_type = 'gift_net_income'
+          AND e.source_id = g.id
+          AND e.venue_id = g.reservation_id
+          AND e.amount > 0
+         LEFT JOIN kwx_gift_net_settlement_config c ON c.id = 1
+         WHERE g.send_time >= ? AND g.send_time < ?
+           AND g.reservation_id IN ({$marks})
+           AND g.status = '已完成'
+         GROUP BY g.reservation_id",
         array_merge([$todayStart, $tomorrowStart], $eligibleIds)
     );
     if ($gifts === false) {

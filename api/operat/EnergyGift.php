@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__.'/../lib/kwx_guard.php';
+if(($_SERVER['REQUEST_METHOD']??'')==='POST' && in_array(($_POST['action']??''),["gift_energy", "gift_all_energy", "clear_energy", "clear_all_energy"],true)) kwxGuardStep($_COOKIE['session_token']??'');
+
 
 // 引入数据库连接类
 require_once '../Database.php'; 
@@ -26,6 +29,8 @@ if (!$user || !$user['role_id']) {
     echo json_encode(['code' => 1001, 'msg' => '用户未登录或无权访问', 'data' => []]);
     exit;
 }
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
 $username = $user['username'];
 // 处理不同请求
 $action = $_POST['action'] ?? null;
@@ -100,6 +105,7 @@ if ($action === 'gift_energy') {
         ]
     ]);
 } elseif ($action === 'query_energy') {
+    kwxRequireSite($database,$kwxActor,$_POST['venue_id']??null);
     // 获取必要的参数
     $userId = $_POST['user_id'] ?? null;
     $venueId = $_POST['venue_id'] ?? null;
@@ -131,7 +137,7 @@ if ($action === 'gift_energy') {
     ]);
 } elseif ($action === 'get_venues') {
     // 查询所有场地信息
-    $sql = "SELECT id, venue_name FROM venues";
+    $sql = "SELECT id, venue_name FROM venues WHERE ".kwxSitePredicate($database,$kwxActor,'id');
     $result = $database->query($sql);
 
     echo json_encode(['code' => 0, 'msg' => '成功', 'data' => $result]);
@@ -188,7 +194,7 @@ if ($action === 'gift_energy') {
     $roleId   = $user['role_id'];
     $username = $user['username'];
 
-    $where = " WHERE 1=1 ";
+    $where = " WHERE ".kwxSitePredicate($database,$kwxActor,'ec.venue_id')." ";
     $params = [];
 
     // ⭐ 只拿 "代理充值" 记录

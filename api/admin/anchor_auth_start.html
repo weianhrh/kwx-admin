@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){submitAuth()
+}],
+['click',function(event,kwArgs){startFaceAuth()
+}],
+['click',function(event,kwArgs){copyText(kwArgs[0])
+}]]);</script>
     <meta charset="UTF-8">
     <title>主播认证</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -163,7 +168,7 @@
     </div>
 
     <div class="center">
-        <button class="btn" id="submitBtn" onclick="submitAuth()">提交并生成认证链接</button>
+        <button class="btn" id="submitBtn" data-kw-click="h0">提交并生成认证链接</button>
     </div>
 
     <div class="result" id="resultBox"></div>
@@ -176,7 +181,7 @@
         点击开始后，会跳转到阿里云活体认证页面。
     </div>
 
-    <button class="btn" id="startBtn" onclick="startFaceAuth()">开始认证</button>
+    <button class="btn" id="startBtn" data-kw-click="h1">开始认证</button>
 
     <div class="result" id="mobileResult"></div>
 </div>
@@ -227,9 +232,9 @@
             resultBox.style.display = 'block';
             resultBox.innerHTML = `
                 <b>认证链接：</b><br>
-                <a href="${json.data.auth_url}" target="_blank">${json.data.auth_url}</a>
+                <a href="${window.kwxText(json.data.auth_url)}" target="_blank">${window.kwxText(json.data.auth_url)}</a>
                 <br><br>
-                <button class="btn btn-gray" onclick="copyText('${json.data.auth_url}')">复制链接</button>
+                <button class="btn btn-gray" data-kw-click="h2:${window.kwxPack([json.data.auth_url])}">复制链接</button>
             `;
         } catch (e) {
             alert('请求失败：' + e.message);

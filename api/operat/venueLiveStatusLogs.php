@@ -41,7 +41,9 @@ if ($pageSize > 100) {
     $pageSize = 100;
 }
 
-$where = " WHERE 1 = 1 ";
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
+$where = " WHERE ".kwxSitePredicate($database,$kwxActor,'l.venue_id')." ";
 $params = [];
 
 if ($venueId !== '' && $venueId !== '0' && strtolower($venueId) !== 'all') {

@@ -1,8 +1,12 @@
 <?php
+require_once __DIR__.'/../lib/kwx_guard.php';
+if(($_SERVER['REQUEST_METHOD']??'')==='POST') kwxGuardStep($_COOKIE['session_token']??'');
+
 require_once '../Database.php';
 require_once '../lib/venue_scope.php';
 require_once '../lib/kwx_8899_policy.php';
 require_once __DIR__ . '/../lib/voice_room_fee.php';
+require_once __DIR__ . '/../lib/kwx_gift_net_settlement.php';
 
 header('Content-Type: application/json; charset=utf-8');
 date_default_timezone_set('Asia/Shanghai');
@@ -86,11 +90,17 @@ $database = new Database();
 
 try {
     $sessionToken = $_COOKIE['session_token'] ?? '';
-    if ($sessionToken === '') {
+    if (!is_string($sessionToken) || $sessionToken === '') {
         json_out(1001, '用户未登录或会话已过期');
     }
 
-    $user = $database->getUserBySessionToken($sessionToken);
+    $expiryColumns = $database->query(
+        'SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=? LIMIT 1',
+        ['admin_users', 'session_expires']
+    );
+    if (!is_array($expiryColumns)) throw new RuntimeException('读取会话到期配置失败');
+    $user = (!$expiryColumns || $database->isValidToken($sessionToken))
+        ? $database->getUserBySessionToken($sessionToken) : null;
     if (!$user || empty($user['role_id'])) {
         json_out(1001, '用户未登录或无权访问');
     }
@@ -125,7 +135,8 @@ try {
         $reason = substr($reason, 0, 200);
     }
 
-    $database->beginTransaction();
+    $connection = $database->getConnection();
+    if (!$connection->begin_transaction()) throw new RuntimeException('启动提现撤销事务失败');
 
     $rows = $database->query(
         "SELECT id, venue_id, uid, withdrawal_amount, application_time,
@@ -168,6 +179,7 @@ try {
     $imageIds = [];
     $refundIds = [];
     $releasedVoiceFee = 0.00;
+    $restoredGiftNet = 0.00;
 
     if ($withdrawalType === 'gift') {
         $returnedAmount = round((float)$record['withdrawal_amount'], 2);
@@ -224,16 +236,48 @@ try {
             throw new RuntimeException('退回场地余额失败');
         }
 
+        // 只恢复本申请真实扣减的两种免扣流水，不能由当前余额推算。
+        // 旧申请只有 withdrawal_requests；新申请另有独立金币本金扣减来源。
         $exemptDebits = $database->query(
-            "SELECT amount FROM kwx_8899_fee_exempt_ledger
-             WHERE venue_id = ? AND source_type = 'withdrawal_requests' AND source_id = ? LIMIT 1",
+            "SELECT source_type, amount FROM kwx_8899_fee_exempt_ledger
+             WHERE venue_id = ? AND source_type IN ('withdrawal_requests','gift_net_withdrawal')
+               AND source_id = ? FOR UPDATE",
             [$venueId, $requestId]
         );
-        if ($exemptDebits === false) {
+        if (!is_array($exemptDebits)) {
             throw new RuntimeException('查询原提现的免重复扣费金额失败');
         }
-        if ($exemptDebits) {
-            kwx8899Ledger($database, $venueId, -(float)$exemptDebits[0]['amount'], 'withdrawal_reversal', $requestId);
+        $restoreOtherCents = 0;
+        $restoreGiftCents = 0;
+        $seenSources = [];
+        foreach ($exemptDebits as $debitRow) {
+            $sourceType = $debitRow['source_type'];
+            $cents = (int)round((float)$debitRow['amount'] * 100);
+            if ($cents >= 0 || isset($seenSources[$sourceType])) {
+                throw new RuntimeException('原提现的免扣台账流水异常，已停止退款');
+            }
+            $seenSources[$sourceType] = true;
+            if ($sourceType === 'gift_net_withdrawal') $restoreGiftCents = -$cents;
+            else $restoreOtherCents = -$cents;
+        }
+        if ($restoreGiftCents + $restoreOtherCents > (int)round($returnedAmount * 100)) {
+            throw new RuntimeException('原提现的免扣台账金额超过实际退回金额');
+        }
+        // V3 申请写入了两个扣减快照；发现缺失流水则拒绝退款，避免漏恢复/多恢复。
+        if (strpos($remarks, '金币净收益扣减=') !== false) {
+            if ($restoreGiftCents !== (int)round(remark_amount($remarks, ['金币净收益扣减']) * 100)
+                || $restoreOtherCents !== (int)round(remark_amount($remarks, ['其他免扣净收益扣减']) * 100)) {
+                throw new RuntimeException('原提现的免扣快照与流水不一致，已停止退款');
+            }
+        }
+        $giftRemainingBefore = kwxGiftNetRemaining($database, $venueId);
+        $exemptBefore = kwx8899ExemptBalance($database, $venueId);
+        $restoredGiftNet = $restoreGiftCents / 100;
+        kwx8899Ledger($database, $venueId, $restoreOtherCents / 100, 'withdrawal_reversal', $requestId);
+        kwx8899Ledger($database, $venueId, $restoredGiftNet, 'gift_net_reversal', $requestId);
+        if ((int)round(kwxGiftNetRemaining($database, $venueId) * 100) !== (int)round($giftRemainingBefore * 100) + $restoreGiftCents
+            || (int)round(kwx8899ExemptBalance($database, $venueId) * 100) !== (int)round($exemptBefore * 100) + $restoreGiftCents + $restoreOtherCents) {
+            throw new RuntimeException('退款后的金币及免扣台账复核失败');
         }
 
         $imageFeeAmount = remark_amount($remarks, ['图传费用扣减', '未结算图传费用', '图传费用']);
@@ -298,9 +342,10 @@ try {
         $operatorId = (int)($user['uid'] ?? 0);
         $changeReason = $action === 'cancel' ? '提现申请取消退款' : '提现申请驳回退款';
         $changeRemark = sprintf(
-            '提现申请ID=%d，退回金额=%.2f，处理原因=%s',
+            '提现申请ID=%d，退回金额=%.2f，金币净收益恢复=%.2f，处理原因=%s',
             $requestId,
             $returnedAmount,
+            $restoredGiftNet,
             $reason
         );
 
@@ -312,7 +357,7 @@ try {
             [$venueId, $returnedAmount, $balanceAfter, $changeReason, $operatorId, $changeRemark],
             true
         );
-        if ($affected === false || (int)$affected !== 1) {
+        if ($affected === false || (int)$affected !== 1 || $connection->warning_count > 0) {
             throw new RuntimeException('写入退款资金流水失败');
         }
     }
@@ -321,12 +366,13 @@ try {
     $operatorName = trim((string)($user['username'] ?? $user['uid'] ?? ''));
     $handledAt = date('Y-m-d H:i:s');
     $appendRemark = sprintf(
-        "\n提现撤销处理：处理类型=%s，处理原因=%s，处理人=%s，处理时间=%s，退回金额=%.2f",
+        "\n提现撤销处理：处理类型=%s，处理原因=%s，处理人=%s，处理时间=%s，退回金额=%.2f，金币净收益恢复=%.2f",
         $actionLabel,
         $reason,
         $operatorName,
         $handledAt,
-        $returnedAmount
+        $returnedAmount,
+        $restoredGiftNet
     );
 
     $allowedStatusSql = $action === 'cancel' ? 'application_status = 0' : 'application_status IN (0, 1)';
@@ -343,17 +389,18 @@ try {
         true
     );
 
-    if ($affected === false || (int)$affected !== 1) {
-        throw new RuntimeException('提现申请状态已变化，请刷新后重试');
+    if ($affected === false || (int)$affected !== 1 || $connection->warning_count > 0) {
+        throw new RuntimeException('提现申请状态或记录保存异常，请刷新后重试');
     }
 
-    $database->commit();
+    if (!$connection->commit()) throw new RuntimeException('提交提现撤销事务失败');
 
     json_out(0, $action === 'cancel' ? '提现申请已取消，款项已退回' : '提现申请已驳回，款项已退回', [
         'id' => $requestId,
         'venue_id' => $venueId,
         'withdrawal_type' => $withdrawalType,
         'returned_amount' => $returnedAmount,
+        'gift_net_restored' => $restoredGiftNet,
         'released_voice_room_fee' => $releasedVoiceFee,
         'restored_image_ids' => $imageIds,
         'restored_refund_ids' => $refundIds

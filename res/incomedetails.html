@@ -1,7 +1,14 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){filterByDate()
+}],
+['click',function(event,kwArgs){prevPage()
+}],
+['click',function(event,kwArgs){nextPage()
+}],
+['click',function(event,kwArgs){goToPage()
+}]]);</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>收入明细</title>
@@ -511,7 +518,7 @@
                 <input type="datetime-local" id="startDate" class="date-input">
                 <span>至</span>
                 <input type="datetime-local" id="endDate" class="date-input">
-                <button onclick="filterByDate()">筛选</button>
+                <button data-kw-click="h0">筛选</button>
             </div>
 
             <div id="income-details">
@@ -519,15 +526,15 @@
             </div>
             <!-- 添加分页控制器 -->
             <div class="pagination" style="display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 20px;">
-                <button onclick="prevPage()" id="prevBtn" style="padding: 8px 16px; background: var(--primary); color: white; border: none; border-radius: 4px; cursor: pointer;">上一页</button>
+                <button data-kw-click="h1" id="prevBtn" style="padding: 8px 16px; background: var(--primary); color: white; border: none; border-radius: 4px; cursor: pointer;">上一页</button>
                 
                 <span id="pageInfo" style="line-height: 35px;"></span>
                 
-                <button onclick="nextPage()" id="nextBtn" style="padding: 8px 16px; background: var(--primary); color: white; border: none; border-radius: 4px; cursor: pointer;">下一页</button>
+                <button data-kw-click="h2" id="nextBtn" style="padding: 8px 16px; background: var(--primary); color: white; border: none; border-radius: 4px; cursor: pointer;">下一页</button>
                 
                 <span>跳转至</span>
                 <input id="jumpPage" type="number" min="1" style="width: 60px; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px;">
-                <button onclick="goToPage()" style="padding: 6px 10px; background: var(--primary); color: white; border: none; border-radius: 4px; cursor: pointer;">跳转</button>
+                <button data-kw-click="h3" style="padding: 6px 10px; background: var(--primary); color: white; border: none; border-radius: 4px; cursor: pointer;">跳转</button>
             </div>
 
             <div id="loading" class="loading" style="display: none;">正在加载...</div>
@@ -701,20 +708,20 @@ const seconds = totalSeconds % 60;
                 orderItem.innerHTML = `
                     <div class="field">
                         <div class="label">订单编号:</div>
-                        <div class="value">${order.order_id}</div> 
+                        <div class="value">${window.kwxText(order.order_id)}</div> 
                     </div>
                     <div class="field">
                         <div class="label">用户信息:</div>
-                        <div class="value">${order.uid} - ${order.nickname}</div> 
+                        <div class="value">${window.kwxText(order.uid)} - ${window.kwxText(order.nickname)}</div> 
                     </div>
                     <div class="field">
                         <div class="label">支付金额:</div>
-                        <div class="value payment-amount">${order.payment_amount} 元</div>
+                        <div class="value payment-amount">${window.kwxText(order.payment_amount)} 元</div>
                     </div>
                     ${estimateHtml}
                     <div class="field">
                         <div class="label">支付类型:</div>
-                        <div class="value">${order.pays_type}</div> 
+                        <div class="value">${window.kwxText(order.pays_type)}</div> 
                     </div>
                     <div class="field">
                         <div class="label">收入类型:</div>
@@ -722,7 +729,7 @@ const seconds = totalSeconds % 60;
                     </div>
                     <div class="field">
                         <div class="label">套餐驾驶时长:</div>
-                        <div class="value">${order.billing_rules} 分钟</div>
+                        <div class="value">${window.kwxText(order.billing_rules)} 分钟</div>
                     </div>
                  <div class="field">
   <div class="label">实际驾驶时长:</div>
@@ -731,7 +738,7 @@ const seconds = totalSeconds % 60;
 
                     <div class="field">
                         <div class="label">驾驶时间:</div>
-                        <div class="value datetime">${order.start_time} - ${order.end_time}</div> 
+                        <div class="value datetime">${window.kwxText(order.start_time)} - ${window.kwxText(order.end_time)}</div> 
                     </div>
                 `;
                 incomeDetailsContainer.appendChild(orderItem);

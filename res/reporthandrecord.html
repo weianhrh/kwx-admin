@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){window.history.back()
+}],
+['error',function(event,kwArgs){this.style.display='none'
+}]]);</script><script src="/kwx-defense.js?v=20261223a"></script>
   <meta charset="UTF-8">
   <title>Report Hand Record</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -269,7 +272,7 @@
       </div>
     </div>
 
-    <button class="back-button" onclick="window.history.back()">返回上一页</button>
+    <button class="back-button" data-kw-click="h0">返回上一页</button>
 
 
   <script>
@@ -346,20 +349,20 @@
             reportContent.innerHTML = reports.map(report => {
               return `
                 <div class="report-item">
-                  <div class="report-row"><div class="report-label">设备编号</div><div class="report-value">${report.device_id}</div></div>
-                  <div class="report-row"><div class="report-label">上报人</div><div class="report-value">${report.reporter_uid}</div></div>
-                  <div class="report-row"><div class="report-label">类型</div><div class="report-value">${report.report_type}</div></div>
-                  ${report.notes ? `<div class="report-row"><div class="report-label">备注</div><div class="report-value">${report.notes}</div></div>` : ''}
+                  <div class="report-row"><div class="report-label">设备编号</div><div class="report-value">${window.kwxText(report.device_id)}</div></div>
+                  <div class="report-row"><div class="report-label">上报人</div><div class="report-value">${window.kwxText(report.reporter_uid)}</div></div>
+                  <div class="report-row"><div class="report-label">类型</div><div class="report-value">${window.kwxText(report.report_type)}</div></div>
+                  ${report.notes ? `<div class="report-row"><div class="report-label">备注</div><div class="report-value">${window.kwxText(report.notes)}</div></div>` : ''}
 
-                  <div class="report-row"><div class="report-label">时间</div><div class="report-value">${report.insert_time}</div></div>
+                  <div class="report-row"><div class="report-label">时间</div><div class="report-value">${window.kwxText(report.insert_time)}</div></div>
                   ${report.image_url ? `
   <div class="report-row" style="flex-direction: column; gap: 6px;">
     <div class="report-label">截图</div>
     <div class="report-value" style="text-align: left;">
-      <img src="${report.image_url}"
+      <img src="${window.kwxText(report.image_url)}"
            alt="截图"
            style="max-width: 100%; border-radius: 8px;"
-           onerror="this.style.display='none'" />
+           data-kw-error="h1" />
     </div>
   </div>` : ''}
 
@@ -367,7 +370,7 @@
               `;
             }).join('');
           } else {
-            reportContent.innerHTML = '<p>加载失败：' + response.msg + '</p>';
+            reportContent.textContent = '加载失败：' + response.msg;
           }
         }
       };

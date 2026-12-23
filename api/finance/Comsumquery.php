@@ -31,6 +31,8 @@ if (!$user || !isset($user['role_id'])) {
 } 
  
 // 获取用户的角色 ID 
+require_once __DIR__.'/../lib/venue_access_check.php';
+kwxOperator($database,[1,2]);
 $role_id = $user['role_id']; 
  
 // 假设通过 GET 请求传递 user_id 和 change_type 参数 

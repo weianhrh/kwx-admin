@@ -58,12 +58,18 @@ $orderConsumption = $database->query($UserConsumptionSql, [
 ])[0]['total_consumption'] ?? '0.00';
 
 
-// 今日礼物收益：gift_orders 金币数 / 10 * 60%
+// 今日礼物收益：新礼物读取已入账净额；待入账新订单计0，历史/背包仍按旧口径合计折算。
 $GiftConsumptionSql = "
-    SELECT COALESCE(ROUND(SUM(payment_amount) / 10 * 0.6, 2), 0) AS gift_consumption
-    FROM gift_orders
-    WHERE send_time >= ? AND send_time < ?
-      AND status = '已完成'
+    SELECT COALESCE(SUM(e.amount), 0) + ROUND(COALESCE(SUM(CASE WHEN e.id IS NOT NULL OR (c.id IS NOT NULL AND g.id > c.start_after_order_id AND g.pays_type = '金币' AND g.note IN ('gift', 'venue_gift') AND g.status = '已完成') THEN 0 ELSE g.payment_amount END), 0) / 10 * 0.6, 2) AS gift_consumption
+    FROM gift_orders g
+    LEFT JOIN kwx_8899_fee_exempt_ledger e
+      ON e.source_type = 'gift_net_income'
+     AND e.source_id = g.id
+     AND e.venue_id = g.reservation_id
+     AND e.amount > 0
+    LEFT JOIN kwx_gift_net_settlement_config c ON c.id = 1
+    WHERE g.send_time >= ? AND g.send_time < ?
+      AND g.status = '已完成'
 ";
 $giftConsumption = $database->query($GiftConsumptionSql, [
     $todayStart,

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1.0" />
   <title>今日新注册用户核对</title>
@@ -797,7 +797,7 @@ function setDefaultRangeToday(){
       const diffCls = badgeClassByDiff(diff);
 
       tr.innerHTML = `
-        <td><b>${row.uid}</b></td>
+        <td><b>${window.kwxText(row.uid)}</b></td>
         <td class="money">${fmtMoney(row.paid_total)}</td>
         <td class="money">${fmtMoney(row.waiting_consumption)}</td>
         <td class="money">${fmtMoney(row.total_consumption)}</td>

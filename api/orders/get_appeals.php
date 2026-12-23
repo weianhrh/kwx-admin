@@ -1,8 +1,12 @@
 <?php
 require_once '../Database.php';
 header('Content-Type: application/json');
+header('Cache-Control: private, no-store');
 
 $database = new Database();
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
+$kwxFilter=kwxSitePredicate($database,$kwxActor,'o.reservation_id');
 
 // 登录验证
 $session_token = $_COOKIE['session_token'] ?? null;
@@ -31,7 +35,7 @@ $sql = "
     FROM order_appeals a
     LEFT JOIN orders o ON a.order_id = o.order_id
     LEFT JOIN venues v ON o.reservation_id = v.id
-    WHERE a.status = ?
+    WHERE a.status IN (0,1,2) AND a.user_id=o.uid AND a.status = ? AND {$kwxFilter}
     ORDER BY a.created_at DESC
     LIMIT 100
 ";

@@ -1,11 +1,36 @@
 <?php
+require_once __DIR__.'/../lib/kwx_guard.php';
+if(($_SERVER['REQUEST_METHOD']??'')==='POST') kwxGuardStep($_COOKIE['session_token']??'');
+
 require_once '../Database.php';
 require_once '../lib/venue_scope.php';
 require_once '../lib/kwx_8899_policy.php';
 require_once __DIR__ . '/../lib/voice_room_fee.php';
 require_once __DIR__ . '/../lib/mcn_commission_display.php';
+require_once __DIR__ . '/../lib/kwx_gift_net_settlement.php';
 require_once '../RedisHelper.php';   // ★ 新增
 // api/pay/ApplyWithdrawal.php
+header('Content-Type: application/json; charset=utf-8');
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    header('Allow: POST');
+    echo json_encode(['code'=>1003,'msg'=>'仅支持POST提交提现申请','data'=>[]], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+// 新版网页通过同源自定义请求头提交，阻止跨站表单直接提交资金申请。
+$requestedWith = strtolower(trim((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')));
+$fetchSite = strtolower(trim((string)($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '')));
+$origin = trim((string)($_SERVER['HTTP_ORIGIN'] ?? ''));
+$originHost = $origin === '' ? '' : parse_url($origin, PHP_URL_HOST);
+$originPort = $origin === '' ? null : parse_url($origin, PHP_URL_PORT);
+$originAuthority = strtolower((string)$originHost . ($originPort ? ':' . $originPort : ''));
+$host = strtolower(trim((string)($_SERVER['HTTP_HOST'] ?? '')));
+if ($requestedWith !== 'xmlhttprequest' || in_array($fetchSite, ['cross-site','same-site'], true)
+    || ($origin !== '' && ($originAuthority === '' || $originAuthority !== $host))) {
+    http_response_code(403);
+    echo json_encode(['code'=>1003,'msg'=>'提现请求来源异常，请刷新网页后重试','data'=>[]], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 // 日志记录函数
 // 日志记录函数：按年月日生成日志文件
 // 日志记录函数：按日期生成日志文件，自动创建 logs 目录
@@ -41,12 +66,25 @@ $database = new Database();
 
 // 会话校验
 $session_token = $_COOKIE['session_token'] ?? null;
-if (!$session_token) {
+if (!is_string($session_token) || $session_token === '') {
     echo json_encode(['code' => 1001, 'msg' => '用户未登录或会话已过期', 'data' => []]);
     exit;
 }
-$user = $database->getUserBySessionToken($session_token);
-if (!$user || !$user['role_id']) {
+try {
+    // 与正式打款接口一致：旧库若确实没有会话到期字段，仍按原 token 认证；
+    // 查表失败或已过期则拒绝，不能由于数据库异常放行。
+    $expiryColumns = $database->query(
+        'SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=? LIMIT 1',
+        ['admin_users', 'session_expires']
+    );
+    if (!is_array($expiryColumns)) throw new RuntimeException('读取会话到期配置失败');
+    $user = (!$expiryColumns || $database->isValidToken($session_token))
+        ? $database->getUserBySessionToken($session_token) : null;
+} catch (Throwable $e) {
+    error_log('提现会话校验失败: ' . $e->getMessage());
+    $user = null;
+}
+if (!$user || !in_array((int)($user['role_id'] ?? 0), [1,2,3], true)) {
     echo json_encode(['code' => 1001, 'msg' => '用户未登录或无权访问', 'data' => []]);
     exit;
 }
@@ -57,9 +95,22 @@ if ($venue_id <= 0) {
     exit;
 }
 $uid      = (int)$user['uid'];
+// IR50902: stop before creating an order or reserving funds.
+if (in_array((int)$uid, [50902, 50296, 50462], true)) {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    $notice = "\u{8d26}\u{53f7}\u{98ce}\u{63a7}\u{4e2d}\u{ff0c}\u{6682}\u{505c}\u{6d88}\u{8d39}\u{548c}\u{63d0}\u{73b0}";
+    echo json_encode(['code'=>403,'success'=>false,'msg'=>$notice,'message'=>$notice,'data'=>[]],JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 $withdraw_type = $_POST['withdraw_type'] ?? $_GET['withdraw_type'] ?? 'account';
 $withdraw_type = ($withdraw_type === 'gift') ? 'gift' : 'account';
+if ($withdraw_type === 'gift') {
+    echo json_encode(['code'=>1008,'msg'=>'金币礼物收益已并入普通资金账户，请在普通提现中办理','data'=>[]], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 
 $amount = round((float)($_POST['amount'] ?? 0), 2);
 if ($amount <= 0) {
@@ -106,142 +157,19 @@ if (empty($fundsResult) || trim((string)($fundsResult[0]['withdrawal_account'] ?
 $account_pay     = $fundsResult[0]['account_type'];
 $account_name    = $fundsResult[0]['account_name'];
 
-// ==========================
-// 礼物余额提现
-// ==========================
-if ($withdraw_type === 'gift') {
-    try {
-        $database->beginTransaction();
-
-        // 锁定当前场地礼物余额
-        $giftRows = $database->query("
-            SELECT COALESCE(gift_balance, 0) AS gift_balance
-            FROM venues
-            WHERE id = ?
-            FOR UPDATE
-        ", [$venue_id]);
-
-        if (empty($giftRows)) {
-            throw new Exception('场地不存在');
-        }
-
-        $gift_balance = (float)($giftRows[0]['gift_balance'] ?? 0);
-
-        if ($amount > $gift_balance) {
-            $database->rollBack();
-            echo json_encode([
-                'code' => 1008,
-                'msg'  => '超过礼物可提现额度',
-                'data' => [
-                    'gift_balance' => $gift_balance,
-                    'available_balance' => $gift_balance
-                ]
-            ], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-
-        // 礼物余额已经是 金币/10*60% 后的收益，这里不再扣技术服务费
-        $technical_service_fee = 0.00;
-        $withdrawal_fee        = 0.00;
-        $actual_amount         = round($amount, 2);
-
-        $withdrawal_remark = sprintf(
-            '礼物提现记录：申请金额=%.2f，技术服务费=%.2f，提现手续费=%.2f，实际到账=%.2f，提现前礼物余额=%.2f',
-            $amount,
-            $technical_service_fee,
-            $withdrawal_fee,
-            $actual_amount,
-            $gift_balance
-        );
-
-        // 写提现申请记录，复用 withdrawal_requests
-        $insertQuery = "INSERT INTO withdrawal_requests (
-            account_name, account_type, withdrawal_amount, technical_service_fee,
-            withdrawal_fee, actual_amount, application_time, payout_time, application_status,
-            venue_id, uid, payout_person, auditor, payout_status, withdrawal_type, remarks
-        ) VALUES (?, ?, ?, ?, ?, ?, NOW(), NULL, 0, ?, ?, NULL, NULL, 0, 'gift', ?)";
-
-        $ok = $database->query($insertQuery, [
-            $account_name,
-            $account_pay,
-            $amount,
-            $technical_service_fee,
-            $withdrawal_fee,
-            $actual_amount,
-            $venue_id,
-            $uid,
-            $withdrawal_remark
-        ], true);
-
-        if ($ok === false) {
-            throw new Exception('礼物提现申请记录插入失败');
-        }
-
-        // 扣 venues.gift_balance
-        $updateGiftBalanceQuery = "
-            UPDATE venues
-            SET gift_balance = gift_balance - ?
-            WHERE id = ? AND gift_balance >= ?
-        ";
-
-        $ok = $database->query($updateGiftBalanceQuery, [
-            $amount,
-            $venue_id,
-            $amount
-        ], true);
-
-        if ($ok === false) {
-            throw new Exception('扣减礼物余额失败');
-        }
-
-        // 查询扣完后的礼物余额
-        $newGiftRows = $database->query("
-            SELECT COALESCE(gift_balance, 0) AS gift_balance
-            FROM venues
-            WHERE id = ?
-            LIMIT 1
-        ", [$venue_id]);
-
-        $newGiftBalance = (float)($newGiftRows[0]['gift_balance'] ?? 0);
-
-        $database->commit();
-
-        logMessage_frozen(
-            "礼物提现申请成功 | 场地ID: {$venue_id}, UID: {$uid}, 申请金额: {$amount}, 实际到账: {$actual_amount}, 提现前礼物余额: {$gift_balance}, 提现后礼物余额: {$newGiftBalance}"
-        );
-
-        echo json_encode([
-            'code' => 0,
-            'msg'  => '礼物提现申请成功',
-            'data' => [
-                'withdraw_type' => 'gift',
-                'venue_id' => $venue_id,
-                'account_name' => $account_name,
-                'account_type' => $account_pay,
-                'withdrawal_amount' => $amount,
-                'technical_service_fee' => $technical_service_fee,
-                'withdrawal_fee' => $withdrawal_fee,
-                'actual_amount' => $actual_amount,
-                'new_balance' => $newGiftBalance
-            ]
-        ], JSON_UNESCAPED_UNICODE);
-        exit;
-
-    } catch (Exception $e) {
-        try {
-            $database->rollBack();
-        } catch (Exception $ignore) {
-        }
-
-        logMessage_frozen("礼物提现失败 | 场地ID: {$venue_id}, UID: {$uid}, 错误: " . $e->getMessage());
-
-        echo json_encode([
-            'code' => 500,
-            'msg' => '礼物提现失败：' . $e->getMessage(),
-            'data' => []
-        ], JSON_UNESCAPED_UNICODE);
+// 提现提交前再次同步已完成的新礼物订单（每笔独立事务/idempotent）。
+// 同步成功后进入原有提现事务并以资金行锁下的余额为准，避免读旧余额。
+// 若有订单入账失败则不继续提交；已提交的合法净收益入账保持有效。
+try {
+    $giftSync = kwxGiftSyncVenue($database, (int)$venue_id);
+    if (($giftSync['status'] ?? '') !== 'complete') {
+        echo json_encode(['code'=>1013,'msg'=>'仍有金币礼物收益待核对，请刷新余额后重新确认提现','data'=>[]], JSON_UNESCAPED_UNICODE);
         exit;
     }
+} catch (Throwable $e) {
+    error_log('提现前金币礼物同步失败: ' . $e->getMessage());
+    echo json_encode(['code'=>500,'msg'=>'金币礼物收益暂未核对完成，请刷新页面后重试','data'=>[]], JSON_UNESCAPED_UNICODE);
+    exit;
 }
 
 // ★ 读取 Redis 冻结总额
@@ -262,7 +190,9 @@ $redis->close();
 
 // 所有余额与费用以本次事务的数据为准，先锁本场地资金行以串行处理申请与撤销。
 try {
-    $database->beginTransaction();
+    // Database 原包装方法不返回 begin/commit 成功标志；资金操作直接检查连接。
+    $connection = $database->getConnection();
+    if (!$connection->begin_transaction()) throw new RuntimeException('启动提现事务失败');
 
     $fundsRows = $database->query(
         'SELECT withdrawal_account, account_type, account_name, account_balance
@@ -277,7 +207,7 @@ try {
     $account_pay = $fundsRows[0]['account_type'];
 
     // 分成由场地绑定机构决定，而非由申请者身份决定，防止其他场地账号绕过。
-    // 礼物提现已在上方单独返回，不参与本规则。
+    // 已结算金币净收益在分摊时免重复扣费，不参与普通资金分成。
     try {
         $commissionPolicy = kwxMcnCommissionPolicyForVenue($database, (int)$venue_id);
     } catch (Throwable $e) {
@@ -319,6 +249,7 @@ try {
     $held = round($frozen_amount + $totalLockAmount + $otherDebit, 2);
     $availableBalance = max(0.00, round($account_balance - $held, 2));
     $feeExemptBalance = kwx8899ExemptBalance($database, $venue_id);
+    $giftNetRemaining = kwxGiftNetRemaining($database, (int)$venue_id);
 
     // 沿用旧日志的“基础可提现余额”口径，尚未扣图传费和语音房费。
     $baseForLog = max(0.00, round($account_balance - $frozen_amount - $totalRefundToDeduct - $totalLockAmount, 2));
@@ -332,8 +263,8 @@ try {
     );
 
     if ((int)round($amount * 100) > (int)round($availableBalance * 100)) {
-        $maximumQuote = kwx8899Allocation(
-            $account_balance, $feeExemptBalance, $held, $availableBalance, 0,
+        $maximumQuote = kwxGiftAllocation(
+            $account_balance, $feeExemptBalance, $giftNetRemaining, $held, $availableBalance, 0,
             $technical_service_rate, $withdrawal_fee_rate
         );
         $maximumQuote = kwxMcnCommissionQuote($maximumQuote, $availableBalance,
@@ -363,8 +294,8 @@ try {
     $settlementAmount = $amount;
     $displayWithdrawalAmount = round($amount + $actualImageFeeToDeduct + $voiceFee, 2);
     $totalDebit = round($amount + $otherDebit, 2);
-    $finalQuote = kwx8899Allocation(
-        $account_balance, $feeExemptBalance, $held, $amount, $otherDebit,
+    $finalQuote = kwxGiftAllocation(
+        $account_balance, $feeExemptBalance, $giftNetRemaining, $held, $amount, $otherDebit,
         $technical_service_rate, $withdrawal_fee_rate
     );
     $finalQuote = kwxMcnCommissionQuote($finalQuote, $settlementAmount,
@@ -393,12 +324,17 @@ try {
     $technical_service_fee = $finalQuote['technical_fee'];
     $withdrawal_fee = $finalQuote['withdrawal_fee'];
     $actual_amount = $finalQuote['actual_amount'];
-    $feeExemptSpent = $finalQuote['exempt_spent'];
+    // 普通净收益台账和金币净收益台账各自出账；撤销时按本申请分别恢复。
+    $otherExemptSpent = $finalQuote['other_exempt_spent'];
+    $giftNetSpent = $finalQuote['gift_spent'];
+    $giftNetSettled = $finalQuote['gift_settlement'];
+    $giftNetAfter = round($giftNetRemaining - $giftNetSpent, 2);
+    if ($giftNetAfter < 0) throw new RuntimeException('金币礼物收益余额异常');
 
-    // 新版页面会提交本人已确认的到账金额。新费率或免扣余额发生变化时拒绝静默少付。
-    // 老客户端不带该字段时仍按服务端现行结算规则计算。
+    // 所有普通资金账户提现均核验页面已确认的到账金额（包括纯免扣和机构混合资金）。
+    // 新费率或免扣余额变化时整笔回滚，拒绝静默少付或多付；兼容未传该字段的旧调用方。
     $expectedAmount = $_POST['expected_actual_amount'] ?? null;
-    if ($expectedAmount !== null && $commissionActive) {
+    if ($expectedAmount !== null) {
         if (!is_scalar($expectedAmount) || !preg_match('/^\d+(?:\.\d{1,2})?$/D', (string)$expectedAmount)
             || (int)round((float)$expectedAmount * 100) !== (int)round($actual_amount * 100)) {
             $database->rollBack();
@@ -408,11 +344,11 @@ try {
     }
 
     $withdrawal_remark = sprintf(
-        '提现配置快照：配置来源=%s，提现比例=%s%%，技术服务费率=%s%%，提现手续费率=%s%%，提现金额=%.2f，图传费用扣减=%.2f，语音房费用扣减=%.2f，参与提现结算金额=%.2f，退款扣减=%.2f，账户余额扣减=%.2f，技术服务费=%.2f，提现手续费=%.2f，实际到账=%.2f，图传IDs=%s，退款IDs=%s',
+        '提现配置快照：配置来源=%s，提现比例=%s%%，技术服务费率=%s%%，提现手续费率=%s%%，提现金额=%.2f，图传费用扣减=%.2f，语音房费用扣减=%.2f，参与提现结算金额=%.2f，退款扣减=%.2f，账户余额扣减=%.2f，技术服务费=%.2f，提现手续费=%.2f，实际到账=%.2f，图传IDs=%s，退款IDs=%s，金币净收益结算=%.2f，金币净收益扣减=%.2f，其他免扣净收益扣减=%.2f',
         $venue_level, $withdraw_ratio * 100, $technical_service_rate * 100, $withdrawal_fee_rate * 100,
         $displayWithdrawalAmount, $actualImageFeeToDeduct, $voiceFee, $settlementAmount,
         $totalRefundToDeduct, $totalDebit, $technical_service_fee, $withdrawal_fee, $actual_amount,
-        implode(',', $unsettled_image_ids), implode(',', $refundIds)
+        implode(',', $unsettled_image_ids), implode(',', $refundIds), $giftNetSettled, $giftNetSpent, $otherExemptSpent
     );
     $ok = $database->query(
         "INSERT INTO withdrawal_requests (
@@ -426,8 +362,8 @@ try {
         ],
         true
     );
-    if ($ok !== 1) {
-        throw new RuntimeException('提现申请记录插入失败');
+    if ($ok !== 1 || $connection->warning_count > 0) {
+        throw new RuntimeException('提现申请及扣款快照保存失败');
     }
     $idRows = $database->query('SELECT LAST_INSERT_ID() AS id');
     $withdrawalRequestId = (int)($idRows[0]['id'] ?? 0);
@@ -513,20 +449,22 @@ try {
     ) VALUES (?, 'withdrawal', ?, ?, '提现申请出账', ?, ?)";
     $operator_id = $uid;
     $changeRemarks = sprintf(
-        '提现申请ID=%d，提现金额=%.2f，图传费用=%.2f，语音房费用=%.2f，退款扣减=%.2f，账户实际扣减=%.2f',
+        '提现申请ID=%d，提现金额=%.2f，图传费用=%.2f，语音房费用=%.2f，退款扣减=%.2f，账户实际扣减=%.2f，金币净收益扣减=%.2f，金币净收益剩余=%.2f',
         $withdrawalRequestId,
         $displayWithdrawalAmount,
         $actualImageFeeToDeduct,
         $voiceFee,
         $totalRefundToDeduct,
-        $totalDebit
+        $totalDebit,
+        $giftNetSpent,
+        $giftNetAfter
     );
     $ok = $database->query(
         $insertChangeQuery,
         [$venue_id, $totalDebit, $newBalance, $operator_id, $changeRemarks],
         true
     );
-    if ($ok === false) {
+    if ($ok !== 1 || $connection->warning_count > 0) {
         $database->rollBack();
         logMessage_frozen(
             "插入余额变动记录失败 | 场地ID: {$venue_id}, UID: {$uid}, 评级: {$venue_level}级, " .
@@ -539,7 +477,14 @@ try {
         exit;
     }
 
-    kwx8899Ledger($database, $venue_id, -$feeExemptSpent, 'withdrawal_requests', $withdrawalRequestId);
+    kwx8899Ledger($database, $venue_id, -$otherExemptSpent, 'withdrawal_requests', $withdrawalRequestId);
+    kwx8899Ledger($database, $venue_id, -$giftNetSpent, 'gift_net_withdrawal', $withdrawalRequestId);
+    // 余额/台账回读核对，失败一并回滚本次提现。
+    if ((int)round(kwxGiftNetRemaining($database, (int)$venue_id) * 100) !== (int)round($giftNetAfter * 100)
+        || (int)round($newBalance * 100) !== (int)round(($account_balance - $totalDebit) * 100)
+        || (int)round(kwx8899ExemptBalance($database, $venue_id) * 100) !== (int)round(($feeExemptBalance - $otherExemptSpent - $giftNetSpent) * 100)) {
+        throw new RuntimeException('提现后金币及免扣台账复核失败');
+    }
 
     // 更新退款记录为已减去
     foreach ($refundRecords as $record) {
@@ -578,7 +523,8 @@ try {
             $identity, $venue_level, $withdraw_ratio * 100, $technical_service_rate * 100, $withdrawal_fee_rate * 100, $feesLog),
         sprintf('提现申请记录插入成功 | %s, %s, 语音房费用扣减: %.2f, 账户实际扣减: %.2f, 扣后余额: %.2f',
             $identity, $feesLog, $voiceFee, $totalDebit, $newBalance),
-        "最终可提现校验 | {$identity}, {$limitLog}"
+        "最终可提现校验 | {$identity}, {$limitLog}",
+        sprintf('金币收益分摊 | %s, 参与提现: %.2f, 账户扣减: %.2f, 扣后剩余: %.2f', $identity, $giftNetSettled, $giftNetSpent, $giftNetAfter)
     ];
     if ($unsettled_image_ids) {
         $auditLines[] = "图传费用扣减完成 | {$identity}, 扣减金额: {$actualImageFeeToDeduct}, IDs: " . implode(',', $unsettled_image_ids);
@@ -586,7 +532,7 @@ try {
     foreach ($refundIds as $refundId) {
         $auditLines[] = "已更新退款记录ID: {$refundId} 为已减去状态。 | {$identity}";
     }
-    $database->commit();
+    if (!$connection->commit()) throw new RuntimeException('提交提现事务失败');
     logAccountWithdrawalAudit($auditLines);
     $commissionResponse = $commissionActive && kwxMcnCommissionCanSee($user, $commissionPolicy)
         ? ['institution_commission_amount' => $finalQuote['commission_amount']] : [];
@@ -603,6 +549,9 @@ try {
             'withdrawal_fee'     => $withdrawal_fee,
             'actual_amount'      => $actual_amount,
             'new_balance'        => $newBalance,
+            'gift_net_remaining' => $giftNetAfter,
+            'gift_net_spent'     => $giftNetSpent,
+            'gift_net_settlement'=> $giftNetSettled,
             'venue_level'        => $venue_level,
             'withdraw_ratio'     => $withdraw_ratio,
             'withdraw_ratio_text'=> ($withdraw_ratio * 100) . '%',

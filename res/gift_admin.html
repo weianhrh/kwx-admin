@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['error',function(event,kwArgs){this.outerHTML='<div class="thumb-placeholder">加载失败</div>'
+}],
+['click',function(event,kwArgs){copyUrl(kwArgs[0])
+}]]);</script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
 <title>礼物管理</title>
@@ -1006,7 +1009,7 @@
     if (!url) {
       return '<div class="thumb-placeholder">无图</div>';
     }
-    return `<img class="thumb" src="${escapeHtml(url)}" alt="gift" onerror="this.outerHTML='<div class=&quot;thumb-placeholder&quot;>加载失败</div>'">`;
+    return `<img class="thumb" src="${escapeHtml(url)}" alt="gift" data-kw-error="h0">`;
   }
 
 function renderDesktopRow(row){
@@ -1018,7 +1021,7 @@ function renderDesktopRow(row){
       ${buildThumb(row.image_url || '')}
       <div class="gift-info">
         <div class="gift-name">${escapeHtml(row.gift_name || '')}</div>
-        <div class="muted">礼物ID：${row.id}</div>
+        <div class="muted">礼物ID：${window.kwxText(row.id)}</div>
 
         <div class="gift-link">
           图片：${row.image_url ? `<a href="${escapeHtml(row.image_url)}" target="_blank">查看链接</a>` : '—'}
@@ -1057,14 +1060,14 @@ function renderDesktopRow(row){
           ${renderDesktopRow(row)}
           <div class="meta-line">
             <div class="price">￥${formatPrice(row.gift_price)}</div>
-            <span class="tag ${isOn ? 'tag-on' : 'tag-off'}" data-toggle-id="${row.id}" data-toggle-val="${isOn ? 0 : 1}">
+            <span class="tag ${isOn ? 'tag-on' : 'tag-off'}" data-toggle-id="${window.kwxText(row.id)}" data-toggle-val="${isOn ? 0 : 1}">
               ${isOn ? '显示中' : '已隐藏'}
             </span>
           </div>
         </div>
         <div class="btn-group">
-          <button class="btn btn-outline btn-s" data-edit-id="${row.id}">编辑</button>
-          <button class="btn btn-danger btn-s" data-del-id="${row.id}">删除</button>
+          <button class="btn btn-outline btn-s" data-edit-id="${window.kwxText(row.id)}">编辑</button>
+          <button class="btn btn-danger btn-s" data-del-id="${window.kwxText(row.id)}">删除</button>
         </div>
       </div>
     `;
@@ -1092,26 +1095,26 @@ function renderDesktopRow(row){
       if (isMobile) {
         wrap.innerHTML = `
           <div>
-            <input class="checkbox checkbox-row" type="checkbox" data-id="${row.id}" ${checked ? 'checked' : ''}>
+            <input class="checkbox checkbox-row" type="checkbox" data-id="${window.kwxText(row.id)}" ${checked ? 'checked' : ''}>
           </div>
           ${renderMobileRight(row)}
         `;
       } else {
         wrap.innerHTML = `
           <div>
-            <input class="checkbox checkbox-row" type="checkbox" data-id="${row.id}" ${checked ? 'checked' : ''}>
+            <input class="checkbox checkbox-row" type="checkbox" data-id="${window.kwxText(row.id)}" ${checked ? 'checked' : ''}>
           </div>
           <div>${renderDesktopRow(row)}</div>
           <div class="price">￥${formatPrice(row.gift_price)}</div>
           <div>
-            <span class="tag ${isOn ? 'tag-on' : 'tag-off'}" data-toggle-id="${row.id}" data-toggle-val="${isOn ? 0 : 1}">
+            <span class="tag ${isOn ? 'tag-on' : 'tag-off'}" data-toggle-id="${window.kwxText(row.id)}" data-toggle-val="${isOn ? 0 : 1}">
               ${isOn ? '显示中' : '已隐藏'}
             </span>
           </div>
           <div>
             <div class="btn-group">
-              <button class="btn btn-outline btn-s" data-edit-id="${row.id}">编辑</button>
-              <button class="btn btn-danger btn-s" data-del-id="${row.id}">删除</button>
+              <button class="btn btn-outline btn-s" data-edit-id="${window.kwxText(row.id)}">编辑</button>
+              <button class="btn btn-danger btn-s" data-del-id="${window.kwxText(row.id)}">删除</button>
             </div>
           </div>
         `;
@@ -1277,8 +1280,8 @@ function openEdit(row){
 
         if (document.getElementById('result')) {
           document.getElementById('result').innerHTML = `
-            上传成功！<a href="${result.url}" target="_blank">点击查看图片</a>
-            <button class="copy-btn" onclick="copyUrl('${result.url}')">复制链接</button>
+            上传成功！<a href="${window.kwxText(result.url)}" target="_blank">点击查看图片</a>
+            <button class="copy-btn" data-kw-click="h1:${window.kwxPack([result.url])}">复制链接</button>
           `;
         }
 

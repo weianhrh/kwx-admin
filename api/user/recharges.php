@@ -24,7 +24,10 @@ if (!$user || !$user['role_id']) {
 
 $role_id = $user['role_id'];
 $username = $user['username'];
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
 $venue_id = $user['venue_id'];
+kwxRequireSite($database,$kwxActor,$venue_id);
 // 获取请求的用户ID和充值金额
 $uid = $_POST['uid'] ?? null;
 $amount = $_POST['amount'] ?? null;

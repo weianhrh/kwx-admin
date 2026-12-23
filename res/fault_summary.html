@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){loadFaults()
+}]]);</script><script src="/kwx-defense.js?v=20261223a"></script>
     <meta charset="UTF-8">
     <title>故障汇总统计</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -304,7 +305,7 @@ button {
             <input type="datetime-local" id="startTime">
             <label>结束时间：</label>
             <input type="datetime-local" id="endTime">
-            <button onclick="loadFaults()">筛选</button>
+            <button data-kw-click="h0">筛选</button>
         </div>
 
         <div id="faultList" class="fault-list">
@@ -398,10 +399,10 @@ button {
             const div = document.createElement('div');
             div.className = 'fault-item';
             div.innerHTML = `
-                <div class="fault-title">${item.vehicle_name} (${item.serial_number})</div>
+                <div class="fault-title">${window.kwxText(item.vehicle_name)} (${item.serial_number})</div>
                 <div class="fault-content">
                     故障原因（${Object.keys(item.reason_count).length}类，共${Object.values(item.reason_count).reduce((a, b) => a + b, 0)}次）：<br>
-                    ${item.fault_reasons}
+                    ${window.kwxText(item.fault_reasons)}
                 </div>
                 
 

@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__.'/../lib/kwx_guard.php';
+if(($_SERVER['REQUEST_METHOD']??'')==='POST' && in_array(($_POST['action']??$_GET['action']??''),["save"],true)) kwxGuardStep($_COOKIE['session_token']??'');
+
 header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/../Database.php';
 

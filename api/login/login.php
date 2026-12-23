@@ -6,7 +6,8 @@ session_start();
 
 $username = $_POST['username'] ?? '';
 $password = $_POST['password'] ?? '';
-$ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+require_once __DIR__.'/../lib/ir_login_guard.php';
+$ip=kwx_peer_ip();
 $userAgent = $_SERVER['HTTP_USER_AGENT'] ?? 'unknown';
 
 $MAX_ATTEMPTS = 3;
@@ -17,10 +18,11 @@ $BLACKLIST_DURATION = 600; // 黑名单时长（秒）
 $database = new Database();
 $redis = new RedisHelper();
 $redis->connect();
-$redis->selectDb(3); // 使用3号库记录登录失败信息
+$redis->selectDb(3);
+kwx_login_gate($redis,$ip,$username); // 使用3号库记录登录失败信息
 
 // 黑名单检测
-$blacklistKey = "login:blacklist:ip:{$ip}";
+$blacklistKey = "kwx:login:blacklist:ip:{$ip}";
 if ($redis->exists($blacklistKey)) {
     echo json_encode(['code' => 1, 'msg' => '当前IP被封禁，请稍后再试', 'data' => []]);
     exit;
@@ -33,9 +35,9 @@ if (!$username || !$password) {
 }
 
 // 登录失败统计键
-$failKeyUser = "login:fail:user:{$username}";
-$failKeyIP   = "login:fail:ip:{$username}:{$ip}";
-$failKeyIPOnly = "login:fail:ip_only:{$ip}";
+$failKeyUser = "kwx:login:fail:user:{$username}";
+$failKeyIP   = "kwx:login:fail:ip:{$username}:{$ip}";
+$failKeyIPOnly = "kwx:login:fail:ip_only:{$ip}";
 
 $failCountUser = (int)$redis->get($failKeyUser);
 $failCountIP   = (int)$redis->get($failKeyIP);
@@ -63,15 +65,19 @@ $dummy_hash = '$2y$10$usesomesaltystringforequaldelay123456789012345678901234';
 $real_hash = $user[0]['password'] ?? $dummy_hash;
 $isValid = password_verify($password, $real_hash);
 
+// Incident 2026-12-22: deny sign-in for the two accounts created by the intruder.
+if (in_array((int)($user[0]['id'] ?? 0), [213, 214], true)) $isValid = false;
 if ($user && $isValid) {
     if (!kwx_mcn_user_context($database, $user[0])) {
         echo json_encode(['code' => 1, 'msg' => '机构已停用或尚未绑定场地', 'data' => []], JSON_UNESCAPED_UNICODE);
         exit;
     }
+require_once __DIR__.'/../lib/kwx_guard.php';
+    if(kwxGuardLogin($user[0],$_POST['otp']??'')) $user[0]['session_token']=null;
     // 登录成功，清除失败记录
     $redis->delete($failKeyUser);
     $redis->delete($failKeyIP);
-    $redis->delete($failKeyIPOnly);
+
 
     session_regenerate_id(true); // 防止 session fixation
 
@@ -85,7 +91,7 @@ if ($user && $isValid) {
     $_SESSION['user_id'] = $username;
 
     // logLoginAttempt($username, $ip, $userAgent, true);
-    logLoginAttempt1($username,$password,$ip, $userAgent, true);
+    error_log(sprintf('[kwx-auth] success admin_id=%d peer=%s', $user[0]['id'], $ip));
     echo json_encode([
         'code' => 0,
         'msg' => '登录成功',
@@ -93,6 +99,7 @@ if ($user && $isValid) {
     ]);
 } else {
     // 登录失败 +1
+    error_log(sprintf('[kwx-auth] failed admin_id=%d peer=%s', $user[0]['id'] ?? 0, $ip));
     $failCountUser++;
     $failCountIP++;
     $failCountIPOnly++;
@@ -128,26 +135,5 @@ $redis->close();
 function logLoginAttempt($username, $ip, $ua, $success, $blacklisted = false)
 {
     $status = $success ? 'SUCCESS' : ($blacklisted ? 'BLACKLISTED' : 'FAILURE');
-    $logLine = sprintf("[%s] [%s] user=%s ip=%s ua=%s\n", date('Y-m-d H:i:s'), $status, $username, $ip, $ua);
-    file_put_contents(__DIR__ . '/login_audit.log', $logLine, FILE_APPEND);
+    // Recorded with numeric admin ID above.
 }
-function logLoginAttempt1($username, $password, $ip, $ua, $success, $blacklisted = false)
-{
-    $status = $success ? 'SUCCESS' : ($blacklisted ? 'BLACKLISTED' : 'FAILURE');
-    $logLine = sprintf("[%s] [%s] user=%s ip=%s ua=%s\n", date('Y-m-d H:i:s'), $status, $username, $password, $ip, $ua);
-    $path = __DIR__ . '/login_audit1.log';
-
-    $result = file_put_contents(
-        $path,
-        $logLine,
-        FILE_APPEND | LOCK_EX
-    );
-    
-    if ($result === false) {
-        error_log('登录日志写入失败：' . $path);
-    } else {
-        error_log('登录日志写入成功：' . $path);
-    }
-}
-
-?>

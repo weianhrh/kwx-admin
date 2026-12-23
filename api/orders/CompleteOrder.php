@@ -4,10 +4,12 @@ require_once '../logger.php';
 require_once '../RedisHelper.php';
 $database = new Database();
 
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
 $orderID = $_GET['order_id'] ?? '';
 
 // 获取订单信息，包括状态、开始时间、计费规则以及当前的支付金额
-$orderInfoSql = "SELECT status, start_time, uid ,billing_rules, payment_amount, pays_type FROM orders WHERE order_id = ?";
+$orderInfoSql = "SELECT reservation_id, status, start_time, uid ,billing_rules, payment_amount, pays_type FROM orders WHERE order_id = ?";
 $stmt = $database->prepare($orderInfoSql);
 $stmt->bind_param("s", $orderID);
 $stmt->execute();
@@ -18,6 +20,7 @@ if (!$orderResult) {
     echo json_encode(['code' => 400, 'msg' => '订单不存在']);
     exit;
 }
+kwxRequireSite($database,$kwxActor,$orderResult['reservation_id']);
 $pays_type = $orderResult['pays_type'];
 $uid = $orderResult['uid'];
 

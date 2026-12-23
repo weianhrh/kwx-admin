@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){loadVehicles()
+}],
+['click',function(event,kwArgs){restoreVehicle(kwArgs[0], kwArgs[1])
+}],
+['click',function(event,kwArgs){occupyVehicle(kwArgs[0], kwArgs[1])
+}]]);</script>
 <meta charset="UTF-8" />
 <title>挂车占有管理</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -508,7 +513,7 @@ td:nth-child(4){
         <div id="policyTips" class="policy-box">加载中...</div>
 
         <div class="toolbar">
-          <button onclick="loadVehicles()">刷新列表</button>
+          <button data-kw-click="h0">刷新列表</button>
         </div>
 
         <div class="muted">
@@ -662,11 +667,11 @@ async function loadVehicles(){
 
     if (canOp) {
       if (row.is_system_hold) {
-        opHtml = `<button class="restore-btn" onclick="restoreVehicle(${Number(row.id || 0)}, '${escapeHtml(row.name || '')}')">恢复在线</button>`;
+        opHtml = `<button class="restore-btn" data-kw-click="h1:${window.kwxPack([Number(row.id || 0),escapeHtml(row.name || '')])}">恢复在线</button>`;
       } else if (row.is_real_player_occupied) {
         opHtml = `<span class="player-busy">玩家占有中</span>`;
       } else {
-        opHtml = `<button onclick="occupyVehicle(${Number(row.id || 0)}, '${escapeHtml(row.name || '')}')">一键占有</button>`;
+        opHtml = `<button data-kw-click="h2:${window.kwxPack([Number(row.id || 0),escapeHtml(row.name || '')])}">一键占有</button>`;
       }
     }
 

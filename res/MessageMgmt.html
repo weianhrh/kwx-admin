@@ -1,7 +1,42 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){loadAllMessages()
+}],
+['click',function(event,kwArgs){openNoticeModal('add')
+}],
+['click',function(event,kwArgs){openLogModal('add')
+}],
+['click',function(event,kwArgs){switchView('notice')
+}],
+['click',function(event,kwArgs){switchView('log')
+}],
+['click',function(event,kwArgs){switchView('popup')
+}],
+['click',function(event,kwArgs){openCurrentAddModal()
+}],
+['click',function(event,kwArgs){closeModalOnMask(event, 'noticeModal')
+}],
+['click',function(event,kwArgs){closeModal('noticeModal')
+}],
+['change',function(event,kwArgs){updateNoticeTitle(this)
+}],
+['click',function(event,kwArgs){closeModal('noticeModal')
+}],
+['click',function(event,kwArgs){closeModalOnMask(event, 'logModal')
+}],
+['click',function(event,kwArgs){closeModal('logModal')
+}],
+['click',function(event,kwArgs){closeModal('logModal')
+}],
+['click',function(event,kwArgs){openNoticeModal('edit', kwArgs[0])
+}],
+['click',function(event,kwArgs){deleteMessage('notice', kwArgs[0])
+}],
+['click',function(event,kwArgs){openLogModal('edit', kwArgs[0])
+}],
+['click',function(event,kwArgs){deleteMessage('log', kwArgs[0])
+}]]);</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>消息管理</title>
@@ -754,34 +789,34 @@
                 <p>默认展示官方通知，点击统计卡片可切换官方通知、更新日志和弹窗通知。</p>
             </div>
             <div class="header-actions">
-                <button class="btn btn-soft" type="button" onclick="loadAllMessages()">
+                <button class="btn btn-soft" type="button" data-kw-click="h0">
                     <i class="fas fa-sync-alt"></i> 刷新列表
                 </button>
-                <button class="btn btn-primary" type="button" onclick="openNoticeModal('add')">
+                <button class="btn btn-primary" type="button" data-kw-click="h1">
                     <i class="fas fa-plus-circle"></i> 添加官方通知
                 </button>
-                <button class="btn btn-primary" type="button" onclick="openLogModal('add')">
+                <button class="btn btn-primary" type="button" data-kw-click="h2">
                     <i class="fas fa-pen-nib"></i> 添加更新日志
                 </button>
             </div>
         </header>
 
         <section class="stats-grid">
-            <div class="stat-card active" data-view="notice" onclick="switchView('notice')" role="button" tabindex="0">
+            <div class="stat-card active" data-view="notice" data-kw-click="h3" role="button" tabindex="0">
                 <div class="stat-icon"><i class="fas fa-bell"></i></div>
                 <div>
                     <div class="stat-label">官方通知</div>
                     <div class="stat-value" id="noticeCount">0</div>
                 </div>
             </div>
-            <div class="stat-card" data-view="log" onclick="switchView('log')" role="button" tabindex="0">
+            <div class="stat-card" data-view="log" data-kw-click="h4" role="button" tabindex="0">
                 <div class="stat-icon"><i class="fas fa-code-branch"></i></div>
                 <div>
                     <div class="stat-label">更新日志</div>
                     <div class="stat-value" id="logCount">0</div>
                 </div>
             </div>
-            <div class="stat-card" data-view="popup" onclick="switchView('popup')" role="button" tabindex="0">
+            <div class="stat-card" data-view="popup" data-kw-click="h5" role="button" tabindex="0">
                 <div class="stat-icon"><i class="fas fa-window-restore"></i></div>
                 <div>
                     <div class="stat-label">弹窗通知</div>
@@ -800,7 +835,7 @@
                             <p id="boardDesc">后台公告、弹窗通知、处罚提示</p>
                         </div>
                     </div>
-                    <button class="btn btn-soft btn-mini" id="boardAddBtn" type="button" onclick="openCurrentAddModal()">
+                    <button class="btn btn-soft btn-mini" id="boardAddBtn" type="button" data-kw-click="h6">
                         <i class="fas fa-plus"></i> 发布官方通知
                     </button>
                 </div>
@@ -815,11 +850,11 @@
     </div>
 
     <!-- 官方通知弹窗 -->
-    <div class="modal-mask" id="noticeModal" onclick="closeModalOnMask(event, 'noticeModal')">
+    <div class="modal-mask" id="noticeModal" data-kw-click="h7">
         <div class="modal">
             <div class="modal-head">
                 <h3><i class="fas fa-bullhorn"></i><span id="noticeModalTitle">发布官方通知</span></h3>
-                <button class="btn btn-ghost btn-mini" type="button" onclick="closeModal('noticeModal')">
+                <button class="btn btn-ghost btn-mini" type="button" data-kw-click="h8">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
@@ -854,7 +889,7 @@
 
                         <div class="form-group">
                             <label class="switch-line">
-                                <input type="checkbox" id="isPopup" onchange="updateNoticeTitle(this)">
+                                <input type="checkbox" id="isPopup" data-kw-change="h9">
                                 设为弹窗通知
                             </label>
                         </div>
@@ -867,7 +902,7 @@
                 </div>
 
                 <div class="modal-footer">
-                    <button class="btn btn-ghost" type="button" onclick="closeModal('noticeModal')">取消</button>
+                    <button class="btn btn-ghost" type="button" data-kw-click="h10">取消</button>
                     <button class="btn btn-primary" type="submit">
                         <i class="fas fa-paper-plane"></i> 保存通知
                     </button>
@@ -877,11 +912,11 @@
     </div>
 
     <!-- 更新日志弹窗 -->
-    <div class="modal-mask" id="logModal" onclick="closeModalOnMask(event, 'logModal')">
+    <div class="modal-mask" id="logModal" data-kw-click="h11">
         <div class="modal">
             <div class="modal-head">
                 <h3><i class="fas fa-clipboard-list"></i><span id="logModalTitle">发布更新日志</span></h3>
-                <button class="btn btn-ghost btn-mini" type="button" onclick="closeModal('logModal')">
+                <button class="btn btn-ghost btn-mini" type="button" data-kw-click="h12">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
@@ -913,7 +948,7 @@
                 </div>
 
                 <div class="modal-footer">
-                    <button class="btn btn-ghost" type="button" onclick="closeModal('logModal')">取消</button>
+                    <button class="btn btn-ghost" type="button" data-kw-click="h13">取消</button>
                     <button class="btn btn-primary" type="submit">
                         <i class="fas fa-paper-plane"></i> 保存日志
                     </button>
@@ -1049,7 +1084,7 @@
             document.getElementById('boardIcon').className = config.icon;
             document.getElementById('boardTitle').textContent = config.title;
             document.getElementById('boardDesc').textContent = config.desc;
-            document.getElementById('boardAddBtn').innerHTML = `<i class="${config.addIcon}"></i> ${config.addText}`;
+            document.getElementById('boardAddBtn').innerHTML = `<i class="${window.kwxText(config.addIcon)}"></i> ${window.kwxText(config.addText)}`;
         }
 
         function updateActiveStats() {
@@ -1088,7 +1123,7 @@
                                 ${escapeHtml(item.title || '官方通知')}
                             </div>
                             <div class="message-meta">
-                                <span class="badge ${level.className}">${level.text}</span>
+                                <span class="badge ${level.className}">${window.kwxText(level.text)}</span>
                                 <span class="badge ${isPopup ? 'badge-blue' : 'badge-gray'}">
                                     ${isPopup ? '弹窗通知' : '普通通知'}
                                 </span>
@@ -1097,10 +1132,10 @@
                             <div class="message-content" title="${escapeHtml(item.content || '')}">${escapeHtml(item.content || '')}</div>
                         </div>
                         <div class="message-actions">
-                            <button class="btn btn-soft btn-mini" type="button" onclick="openNoticeModal('edit', ${Number(item.id)})">
+                            <button class="btn btn-soft btn-mini" type="button" data-kw-click="h14:${window.kwxPack([Number(item.id)])}">
                                 <i class="fas fa-edit"></i> 编辑
                             </button>
-                            <button class="btn btn-danger btn-mini" type="button" onclick="deleteMessage('notice', ${Number(item.id)})">
+                            <button class="btn btn-danger btn-mini" type="button" data-kw-click="h15:${window.kwxPack([Number(item.id)])}">
                                 <i class="fas fa-trash-alt"></i> 删除
                             </button>
                         </div>
@@ -1126,10 +1161,10 @@
                             <div class="message-content" title="${escapeHtml(item.content || '')}">${escapeHtml(item.content || '')}</div>
                         </div>
                         <div class="message-actions">
-                            <button class="btn btn-soft btn-mini" type="button" onclick="openLogModal('edit', ${Number(item.id)})">
+                            <button class="btn btn-soft btn-mini" type="button" data-kw-click="h16:${window.kwxPack([Number(item.id)])}">
                                 <i class="fas fa-edit"></i> 编辑
                             </button>
-                            <button class="btn btn-danger btn-mini" type="button" onclick="deleteMessage('log', ${Number(item.id)})">
+                            <button class="btn btn-danger btn-mini" type="button" data-kw-click="h17:${window.kwxPack([Number(item.id)])}">
                                 <i class="fas fa-trash-alt"></i> 删除
                             </button>
                         </div>

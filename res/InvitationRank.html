@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){copyCode(kwArgs[0])
+}],
+['click',function(event,kwArgs){searchUsersByCode(kwArgs[0])
+}]]);</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>邀请码排行</title>
@@ -516,7 +519,7 @@ button:disabled {
         loadingEl.style.display = "none";
 
         if (d.code !== 0) {
-          listEl.innerHTML = `<div class="loading">加载失败：${d.msg || "未知错误"}</div>`;
+          listEl.innerHTML = `<div class="loading">加载失败：${window.kwxText(d.msg || "未知错误")}</div>`;
           return;
         }
 
@@ -553,10 +556,10 @@ button:disabled {
               </div>
 
               <div class="venue-actions">
-                <button class="edit-btn" type="button" onclick="copyCode('${code}')">
+                <button class="edit-btn" type="button" data-kw-click="h0:${window.kwxPack([code])}">
                   <i class="fas fa-copy"></i> 复制邀请码
                 </button>
-                <button class="edit-btn" type="button" style="background:var(--secondary);" onclick="searchUsersByCode('${code}')">
+                <button class="edit-btn" type="button" style="background:var(--secondary);" data-kw-click="h1:${window.kwxPack([code])}">
                   <i class="fas fa-users"></i> 查看该邀请码用户
                 </button>
               </div>

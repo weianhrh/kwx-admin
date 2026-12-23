@@ -1,6 +1,49 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){searchList()
+}],
+['click',function(event,kwArgs){resetDefault()
+}],
+['click',function(event,kwArgs){selectCurrentPage(true)
+}],
+['click',function(event,kwArgs){selectCurrentPage(false)
+}],
+['click',function(event,kwArgs){batchIgnoreChecked()
+}],
+['click',function(event,kwArgs){goPage(1)
+}],
+['click',function(event,kwArgs){goPage(currentPage - 1)
+}],
+['click',function(event,kwArgs){goPage(currentPage + 1)
+}],
+['click',function(event,kwArgs){goPage(totalPages)
+}],
+['change',function(event,kwArgs){changePageSize()
+}],
+['click',function(event,kwArgs){submitAppendBan()
+}],
+['click',function(event,kwArgs){closeAppendBan()
+}],
+['click',function(event,kwArgs){closeImgModal()
+}],
+['click',function(event,kwArgs){openImgModal(kwArgs[0])
+}],
+['error',function(event,kwArgs){
+    if (!this.dataset.backupTried) {
+      this.dataset.backupTried = '1';
+      this.src = kwArgs[0];
+    } else if (!this.dataset.originalTried) {
+      this.dataset.originalTried = '1';
+      this.src = kwArgs[1];
+    } else {
+      this.onerror = null;
+    }
+  
+}],
+['change',function(event,kwArgs){onReviewCheckChange(this)
+}],
+['click',function(event,kwArgs){openAppendBan(kwArgs[0])
+}]]);</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>违规复查</title>
@@ -414,8 +457,8 @@
         <div class="field" style="justify-content:end;">
           <label style="visibility:hidden;">操作</label>
           <div style="display:flex; gap:6px;">
-            <button onclick="searchList()">查询</button>
-            <button class="secondary" onclick="resetDefault()">重置</button>
+            <button data-kw-click="h0">查询</button>
+            <button class="secondary" data-kw-click="h1">重置</button>
           </div>
         </div>
       </div>
@@ -423,9 +466,9 @@
       <div class="summary" id="summaryText">加载中...</div>
 
       <div class="batch-bar">
-        <button type="button" onclick="selectCurrentPage(true)">全选本页</button>
-        <button type="button" class="gray" onclick="selectCurrentPage(false)">全不选本页</button>
-        <button type="button" class="danger" id="batchIgnoreBtn" onclick="batchIgnoreChecked()">忽略已勾选</button>
+        <button type="button" data-kw-click="h2">全选本页</button>
+        <button type="button" class="gray" data-kw-click="h3">全不选本页</button>
+        <button type="button" class="danger" id="batchIgnoreBtn" data-kw-click="h4">忽略已勾选</button>
         <span class="checked-info" id="checkedInfo">已选 0 条</span>
       </div>
     </div>
@@ -433,12 +476,12 @@
     <div class="grid" id="listBox"></div>
 
     <div class="pagination" id="paginationBox" style="display:none;">
-      <button onclick="goPage(1)" id="firstPageBtn">首页</button>
-      <button onclick="goPage(currentPage - 1)" id="prevPageBtn">上一页</button>
+      <button data-kw-click="h5" id="firstPageBtn">首页</button>
+      <button data-kw-click="h6" id="prevPageBtn">上一页</button>
       <span class="page-info" id="pageInfo">第 1 / 1 页</span>
-      <button onclick="goPage(currentPage + 1)" id="nextPageBtn">下一页</button>
-      <button onclick="goPage(totalPages)" id="lastPageBtn">末页</button>
-      <select id="pageSize" onchange="changePageSize()">
+      <button data-kw-click="h7" id="nextPageBtn">下一页</button>
+      <button data-kw-click="h8" id="lastPageBtn">末页</button>
+      <select id="pageSize" data-kw-change="h9">
         <option value="10">每页10条</option>
         <option value="20" selected>每页20条</option>
         <option value="30">每页30条</option>
@@ -486,14 +529,14 @@
         <textarea id="appendBanReason" placeholder="请输入追封原因"></textarea>
       </div>
       <div class="actions">
-        <button class="btn-primary" onclick="submitAppendBan()">确认追封</button>
-        <button class="btn-gray" onclick="closeAppendBan()">取消</button>
+        <button class="btn-primary" data-kw-click="h10">确认追封</button>
+        <button class="btn-gray" data-kw-click="h11">取消</button>
       </div>
     </div>
   </div>
 
   <!-- 放大图 -->
-  <div class="img-modal" id="imgModal" onclick="closeImgModal()">
+  <div class="img-modal" id="imgModal" data-kw-click="h12">
     <img id="imgModalInner" src="" alt="预览图" />
   </div>
 
@@ -676,30 +719,20 @@
 
       return `
         <div class="card" data-archive-key="${escapeAttr(item.archive_key || '')}">
-          <div class="img-wrap" onclick="openImgModal('${item.display_image_url || ''}')">
+          <div class="img-wrap" data-kw-click="h13:${window.kwxPack([item.display_image_url || ''])}">
 <img
-  src="${item.display_image_url || ''}"
+  src="${window.kwxText(item.display_image_url || '')}"
   alt="违规图"
   loading="lazy"
-  onerror="
-    if (!this.dataset.backupTried) {
-      this.dataset.backupTried = '1';
-      this.src = '${item.backup_image_url || item.image_url || ''}';
-    } else if (!this.dataset.originalTried) {
-      this.dataset.originalTried = '1';
-      this.src = '${item.image_url || ''}';
-    } else {
-      this.onerror = null;
-    }
-  "
+  data-kw-error="h14:${window.kwxPack([item.backup_image_url || item.image_url || '',item.image_url || ''])}"
 >
             <div class="tag-row">
-              <span class="tag ${tagClass(item.display_status)}">${item.display_status}</span>
+              <span class="tag ${tagClass(item.display_status)}">${window.kwxText(item.display_status)}</span>
               ${item.is_append_processed == 1 ? `<span class="tag banned">已追加处理</span>` : ``}
             </div>
             <div class="time-bar">
-              <div>抓取时间：${item.grab_time || '-'}</div>
-              <div>展示时间：${item.display_time || '-'}</div>
+              <div>抓取时间：${window.kwxText(item.grab_time || '-')}</div>
+              <div>展示时间：${window.kwxText(item.display_time || '-')}</div>
             </div>
           </div>
 
@@ -708,26 +741,26 @@
               <label>
                 <input type="checkbox" class="review-ignore-check" checked
                   data-archive-key="${escapeAttr(item.archive_key || '')}"
-                  onchange="onReviewCheckChange(this)">
+                  data-kw-change="h15">
                 勾选忽略
               </label>
               <span class="keep-text">取消=保留</span>
             </div>
-            <div class="meta-line"><span class="meta-label">场地：</span>${item.venue_name || '-'}</div>
-            <div class="meta-line"><span class="meta-label">设备：</span>${item.device_name || item.image_device_serial || '-'}</div>
+            <div class="meta-line"><span class="meta-label">场地：</span>${window.kwxText(item.venue_name || '-')}</div>
+            <div class="meta-line"><span class="meta-label">设备：</span>${window.kwxText(item.device_name || item.image_device_serial || '-')}</div>
             <div class="meta-line">
               <span class="meta-label">风险等级：</span>
-              <span class="${riskClass(item.risk_level)}">${item.risk_level_text || '-'}</span>
+              <span class="${riskClass(item.risk_level)}">${window.kwxText(item.risk_level_text || '-')}</span>
             </div>
 
             <div class="reason-box">
-              <div><strong>原因：</strong>${item.reason || '-'}</div>
-              ${item.ban_reason ? `<div style="margin-top:6px;"><strong>封禁原因：</strong>${item.ban_reason}</div>` : ``}
+              <div><strong>原因：</strong>${window.kwxText(item.reason || '-')}</div>
+              ${item.ban_reason ? `<div style="margin-top:6px;"><strong>封禁原因：</strong>${window.kwxText(item.ban_reason)}</div>` : ``}
             </div>
 
             <div class="append-bar">
               <button class="append-btn" ${disabled}
-                onclick='openAppendBan(${JSON.stringify(item)})'>${btnText}</button>
+                data-kw-click='h16:${window.kwxPack([item])}'>${btnText}</button>
             </div>
           </div>
         </div>
@@ -753,7 +786,7 @@
         const json = await res.json();
 
         if (!json.success) {
-          box.innerHTML = `<div class="empty">${json.message || '加载失败'}</div>`;
+          box.innerHTML = `<div class="empty">${window.kwxText(json.message || '加载失败')}</div>`;
           document.getElementById('summaryText').innerText = '加载失败';
           document.getElementById('paginationBox').style.display = 'none';
           updateCheckedInfo();

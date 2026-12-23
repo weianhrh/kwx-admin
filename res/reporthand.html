@@ -1,7 +1,22 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){openReportHistory()
+}],
+['click',function(event,kwArgs){closeModal()
+}],
+['click',function(event,kwArgs){closeBanModal()
+}],
+['click',function(event,kwArgs){showModal(kwArgs[0])
+}],
+['click',function(event,kwArgs){openBanModalByKey(kwArgs[0])
+}],
+['click',function(event,kwArgs){modifyComplaintStatus(kwArgs[0], kwArgs[1], '已处理', kwArgs[2])
+}],
+['click',function(event,kwArgs){modifyComplaintStatus(kwArgs[0], kwArgs[1], null, kwArgs[2])
+}],
+['click',function(event,kwArgs){deleteComplaint(kwArgs[0], kwArgs[1])
+}]]);</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>投诉处理</title>
@@ -702,7 +717,7 @@
                     <span id="roleReadonlyTip" class="readonly-tip" style="display:none; margin-bottom:0;">
                         当前账号仅可查看，不能修改处理状态
                     </span>
-                    <button class="action-button" onclick="openReportHistory()">
+                    <button class="action-button" data-kw-click="h0">
                         查看处理记录
                     </button>
                 </div>
@@ -712,13 +727,13 @@
         </div>
     </div>
 
-    <div id="imageModal" class="modal" onclick="closeModal()">
+    <div id="imageModal" class="modal" data-kw-click="h1">
         <img id="modalImg">
     </div>
 
     <div id="banModal" class="ban-modal" style="display: none;">
         <div class="ban-modal-content">
-            <span class="ban-modal-close" onclick="closeBanModal()">&times;</span>
+            <span class="ban-modal-close" data-kw-click="h2">&times;</span>
             <h2 style="font-size: 20px; font-weight: bold; margin-bottom: 20px;">封禁操作</h2>
             <form id="banForm">
                 <input type="hidden" id="banSerialNumber">
@@ -849,7 +864,7 @@
             return `
                 <div class="complaint-media">
                     <div class="detail-label" style="margin-bottom:8px;">举报截图</div>
-                    <img src="${escapeHtml(complaint.image_url)}" alt="${escapeHtml(altText)}" class="image-thumb" onclick="showModal('${escapeHtml(complaint.image_url)}')" />
+                    <img src="${escapeHtml(complaint.image_url)}" alt="${escapeHtml(altText)}" class="image-thumb" data-kw-click="h3:${window.kwxPack([escapeHtml(complaint.image_url)])}" />
                 </div>
             `;
         }
@@ -951,13 +966,13 @@ function renderDeviceComplaint(complaint) {
             const canBan = sourceTable === 'Reports' || (sourceTable === 'voice_reports' && String(complaint.report_type) === '0');
             const cacheKey = complaint.__cacheKey || '';
             const validActionHtml = canBan
-                ? `<button class="action-button green" onclick="openBanModalByKey('${escapeHtml(cacheKey)}')">有效</button>`
-                : `<button class="action-button green" onclick="modifyComplaintStatus(${Number(complaint.id)}, '${escapeHtml(complaint.status)}', '已处理', '${escapeHtml(sourceTable)}')">标记已处理</button>`;
+                ? `<button class="action-button green" data-kw-click="h4:${window.kwxPack([escapeHtml(cacheKey)])}">有效</button>`
+                : `<button class="action-button green" data-kw-click="h5:${window.kwxPack([Number(complaint.id),escapeHtml(complaint.status),escapeHtml(sourceTable)])}">标记已处理</button>`;
 
             return `
                 <div class="action-row">
-                    <button class="action-button" onclick="modifyComplaintStatus(${Number(complaint.id)}, '${escapeHtml(complaint.status)}', null, '${escapeHtml(sourceTable)}')">修改处理状态</button>
-                    <button class="action-button red" onclick="deleteComplaint(${Number(complaint.id)}, '${escapeHtml(sourceTable)}')">无效</button>
+                    <button class="action-button" data-kw-click="h6:${window.kwxPack([Number(complaint.id),escapeHtml(complaint.status),escapeHtml(sourceTable)])}">修改处理状态</button>
+                    <button class="action-button red" data-kw-click="h7:${window.kwxPack([Number(complaint.id),escapeHtml(sourceTable)])}">无效</button>
                     ${validActionHtml}
                 </div>
             `;

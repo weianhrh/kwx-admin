@@ -16,6 +16,9 @@ if (!$user || !$user['venue_id']) {
     exit;
 }
 
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
+if (!venue_scope_is_platform_admin($kwxActor)) kwxRequireSite($database,$kwxActor,$kwxActor['venue_id']??0);
 $venue_id = $user['venue_id'];
 $redis = new RedisHelper();
 $redis->connect();

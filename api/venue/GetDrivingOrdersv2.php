@@ -22,6 +22,8 @@ if (!$user || !isset($user['role_id'])) {
     exit;
 }
 
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
 $role_id = (int)$user['role_id'];
 
 $page  = max(1, (int)($_GET['page'] ?? 1));
@@ -51,6 +53,10 @@ $exclude_energy = $_GET['exclude_energy'] ?? 'off';
 
 $isAdmin = in_array($role_id, [1, 2], true);
 $userVenueId = (int)($user['venue_id'] ?? 0);
+if (!$isAdmin) {
+    $userVenueId = venue_scope_resolve_single_id($database,$kwxActor,venue_scope_requested_id($_GET));
+    kwxRequireSite($database,$kwxActor,$userVenueId);
+}
 
 if ($order_type === 'gift') {
     // =========================
@@ -99,13 +105,19 @@ if ($order_type === 'gift') {
                 COALESCE(u.nickname, '') AS nickname,
                 g.status,
                 g.payment_amount,
-                ROUND((g.payment_amount / 10) * 0.6, 2) AS venue_income,
+                CASE WHEN e.id IS NOT NULL THEN e.amount WHEN c.id IS NOT NULL AND g.id > c.start_after_order_id AND g.pays_type = '金币' AND g.note IN ('gift', 'venue_gift') AND g.status = '已完成' THEN 0 ELSE ROUND((g.payment_amount / 10) * 0.6, 2) END AS venue_income,
                 g.send_time,
                 g.pays_type,
                 g.note,
                 'gift' AS order_type
             FROM gift_orders g
             LEFT JOIN users u ON g.uid = u.uid
+            LEFT JOIN kwx_8899_fee_exempt_ledger e
+              ON e.source_type = 'gift_net_income'
+             AND e.source_id = g.id
+             AND e.venue_id = g.reservation_id
+             AND e.amount > 0
+            LEFT JOIN kwx_gift_net_settlement_config c ON c.id = 1
             $whereSql
             ORDER BY g.send_time DESC
             LIMIT ?, ?";
@@ -120,11 +132,17 @@ if ($order_type === 'gift') {
     $countResult = $database->query($countSql, $params);
     $totalCount = is_array($countResult) && isset($countResult[0]['count']) ? (int)$countResult[0]['count'] : 0;
 
-    // 礼物收益口径：sum(payment_amount) / 10 * 60%
+    // 新礼物按已入账净额逐笔求和；待入账新订单计0，历史/背包保持原有合计后折算的口径。
     $sumSql = "SELECT
-                    ROUND((COALESCE(SUM(g.payment_amount), 0) / 10) * 0.6, 2) AS total_income,
+                    COALESCE(SUM(e.amount), 0) + ROUND(COALESCE(SUM(CASE WHEN e.id IS NOT NULL OR (c.id IS NOT NULL AND g.id > c.start_after_order_id AND g.pays_type = '金币' AND g.note IN ('gift', 'venue_gift') AND g.status = '已完成') THEN 0 ELSE g.payment_amount END), 0) / 10 * 0.6, 2) AS total_income,
                     COALESCE(SUM(g.payment_amount), 0) AS total_payment_amount
                FROM gift_orders g
+               LEFT JOIN kwx_8899_fee_exempt_ledger e
+                 ON e.source_type = 'gift_net_income'
+                AND e.source_id = g.id
+                AND e.venue_id = g.reservation_id
+                AND e.amount > 0
+               LEFT JOIN kwx_gift_net_settlement_config c ON c.id = 1
                $whereSql";
     logMessage('[gift] ' . $sumSql . ' | params=' . json_encode($params, JSON_UNESCAPED_UNICODE));
 

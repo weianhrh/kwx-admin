@@ -45,16 +45,41 @@ $devicePayment = $devicePaymentResult[0]['total_payment'] ?? '0.00';
 /**
  * 礼物订单收益
  * gift_orders.payment_amount / 10 * 60%
+ * 保留旧脚本的历史口径，但新礼物净收益由 CLI 定时任务进入普通资金余额（含待结算订单），
+ * 不得再通过日结重复入账（资金流水或免扣台账均可证明已入账）。
  */
 $giftPaymentSql = "
-    SELECT COALESCE(SUM(payment_amount), 0) AS venue_gift_total
-    FROM gift_orders
-    WHERE reservation_id = ?
-      AND send_time >= ?
-      AND send_time <= ?
+    SELECT COALESCE(SUM(g.payment_amount), 0) AS venue_gift_total
+    FROM gift_orders g
+    LEFT JOIN kwx_gift_net_settlement_config c ON c.id=1
+    WHERE g.reservation_id = ?
+      AND g.send_time >= ?
+      AND g.send_time <= ?
+      AND NOT (c.id IS NOT NULL AND g.id>c.start_after_order_id
+          AND g.status='已完成' AND COALESCE(g.pays_type,'')='金币'
+          AND COALESCE(g.note,'') IN ('gift','venue_gift'))
+      AND NOT EXISTS (
+          SELECT 1 FROM fund_changes f
+          WHERE f.venue_id = g.reservation_id
+            AND f.change_type = 'revenue'
+            AND f.source_type = 'GiftNetIncome'
+            AND f.source_id = g.id
+      )
+      AND NOT EXISTS (
+          SELECT 1 FROM kwx_8899_fee_exempt_ledger l
+          WHERE l.venue_id = g.reservation_id
+            AND l.source_type = 'gift_net_income'
+            AND l.source_id = g.id
+      )
 ";
 
 $giftPaymentResult = $database->query($giftPaymentSql, [$venue_id, $dayStart, $dayEnd]);
+if ($giftPaymentResult === false) {
+    // 防重复入账检查失败时不能继续写入日结。
+    $database->close();
+    http_response_code(500);
+    exit(json_encode(['code' => 500, 'msg' => '礼物净收益入账检查失败，日结未变更'], JSON_UNESCAPED_UNICODE));
+}
 $venueGiftTotal = $giftPaymentResult[0]['venue_gift_total'] ?? '0.00';
 
 // 礼物收益 = 礼物 payment_amount / 10 * 60%

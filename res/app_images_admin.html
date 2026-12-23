@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
 <title>轮播图管理</title>
@@ -281,7 +281,7 @@
     link.innerHTML = `
       <div style="margin-bottom:4px;"><strong>${escapeHtml(row.name || '')}</strong></div>
       <div class="muted" style="margin-bottom:4px;">
-        显示：${Number(row.is_show) === 1 ? '是' : '否'} ｜ 排序：${row.sort_order ?? 0}
+        显示：${Number(row.is_show) === 1 ? '是' : '否'} ｜ 排序：${window.kwxText(row.sort_order ?? 0)}
       </div>
       ${
         row.redirect_url

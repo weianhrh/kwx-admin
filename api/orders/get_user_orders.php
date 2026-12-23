@@ -19,6 +19,9 @@ function logMessage_log($message) {
 }
 
 $database = new Database();
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
+$kwxFilter=kwxSitePredicate($database,$kwxActor,'o.reservation_id');
 
 // 登录校验
 $session_token = $_COOKIE['session_token'] ?? null;
@@ -97,6 +100,7 @@ try {
             AND (o.pays_type <> '能量' OR o.pays_type IS NULL)
     ";
 
+    $sql .= " AND {$kwxFilter} ";
     $params = [$startDateTime, $endDateTime];
     $types  = "ss";
 

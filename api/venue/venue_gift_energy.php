@@ -26,6 +26,9 @@ if (!$user || !$user['role_id']) {
 } 
 
 // 当前用户所属场地 ID
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
+if (!venue_scope_is_platform_admin($kwxActor)) kwxRequireSite($database,$kwxActor,$kwxActor['venue_id']??0);
 $venue_id = (int)($user['venue_id'] ?? 0);
 if ($venue_id <= 0) {
     echo json_encode(['code' => 1002, 'msg' => '当前账号未绑定场地', 'data' => []]);

@@ -1,7 +1,32 @@
 <!doctype html>
 <!-- KWX-VENUE-SEARCH-FIRST-INVITATION-GIFT-20261111 -->
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){openVenueModal()
+}],
+['click',function(event,kwArgs){switchPeriod('day')
+}],
+['click',function(event,kwArgs){switchPeriod('week')
+}],
+['click',function(event,kwArgs){switchPeriod('month')
+}],
+['click',function(event,kwArgs){reload()
+}],
+['click',function(event,kwArgs){toggleSubtitleSummary()
+}],
+['click',function(event,kwArgs){changePage(-1)
+}],
+['click',function(event,kwArgs){changePage(1)
+}],
+['click',function(event,kwArgs){closeVenueModal()
+}],
+['click',function(event,kwArgs){event.stopPropagation()
+}],
+['click',function(event,kwArgs){closeVenueModal()
+}],
+['click',function(event,kwArgs){selectVenueForDetails(this)
+}],
+['click',function(event,kwArgs){openSubtitleVenueModal(kwArgs[0])
+}]]);</script><script src="/kwx-defense.js?v=20261223a"></script>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1.0" />
 <title>场地搜索记录</title>
@@ -36,7 +61,7 @@ button,input,select{font:inherit}.container{width:100%;max-width:1380px;margin:0
     <div class="stats">
       <div class="stat"><div class="stat-label">筛选时间内人数</div><div id="recordTotal" class="stat-value">--</div></div>
       <div class="stat"><div class="stat-label">筛选范围命中副标题</div><div id="subtitleTotal" class="stat-value">--</div></div>
-      <button class="stat stat-clickable" type="button" onclick="openVenueModal()" aria-label="查看筛选范围命中场地"><span class="stat-label">筛选范围命中场地</span><span id="venueTotal" class="stat-value">--</span></button>
+      <button class="stat stat-clickable" type="button" data-kw-click="h0" aria-label="查看筛选范围命中场地"><span class="stat-label">筛选范围命中场地</span><span id="venueTotal" class="stat-value">--</span></button>
     </div>
   </section>
 
@@ -58,9 +83,9 @@ button,input,select{font:inherit}.container{width:100%;max-width:1380px;margin:0
       <div class="field period-field">
         <label>统计周期</label>
         <div class="periods">
-          <button id="dayBtn" class="period active" type="button" onclick="switchPeriod('day')">每日</button>
-          <button id="weekBtn" class="period" type="button" onclick="switchPeriod('week')">每周</button>
-          <button id="monthBtn" class="period" type="button" onclick="switchPeriod('month')">每月</button>
+          <button id="dayBtn" class="period active" type="button" data-kw-click="h1">每日</button>
+          <button id="weekBtn" class="period" type="button" data-kw-click="h2">每周</button>
+          <button id="monthBtn" class="period" type="button" data-kw-click="h3">每月</button>
         </div>
       </div>
       <div class="field date-field">
@@ -79,13 +104,13 @@ button,input,select{font:inherit}.container{width:100%;max-width:1380px;margin:0
         <label for="pageSize">每页条数</label>
         <select id="pageSize"><option value="20">20</option><option value="50">50</option><option value="100">100</option></select>
       </div>
-      <button class="btn query-btn" type="button" onclick="reload()">查询</button>
+      <button class="btn query-btn" type="button" data-kw-click="h4">查询</button>
     </div>
     <div id="error" class="error"></div>
   </section>
 
   <section id="subtitleSummarySection" class="card">
-    <button id="summaryToggle" class="collapse-head" type="button" aria-expanded="false" aria-controls="summaryPanel" onclick="toggleSubtitleSummary()">
+    <button id="summaryToggle" class="collapse-head" type="button" aria-expanded="false" aria-controls="summaryPanel" data-kw-click="h5">
       <div><h2 class="section-title">副标题人数汇总</h2><p class="section-hint">默认收起；展开后对比每个副标题的历史累计人数和筛选时间内人数。</p></div>
       <span class="collapse-action"><span id="summaryToggleText">展开汇总</span><span id="summaryToggleIcon" class="collapse-icon">⌄</span></span>
     </button>
@@ -107,12 +132,12 @@ button,input,select{font:inherit}.container{width:100%;max-width:1380px;margin:0
         <tbody id="tbody"><tr><td colspan="8" class="loading">加载中...</td></tr></tbody>
       </table>
     </div>
-    <div class="pager"><button id="prevBtn" type="button" onclick="changePage(-1)">上一页</button><span id="pageInfo" class="page-info">--</span><button id="nextBtn" type="button" onclick="changePage(1)">下一页</button></div>
+    <div class="pager"><button id="prevBtn" type="button" data-kw-click="h6">上一页</button><span id="pageInfo" class="page-info">--</span><button id="nextBtn" type="button" data-kw-click="h7">下一页</button></div>
   </section>
 </div>
-<div id="venueModal" class="modal-mask" hidden onclick="closeVenueModal()">
-  <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="venueModalTitle" onclick="event.stopPropagation()">
-    <div class="modal-head"><h2 id="venueModalTitle" class="modal-title">命中场地</h2><button id="venueModalClose" class="modal-close" type="button" onclick="closeVenueModal()" aria-label="关闭">×</button></div>
+<div id="venueModal" class="modal-mask" hidden data-kw-click="h8">
+  <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="venueModalTitle" data-kw-click="h9">
+    <div class="modal-head"><h2 id="venueModalTitle" class="modal-title">命中场地</h2><button id="venueModalClose" class="modal-close" type="button" data-kw-click="h10" aria-label="关闭">×</button></div>
     <ul id="venueList" class="venue-list"></ul>
   </section>
 </div>
@@ -147,7 +172,7 @@ function renderVenueBreakdown(rows){
     (!chosenVenue||String(v.venue_id)===chosenVenue)
   );
   el('venueBreakdown').innerHTML=visibleRows.length?visibleRows.map(v=>
-    '<button class="venue-summary-item" type="button" data-venue-id="'+esc(v.venue_id)+'" onclick="selectVenueForDetails(this)">'+
+    '<button class="venue-summary-item" type="button" data-venue-id="'+esc(v.venue_id)+'" data-kw-click="h11">'+
     '<strong>'+esc(v.venue_name||('场地 '+v.venue_id))+'（ID：'+esc(v.venue_id)+'）</strong>'+
     '<small>二级副标题：'+esc(v.venue_subtitle)+'</small>'+
     '<span class="count">'+Number(v.user_total||0).toLocaleString('zh-CN')+' 人</span>'+
@@ -162,7 +187,7 @@ function openVenueModal(){showVenueModal(summaryVenues,'命中场地')}
 function openSubtitleVenueModal(index){const item=subtitleVenueLists[index];if(!item)return;showVenueModal(item.venues,`副标题 ${item.venue_subtitle} 所属场地`)}
 function closeVenueModal(){els.venueModal.hidden=true}
 function renderSubtitleOptions(options){const selected=els.venueSubtitle.value;els.venueSubtitle.innerHTML='<option value="">全部副标题</option>'+options.map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join('');if(options.includes(selected))els.venueSubtitle.value=selected}
-function renderAggregates(rows){subtitleVenueLists=rows.map(r=>({venue_subtitle:r.venue_subtitle,venues:Array.isArray(r.venues)?r.venues:[]}));if(!rows.length){els.summaryBody.innerHTML='<tr><td colspan="5" class="empty">暂无副标题历史搜索记录</td></tr>';return}els.summaryBody.innerHTML=rows.map((r,index)=>{const venues=subtitleVenueLists[index].venues,first=venues[0],firstLabel=first?`${first.venue_id}-${first.venue_name||'未命名场地'}`:'暂无场地',more=venues.length>1?`<span class="owner-more">+${venues.length-1}</span>`:'';return `<tr><td><span class="code">${esc(r.venue_subtitle)}</span></td><td><button class="owner-button" type="button" onclick="openSubtitleVenueModal(${index})" title="点击查看全部所属场地"><span class="owner-first">${esc(firstLabel)}</span>${more}</button></td><td><span class="number">${Number(r.history_user_total||0).toLocaleString('zh-CN')}</span> 人</td><td><span class="number">${Number(r.user_total||0).toLocaleString('zh-CN')}</span> 人</td><td>${Number(r.venue_total||0).toLocaleString('zh-CN')}</td></tr>`}).join('')}
+function renderAggregates(rows){subtitleVenueLists=rows.map(r=>({venue_subtitle:r.venue_subtitle,venues:Array.isArray(r.venues)?r.venues:[]}));if(!rows.length){els.summaryBody.innerHTML='<tr><td colspan="5" class="empty">暂无副标题历史搜索记录</td></tr>';return}els.summaryBody.innerHTML=rows.map((r,index)=>{const venues=subtitleVenueLists[index].venues,first=venues[0],firstLabel=first?`${first.venue_id}-${first.venue_name||'未命名场地'}`:'暂无场地',more=venues.length>1?`<span class="owner-more">+${venues.length-1}</span>`:'';return `<tr><td><span class="code">${esc(r.venue_subtitle)}</span></td><td><button class="owner-button" type="button" data-kw-click="h12:${window.kwxPack([index])}" title="点击查看全部所属场地"><span class="owner-first">${esc(firstLabel)}</span>${more}</button></td><td><span class="number">${Number(r.history_user_total||0).toLocaleString('zh-CN')}</span> 人</td><td><span class="number">${Number(r.user_total||0).toLocaleString('zh-CN')}</span> 人</td><td>${Number(r.venue_total||0).toLocaleString('zh-CN')}</td></tr>`}).join('')}
 function firstRechargeCell(r){
   if(r.has_first_recharge!==true)return '未充值';
   if(r.first_recharge_amount==null||r.first_recharge_amount===''||!Number.isFinite(Number(r.first_recharge_amount)))return '金额未知';

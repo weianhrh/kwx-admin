@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__.'/../lib/kwx_guard.php';
+if(($_SERVER['REQUEST_METHOD']??'')==='POST') kwxGuardStep($_COOKIE['session_token']??'');
+
 require_once __DIR__ . '/../Database.php';
 require_once __DIR__ . '/../lib/venue_scope.php';
 
@@ -42,7 +45,7 @@ try {
     }
     $database = new Database();
     $user = $database->getUserBySessionToken($session_token);
-    if (!$user || empty($user['role_id'])) {
+    if (!$user || !in_array((int)$user['role_id'],[1,2,3],true)) {
         bind_payment_reply(1001, '用户未登录或无权访问');
     }
 

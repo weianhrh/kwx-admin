@@ -1,8 +1,12 @@
 <?php
 require_once '../Database.php';
 header('Content-Type: application/json');
+header('Cache-Control: private, no-store');
 
 $database = new Database();
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
+$kwxFilter=kwxSitePredicate($database,$kwxActor,'o.reservation_id');
 
 // 登录校验
 $session_token = $_COOKIE['session_token'] ?? null;
@@ -17,6 +21,7 @@ if (!$user || !$user['role_id']) {
 }
 
 // 查询已处理(1)和驳回(2)记录
+$kwxHistory=venue_scope_is_platform_admin($kwxActor)?'1=1':"EXISTS(SELECT 1 FROM orders o WHERE o.order_id=order_appeals.order_id AND {$kwxFilter})";
 $sql = "
 SELECT 
     order_id,
@@ -32,7 +37,7 @@ SELECT
     handler_uid,
     handled_at
 FROM order_appeals
-WHERE status IN (1, 2)
+WHERE status IN (1, 2) AND {$kwxHistory}
 ORDER BY handled_at DESC
 ";
 

@@ -1,7 +1,22 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){setVenueStatus(kwArgs[0], kwArgs[1])
+}],
+['click',function(event,kwArgs){setAnchorLiveEnabled(kwArgs[0])
+}],
+['click',function(event,kwArgs){editVenue(kwArgs[0])
+}],
+['click',function(event,kwArgs){openUnbanModal(kwArgs[0])
+}],
+['click',function(event,kwArgs){openBanModal(kwArgs[0])
+}],
+['click',function(event,kwArgs){setGiftCommandPanelDisplay(kwArgs[0], kwArgs[1])
+}],
+['click',function(event,kwArgs){setVoiceRoomUnban(kwArgs[0])
+}],
+['click',function(event,kwArgs){openVoiceRoomBanModal(kwArgs[0])
+}]]);</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>场地管理</title>
@@ -1666,7 +1681,7 @@ function renderVenues(list) {
                     <img class="venue-img" src="${escapeHtml(venue.image_url || 'default-image.jpg')}">
 
                     <div class="venue-info">
-                        <span class="venue-name">ID:${venue.id}-${escapeHtml(venue.venue_name)}</span>
+                        <span class="venue-name">ID:${window.kwxText(venue.id)}-${escapeHtml(venue.venue_name)}</span>
                         <div class="venue-code-row">
                             ${venue.venue_subtitle ? `<span class="venue-subtitle">副标题：${escapeHtml(venue.venue_subtitle)}</span>` : '<span class="venue-subtitle">副标题：未设置</span>'}
                             ${venue.venue_unique_subtitle ? `<span class="venue-unique-subtitle">唯一标识：${escapeHtml(venue.venue_unique_subtitle)}</span>` : '<span class="venue-unique-subtitle">唯一标识：未设置</span>'}
@@ -1675,7 +1690,7 @@ function renderVenues(list) {
 <div class="venue-meta-row">
     <button type="button"
         class="venue-status-badge venue-status-switch ${isOpen ? 'open' : (isBuild ? 'build' : 'rest')}"
-        onclick="setVenueStatus(${venue.id}, '${status || '休息中'}')"
+        data-kw-click="h0:${window.kwxPack([venue.id,status || '休息中'])}"
         title="点击切换场地状态">
     ${escapeHtml(status || '未知')}
 </button>
@@ -1721,7 +1736,7 @@ ${isLive ? `
     ${voiceRoomCanManage
         ? `<button type="button" class="venue-pill venue-voice-room-permission ${permissionColor}"
             data-voice-room-venue-id="${voiceRoomVenueId}" ${voiceRoomDisabled}
-            onclick="setAnchorLiveEnabled(${voiceRoomVenueId})"
+            data-kw-click="h1:${window.kwxPack([voiceRoomVenueId])}"
             title="点击${voiceRoom.enabled ? '关闭' : '允许'}常规开播权限，不改变违规处罚">
             开播权限：${permissionText}
         </button>`
@@ -1737,25 +1752,25 @@ ${isLive ? `
 
 <div class="venue-action-area">
     <div class="venue-actions">
-        <button class="edit-btn" onclick="editVenue(${venue.id})">修改信息</button>
+        <button class="edit-btn" data-kw-click="h2:${window.kwxPack([venue.id])}">修改信息</button>
         ${venue.is_banned_venue
-            ? `<button class="unban-btn" onclick="openUnbanModal(${venue.id})">解封</button>`
-            : `<button class="ban-btn" onclick="openBanModal(${venue.id})">封禁</button>`
+            ? `<button class="unban-btn" data-kw-click="h3:${window.kwxPack([venue.id])}">解封</button>`
+            : `<button class="ban-btn" data-kw-click="h4:${window.kwxPack([venue.id])}">封禁</button>`
         }
         <button
             type="button"
             class="gift-command-btn ${isGiftCommandPanelDisplay ? '' : 'is-off'}"
-            data-gift-command-venue-id="${venue.id}"
-            onclick="setGiftCommandPanelDisplay(${venue.id}, ${isGiftCommandPanelDisplay ? 1 : 0})"
+            data-gift-command-venue-id="${window.kwxText(venue.id)}"
+            data-kw-click="h5:${window.kwxPack([venue.id,isGiftCommandPanelDisplay ? 1 : 0])}"
             title="控制该场地驾驶页是否显示礼物命令列表">
             礼物命令：${isGiftCommandPanelDisplay ? '显示' : '隐藏'}
         </button>
         ${voiceRoomCanManage
             ? (voiceRoom.timedBanned
                 ? `<button type="button" class="unban-btn" data-voice-room-venue-id="${voiceRoomVenueId}" ${voiceRoomDisabled}
-                    onclick="setVoiceRoomUnban(${voiceRoomVenueId})">解除语音房处罚</button>`
+                    data-kw-click="h6:${window.kwxPack([voiceRoomVenueId])}">解除语音房处罚</button>`
                 : `<button type="button" class="ban-btn" data-voice-room-venue-id="${voiceRoomVenueId}" ${voiceRoomDisabled}
-                    onclick="openVoiceRoomBanModal(${voiceRoomVenueId})">违规关播</button>`)
+                    data-kw-click="h7:${window.kwxPack([voiceRoomVenueId])}">违规关播</button>`)
             : ''
         }
 
@@ -2041,7 +2056,7 @@ allVenues = venues.sort((a, b) => {
                         updateStats(allVenues);
                         applyFilters();
                     } else {
-                        venueList.innerHTML = `<div class="loading">加载失败：${data.msg || '未知错误'}</div>`;
+                        venueList.innerHTML = `<div class="loading">加载失败：${window.kwxText(data.msg || '未知错误')}</div>`;
                         console.error(data.msg);
                     }
                 })

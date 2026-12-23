@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>场地业绩排行榜</title>
@@ -607,11 +607,11 @@ button:hover {
         card.innerHTML  = `
           <div class="rank">${index + 1}</div>
           <div class="venue-info">
-            <span><strong>${venue.venue_name}</strong></span> 
-            <span>订单数: ${venue.orderCount}</span> 
-            <span>预约人数: ${venue.reservationCount}</span> 
-            <span>排队人数: ${venue.queue_length}</span> 
-            <span>业绩收入: ${venue.totalPayment} 元</span>
+            <span><strong>${window.kwxText(venue.venue_name)}</strong></span> 
+            <span>订单数: ${window.kwxText(venue.orderCount)}</span> 
+            <span>预约人数: ${window.kwxText(venue.reservationCount)}</span> 
+            <span>排队人数: ${window.kwxText(venue.queue_length)}</span> 
+            <span>业绩收入: ${window.kwxText(venue.totalPayment)} 元</span>
           </div>
         `;
         rankingList.appendChild(card); 

@@ -277,11 +277,18 @@ $orderConsumption = dashboard_scalar($db, "
       AND pays_type <> '能量'
 ", [$todayStart, $tomorrowStart], 'total', '0.00');
 
+// 新礼物以同订单、同场地的净入账台账为准，待入账新订单计0，历史/背包仍按旧口径合计折算。
 $giftConsumption = dashboard_scalar($db, "
-    SELECT COALESCE(ROUND(SUM(payment_amount) / 10 * 0.6, 2), 0) AS total
-    FROM gift_orders
-    WHERE send_time >= ? AND send_time < ?
-      AND status = '已完成'
+    SELECT COALESCE(SUM(e.amount), 0) + ROUND(COALESCE(SUM(CASE WHEN e.id IS NOT NULL OR (c.id IS NOT NULL AND g.id > c.start_after_order_id AND g.pays_type = '金币' AND g.note IN ('gift', 'venue_gift') AND g.status = '已完成') THEN 0 ELSE g.payment_amount END), 0) / 10 * 0.6, 2) AS total
+    FROM gift_orders g
+    LEFT JOIN kwx_8899_fee_exempt_ledger e
+      ON e.source_type = 'gift_net_income'
+     AND e.source_id = g.id
+     AND e.venue_id = g.reservation_id
+     AND e.amount > 0
+    LEFT JOIN kwx_gift_net_settlement_config c ON c.id = 1
+    WHERE g.send_time >= ? AND g.send_time < ?
+      AND g.status = '已完成'
 ", [$todayStart, $tomorrowStart], 'total', '0.00');
 
 $totalUserConsumption = number_format((float)$orderConsumption + (float)$giftConsumption, 2, '.', '');

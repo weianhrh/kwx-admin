@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__.'/../lib/kwx_guard.php';
+if(($_SERVER['REQUEST_METHOD']??'')==='POST') kwxGuardStep($_COOKIE['session_token']??'');
+
 // 文件：/api/finance/cancelRefundRecord.php
 header('Content-Type: application/json; charset=utf-8');
 require_once '../Database.php';

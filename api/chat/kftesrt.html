@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script>
 <meta charset="utf-8" />
 <title>客服面板</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -208,7 +208,7 @@ function renderRail(convs){
     // 头像
     getUserBrief(peer).then(b=>{
       if (b.headimgurl){
-        div.innerHTML = `<img src="${b.headimgurl}" alt="">`;
+        div.innerHTML = `<img src="${window.kwxText(b.headimgurl)}" alt="">`;
       }
     });
 
@@ -364,7 +364,7 @@ async function loadConvs(){
     // 简单异步设置头像
     getUserBrief(peer).then(b=>{
       if (b.headimgurl){
-        av.innerHTML = `<img src="${b.headimgurl}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+        av.innerHTML = `<img src="${window.kwxText(b.headimgurl)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
       }else{
         av.textContent='头像';
       }
@@ -372,7 +372,7 @@ async function loadConvs(){
 
     const main = document.createElement('div');
     main.className='conv-main';
-  main.innerHTML = `<div class="conv-peer">${peer}</div><div class="last">${c.text||''}</div>`;
+  main.innerHTML = `<div class="conv-peer">${peer}</div><div class="last">${window.kwxText(c.text||'')}</div>`;
 
     const badge = document.createElement('div');
     if (Number(c.unread)>0){
@@ -434,7 +434,7 @@ row.className = 'row ' + (mine ? 'mine' : 'their');
   const who = mine ? (myUid ?? -1) : m.uid;
   getUserBrief(who).then(b=>{
     if (b.headimgurl){
-      bavatar.innerHTML = `<img src="${b.headimgurl}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+      bavatar.innerHTML = `<img src="${window.kwxText(b.headimgurl)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
     }
   });
 

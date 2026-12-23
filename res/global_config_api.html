@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){addConfig()
+}],
+['click',function(event,kwArgs){toggleEdit(this)
+}]]);</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>全局配置管理</title>
@@ -206,7 +209,7 @@
 </head>
 <body class="kwx-legacy-page">
   <div class="card">
-    <h2>全局配置列表 <button class="btn_add" onclick="addConfig()">添加</button></h2>
+    <h2>全局配置列表 <button class="btn_add" data-kw-click="h0">添加</button></h2>
     <div id="configList"></div>
   </div>
 
@@ -296,7 +299,7 @@
           ${createGroup('公告内容：', textarea('announcement_info', config.announcement_info, 3))}
 
           <div style="text-align:right">
-            <button type="button" class="btn" onclick="toggleEdit(this)">编辑</button>
+            <button type="button" class="btn" data-kw-click="h1">编辑</button>
           </div>
         `;
 
@@ -431,7 +434,7 @@
      */
     function checkboxOld(name, checked) {
       const isChecked = checked == 0;
-      return `<label class="switch"><input name="${name}" type="checkbox" ${isChecked ? 'checked' : ''}><span class="slider"></span></label>`;
+      return `<label class="switch"><input name="${window.kwxText(name)}" type="checkbox" ${isChecked ? 'checked' : ''}><span class="slider"></span></label>`;
     }
 
     /**
@@ -440,15 +443,15 @@
      */
     function checkboxOne(name, checked) {
       const isChecked = Number(checked) === 1;
-      return `<label class="switch"><input name="${name}" type="checkbox" ${isChecked ? 'checked' : ''}><span class="slider"></span></label>`;
+      return `<label class="switch"><input name="${window.kwxText(name)}" type="checkbox" ${isChecked ? 'checked' : ''}><span class="slider"></span></label>`;
     }
 
     function text(name, value) {
-      return `<input name="${name}" type="text" value="${escapeHtml(value || '')}">`;
+      return `<input name="${window.kwxText(name)}" type="text" value="${escapeHtml(value || '')}">`;
     }
 
     function textarea(name, value, rows = 3) {
-      return `<textarea name="${name}" rows="${rows}">${escapeHtml(value || '')}</textarea>`;
+      return `<textarea name="${window.kwxText(name)}" rows="${rows}">${escapeHtml(value || '')}</textarea>`;
     }
 
     function setDisabled(form, disabled) {

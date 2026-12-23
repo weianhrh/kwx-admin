@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){closeImageModal()
+}]]);</script><script src="/kwx-defense.js?v=20261223a"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>订单申诉处理</title>
@@ -192,7 +193,7 @@ body {
     </div>
   </div>
 <!-- 放大图片模态框 -->
-<div class="modal" id="imageModal" onclick="closeImageModal()">
+<div class="modal" id="imageModal" data-kw-click="h0">
   <span class="close-btn">&times;</span>
   <img id="modalImage" src="" alt="放大图" />
 </div>
@@ -217,23 +218,34 @@ body {
       data.data.forEach(item => {
         const div = document.createElement('div');
         div.className = 'appeal-item';
-        div.innerHTML = `
-          <span><strong>订单号：</strong>${item.order_id}</span>
-          <span><strong>订单开始时间：</strong>${item.start_time}</span>
-          <span><strong>订单结束时间：</strong>${item.end_time}</span>
-          <span><strong>支付方式-金额：</strong>${item.pays_type}:${item.payment_amount}</span>
-          <span><strong>投诉场地：</strong>${item.reservation_id}:${item.venue_name}</span>
-          <span><strong>申诉人UID：</strong>${item.user_id}</span>
-          <span><strong>原因：</strong>${item.reason}</span>
-          ${item.image_url ? `<img src="https://ruoche.oss-cn-beijing.aliyuncs.com/${item.image_url}" onclick="showImageModal('https://ruoche.oss-cn-beijing.aliyuncs.com/${item.image_url}')" />` : ''}
-          <div class="button-group">
-              <button class="action-button approve" onclick="handleAppeal(${item.id}, 'approve')">通过</button>
-              <button class="action-button reject" onclick="handleAppeal(${item.id}, 'reject')">驳回</button>
-              <button class="action-button compensate" onclick="handleAppeal(${item.id}, 'compensate')">补偿能量</button>
-          </div>
-
-        `;
-            //onload="markPortrait(this)"
+        const field=(key,value)=>{
+          const span=document.createElement('span'), title=document.createElement('strong');
+          title.textContent=key+'：';
+          span.append(title,document.createTextNode(String(value??'')));
+          div.appendChild(span);
+        };
+        field('订单号',item.order_id);
+        field('订单开始时间',item.start_time);
+        field('订单结束时间',item.end_time);
+        field('支付方式-金额',item.pays_type+':'+item.payment_amount);
+        field('投诉场地',item.reservation_id+':'+item.venue_name);
+        field('申诉人UID',item.user_id);
+        field('原因',item.reason);
+        if (typeof item.image_url==='string' && /^uploads\/[a-zA-Z0-9_./-]+$/.test(item.image_url) && !item.image_url.includes('..')) {
+          const img=document.createElement('img');
+          img.src='https://ruoche.oss-cn-beijing.aliyuncs.com/'+item.image_url;
+          img.referrerPolicy='no-referrer';
+          img.addEventListener('click',()=>showImageModal(img.src));
+          div.appendChild(img);
+        }
+        const group=document.createElement('div');group.className='button-group';
+        for (const [action,label] of [['approve','通过'],['reject','驳回'],['compensate','补偿能量']]) {
+          const btn=document.createElement('button');
+          btn.className='action-button '+action;btn.textContent=label;
+          btn.addEventListener('click',()=>handleAppeal(item.id,action,btn));
+          group.appendChild(btn);
+        }
+        div.appendChild(group);
         container.appendChild(div);
       });
     }
@@ -266,8 +278,7 @@ body {
     //     alert('处理失败: ' + data.msg);
     //   }
     // }
-async function handleAppeal(id, action) {
-  const button = event.target;
+async function handleAppeal(id, action, button) {
   const appealItem = button.closest('.appeal-item');
 
   const spans = appealItem.querySelectorAll('span');

@@ -4,6 +4,7 @@ require_once '../lib/venue_scope.php';
 require_once '../lib/kwx_8899_policy.php';
 require_once __DIR__ . '/../lib/voice_room_fee.php';
 require_once __DIR__ . '/../lib/mcn_commission_display.php';
+require_once __DIR__ . '/../lib/kwx_gift_net_settlement.php';
 require_once '../RedisHelper.php';   // ★ 新增
 
 // api/pay/CalculateSettlements.php
@@ -38,11 +39,24 @@ function formatTtl($ttl, $mode = 'dhms') {
 $database = new Database();
 $session_token = $_COOKIE['session_token'] ?? null;
 
-if (!$session_token) {
+if (!is_string($session_token) || $session_token === '') {
   echo json_encode(['code'=>1001,'msg'=>'用户未登录或会话已过期','data'=>[]]); exit;
 }
-$user = $database->getUserBySessionToken($session_token);
-if (!$user || !$user['role_id']) {
+try {
+    // 与正式打款接口一致：旧库若确实没有会话到期字段，仍按原 token 认证；
+    // 查表失败或已过期则拒绝，不能由于数据库异常放行。
+    $expiryColumns = $database->query(
+        'SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=? LIMIT 1',
+        ['admin_users', 'session_expires']
+    );
+    if (!is_array($expiryColumns)) throw new RuntimeException('读取会话到期配置失败');
+    $user = (!$expiryColumns || $database->isValidToken($session_token))
+        ? $database->getUserBySessionToken($session_token) : null;
+} catch (Throwable $e) {
+    error_log('提现会话校验失败: ' . $e->getMessage());
+    $user = null;
+}
+if (!$user || !in_array((int)($user['role_id'] ?? 0), [1,2,3], true)) {
   echo json_encode(['code'=>1001,'msg'=>'用户未登录或无权访问','data'=>[]]); exit;
 }
 $venue_id = venue_scope_resolve_single_id($database, $user, venue_scope_requested_id(array_merge($_GET, $_POST)));
@@ -51,14 +65,18 @@ if ($venue_id <= 0) {
 }
 $withdraw_type = $_GET['withdraw_type'] ?? $_POST['withdraw_type'] ?? 'account';
 $withdraw_type = ($withdraw_type === 'gift') ? 'gift' : 'account';
-if ($withdraw_type === 'account') {
-    try {
-        kwxVoiceRoomBeginRead($database);
-    } catch (Throwable $e) {
-        error_log('提现申请读取快照失败: ' . $e->getMessage());
-        echo json_encode(['code' => 500, 'msg' => '暂时无法核对场地余额，请稍后重试。'], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
+// 礼物已并入正式账户。禁止对旧冗余钱包单独报价/提现，避免重复领取。
+if ($withdraw_type === 'gift') {
+    echo json_encode(['code'=>1008,'msg'=>'金币礼物收益已并入普通资金账户，请在提现申请中办理','data'=>[]], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+// GET 只读。页面先 POST 同步本场地礼物订单，再从一致快照读取报价。
+try {
+    kwxVoiceRoomBeginRead($database);
+} catch (Throwable $e) {
+    error_log('提现申请读取快照失败: ' . $e->getMessage());
+    echo json_encode(['code' => 500, 'msg' => '暂时无法核对场地余额，请稍后重试。'], JSON_UNESCAPED_UNICODE);
+    exit;
 }
 // 业务金额
 $checkedNotSettledSql = "SELECT SUM(total_revenue) AS total_amount FROM DailyVenueRevenue WHERE venue_id=? AND is_checked=1 AND is_settled=0";
@@ -92,49 +110,9 @@ if (!empty($configRows)) {
 }
 $actualPayoutRate = max(0, 1 - $platformDeductionRate - $withdrawalFeeRate);
 
-// 账号掩码，普通提现和礼物提现都要显示收款账号
+// 账号掩码
 $withdrawal_account = $funds[0]['withdrawal_account'];
 $masked_account = str_repeat('*', max(0, strlen($withdrawal_account) - 4)) . substr($withdrawal_account, -4);
-
-// 礼物提现：直接读取 venues.gift_balance
-if ($withdraw_type === 'gift') {
-    $giftSql = "SELECT COALESCE(gift_balance, 0) AS gift_balance FROM venues WHERE id = ? LIMIT 1";
-    $giftRows = $database->query($giftSql, [$venue_id]);
-
-    if (empty($giftRows)) {
-        echo json_encode(['code' => 1003, 'msg' => '场地不存在', 'data' => []], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-
-    $gift_balance = (float)($giftRows[0]['gift_balance'] ?? 0);
-
-    echo json_encode([
-        'code' => 0,
-        'msg'  => '',
-        'withdraw_type' => 'gift',
-        'venue_id' => $venue_id,
-
-        // 收款账号信息还是复用 venue_funds
-        'account_number' => $masked_account,
-        'account_pay' => $funds[0]['account_type'],
-        'account_name' => $funds[0]['account_name'],
-
-        // 礼物提现余额
-        'gift_balance' => $gift_balance,
-        'available_balance' => $gift_balance,
-
-        // 兼容前端字段
-        'account_balance' => $account_balance,
-        'frozen_amount' => 0,
-        'lock_amount' => 0,
-        'lock_order_count' => 0,
-        'total_refund' => 0,
-        'checkedNotSettledAmount' => 0,
-        'notSettledAmount' => 0
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
-}
-
 
 // ★ 读取 Redis 冻结总额
 $redis = new RedisHelper();
@@ -216,13 +194,14 @@ try {
 }
 $deductions = $frozen_amount + $totalRefund + $lockAmount + $unsettledImageTransmissionFee + $voiceFee['unsettled_fee'];
 $settlement_balance = max(0.0, round($account_balance - $deductions, 2));
-$feeExemptBalance = kwx8899ExemptBalance($database, $venue_id);
-$quote = kwx8899Allocation(
-    $account_balance, $feeExemptBalance,
-    $deductions,
-    $settlement_balance, 0, $platformDeductionRate, $withdrawalFeeRate
-);
 try {
+    // 账本中金币净收益只统计其收入、实际扣减及原提现撤销的有符号流水。
+    $feeExemptBalance = kwx8899ExemptBalance($database, $venue_id);
+    $giftNetIncomeTotal = kwxGiftNetRemaining($database, (int)$venue_id);
+    $quote = kwxGiftAllocation(
+        $account_balance, $feeExemptBalance, $giftNetIncomeTotal,
+        $deductions, $settlement_balance, 0, $platformDeductionRate, $withdrawalFeeRate
+    );
     $commissionPolicy = kwxMcnCommissionPolicyForVenue($database, (int)$venue_id);
     $quote = kwxMcnCommissionQuote($quote, $settlement_balance,
         $platformDeductionRate, $withdrawalFeeRate, $commissionPolicy);
@@ -340,6 +319,11 @@ $response = [
   'account_pay' => $funds[0]['account_type'],
   'checkedNotSettledAmount' => $checkedNotSettledAmount,
   'notSettledAmount' => $notSettledAmount,
+  'gift_net_income_total' => $giftNetIncomeTotal, // 兼容旧字段：本周期剩余未提现金币收益，已包含正式账户
+  'gift_net_remaining' => $giftNetIncomeTotal,
+  'gift_available' => $quote['gift_available'],
+  'other_exempt_available' => $quote['other_exempt_available'],
+  'legacy_available' => $quote['legacy_available'],
   'account_balance' => $account_balance,     // 原始余额
   'settlement_balance' => round($settlement_balance, 2), // 扣除冻结/退款等后的结算基数
   'platform_deduction_rate' => $platformDeductionRate,

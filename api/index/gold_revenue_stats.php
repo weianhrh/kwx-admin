@@ -375,20 +375,21 @@ async function loadStats(mode = 'day') {
             return;
         }
 
-        const html = `
-            <div class="grid">
-                ${list.map(item => `
-                    <div class="card">
-                        <div class="card-date">${item.label || ''}</div>
-                        <div class="card-amount">${Number(item.total_amount || 0).toFixed(2)} 元</div>
-                        <div class="card-sub">订单数：${item.order_count || 0}</div>
-                    </div>
-                `).join('')}
-            </div>
-        `;
-
+        const grid = document.createElement('div');
+        grid.className = 'grid';
+        for (const item of list) {
+            const card = document.createElement('div');
+            card.className = 'card';
+            for (const [cls,value] of [['card-date',item.label || ''],['card-amount',Number(item.total_amount || 0).toFixed(2)+' 元'],['card-sub','订单数：'+(item.order_count || 0)]]) {
+                const line=document.createElement('div');
+                line.className=cls;
+                line.textContent=String(value);
+                card.appendChild(line);
+            }
+            grid.appendChild(card);
+        }
         contentEl.className = '';
-        contentEl.innerHTML = html;
+        contentEl.replaceChildren(grid);
 
     } catch (e) {
         contentEl.className = 'empty';

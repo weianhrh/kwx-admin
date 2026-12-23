@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script src="/kwx-defense.js?v=20261223a"></script>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>场地用户拉黑管理</title>
@@ -963,15 +963,15 @@ textarea.input {
             <div class="card-top">
               <div class="uid"><span class="tag">UID ${uid}</span></div>
             </div>
-            <div class="reason" title="${reason}">原因：${reason}</div>
+            <div class="reason" title="${window.kwxText(reason)}">原因：${window.kwxText(reason)}</div>
             ${metaHtml}
             <div class="actions">
            
             <button class="btn btn-danger"
                     data-unblock
-                    data-id="${row.id}"
-                    data-uid="${row.uid}"
-                    data-venue="${row.venue_id}">取消拉黑</button>
+                    data-id="${window.kwxText(row.id)}"
+                    data-uid="${window.kwxText(row.uid)}"
+                    data-venue="${window.kwxText(row.venue_id)}">取消拉黑</button>
 
             </div>
           </div>
@@ -1263,9 +1263,9 @@ $('#confirmAssign').addEventListener('click', async ()=>{
         panel.innerHTML = list.map(u => {
           const disabled = isDenyUid(u.uid);
           return `
-            <div class="s-item${disabled ? ' disabled' : ''}" data-uid="${u.uid}" ${disabled ? 'data-disabled="1"' : ''}>
+            <div class="s-item${disabled ? ' disabled' : ''}" data-uid="${window.kwxText(u.uid)}" ${disabled ? 'data-disabled="1"' : ''}>
               <span class="nick">${escapeHTML(u.nickname || '(无昵称)')}</span>
-              <span class="meta">UID: ${u.uid}</span>
+              <span class="meta">UID: ${window.kwxText(u.uid)}</span>
             </div>
           `;
         }).join('');

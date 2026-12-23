@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script>
   <meta charset="UTF-8" />
   <title>订单申诉处理历史</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -907,7 +907,7 @@ td,
         state.raw = (json.data || []).sort((a,b)=> new Date(b.handled_at||0) - new Date(a.handled_at||0));
         applyFilters(true);
       } catch (e) {
-        listEl.innerHTML = `<div class="error">加载失败：${e.message}</div>`;
+        listEl.textContent='加载失败：'+e.message;
       }
     }
 
@@ -987,7 +987,9 @@ td,
       return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
     }
 
-    function cardHtml(x){
+    function cardHtml(row){
+      const escape = value => String(value??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      const x=Object.fromEntries(Object.entries(row).map(([k,v])=>[k,escape(v)]));
       const st = x.status_text || (x.status==1?'已处理':x.status==2?'驳回':'其他');
       return `
         <div class="appeal">
@@ -1006,7 +1008,7 @@ td,
           </div>
           <div class="actions">
             <button class="btn link js-toggle">详情</button>
-            <button class="btn link" onclick="navigator.clipboard.writeText('${x.order_id||''}').then(()=>alert('已复制订单号'));">复制订单号</button>
+            <button class="btn link js-copy" data-order="${x.order_id}">复制订单号</button>
           </div>
           <div class="details">
             <div class="muted">申诉原因（reason）</div>
@@ -1019,6 +1021,9 @@ td,
     }
 
     function attachDetailToggles(){
+      document.querySelectorAll('.appeal .js-copy').forEach(btn=>{
+        btn.onclick=()=>navigator.clipboard.writeText(btn.dataset.order).then(()=>alert('已复制订单号'));
+      });
       document.querySelectorAll('.appeal .js-toggle').forEach(btn=>{
         btn.onclick = () => {
           const details = btn.closest('.appeal').querySelector('.details');

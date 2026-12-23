@@ -1,7 +1,14 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){refreshDeviceList()
+}],
+['click',function(event,kwArgs){openWifiModal(this)
+}],
+['click',function(event,kwArgs){modifyDevice(this)
+}],
+['click',function(event,kwArgs){modifyDeviceCfg(this)
+}]]);</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>设备管理</title>
@@ -521,7 +528,7 @@
         <!-- 设备信息将动态加载 -->
       </div>
       <div id="loading" class="loading" style="display: none;">正在加载...</div>
-      <button class="float-refresh-btn" onclick="refreshDeviceList()" title="刷新">
+      <button class="float-refresh-btn" data-kw-click="h0" title="刷新">
           <i class="fas fa-sync-alt"></i>
       </button>
     </div>
@@ -624,7 +631,7 @@ function getDeviceStatusTag(device) {
       devices.forEach(device  => {
           const statusTag = getDeviceStatusTag(device);
           const wifiButton = device.can_change_wifi
-            ? '<button class="modify-btn wifi-btn" onclick="openWifiModal(this)">设备改网</button>'
+            ? '<button class="modify-btn wifi-btn" data-kw-click="h1">设备改网</button>'
             : '';
         // 将设备对象转为 JSON 字符串，并存入 data-device 属性中
         const card = document.createElement('div');
@@ -632,23 +639,23 @@ function getDeviceStatusTag(device) {
         card.setAttribute('data-device',  JSON.stringify(device));
         card.setAttribute('data-device-cfg',  JSON.stringify(device));
         card.innerHTML = `
-  <img class="device-img" src="${device.photo_url}" alt="设备图片">
+  <img class="device-img" src="${window.kwxText(device.photo_url)}" alt="设备图片">
   <div class="device-info">
 <div class="device-name-row">
-  <span class="status-tag ${statusTag.className}">${statusTag.text}</span>
-  <span class="device-name">${device.name}</span>
+  <span class="status-tag ${statusTag.className}">${window.kwxText(statusTag.text)}</span>
+  <span class="device-name">${window.kwxText(device.name)}</span>
 </div>
-<span>序列号: ${device.serial_number}</span>
+<span>序列号: ${window.kwxText(device.serial_number)}</span>
 
-    <span>车辆状态: ${device.vehicle_status}</span>
-    <span>共享状态: ${device.sharing_status}</span>
-    <span>分享标题: ${device.share_name}</span>
-    <span>前图传: ${device.image_device_serial}</span>
-    ${device.bk_image_device_serial ? `<span>后图传: ${device.bk_image_device_serial}</span>` : ''}
+    <span>车辆状态: ${window.kwxText(device.vehicle_status)}</span>
+    <span>共享状态: ${window.kwxText(device.sharing_status)}</span>
+    <span>分享标题: ${window.kwxText(device.share_name)}</span>
+    <span>前图传: ${window.kwxText(device.image_device_serial)}</span>
+    ${device.bk_image_device_serial ? `<span>后图传: ${window.kwxText(device.bk_image_device_serial)}</span>` : ''}
   </div>
 <div class="device-actions">
-  <button class="modify-btn" onclick="modifyDevice(this)">修改信息</button>
-  <button class="modify-btn" onclick="modifyDeviceCfg(this)">修改配置</button>
+  <button class="modify-btn" data-kw-click="h2">修改信息</button>
+  <button class="modify-btn" data-kw-click="h3">修改配置</button>
   ${wifiButton}
 </div>
 `;

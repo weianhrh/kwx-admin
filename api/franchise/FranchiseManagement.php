@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__.'/../lib/kwx_guard.php';
+if(($_SERVER['REQUEST_METHOD']??'')==='POST' && in_array(($_POST['action']??''),["adduser", "updateuser", "update_user_venues"],true)) kwxGuardStep($_COOKIE['session_token']??'');
+
 session_start();
 header('Content-Type: application/json; charset=utf-8');
 
@@ -227,6 +230,7 @@ try {
         }
 
         $newId = (int)$conn->insert_id;
+        error_log(sprintf('[kwx-admin] created id=%d by=%d peer=%s', $newId, $user['id'], $_SERVER['REMOTE_ADDR']));
         $stmt->close();
         franchise_sync_user_venues($database, $newId, $venueIds, (int)$venue_id);
 
@@ -253,13 +257,13 @@ try {
         $conn = $database->getConnection();
         $venue_name = franchise_venue_name($conn, $venue_id);
 
-        $fields = "username = ?, role_id = ?, venue_id = ?, venue_name = ?, uid = ?, updated_at = NOW()";
-        $types  = "sisss";
-        $params = [$username, $roleInt, $venue_id, $venue_name, $uid];
+        $fields = "session_token = IF(role_id <> ?, NULL, session_token), username = ?, role_id = ?, venue_id = ?, venue_name = ?, uid = ?, updated_at = NOW()";
+        $types  = "isisss";
+        $params = [$roleInt, $username, $roleInt, $venue_id, $venue_name, $uid];
 
         if ($password !== '') {
             $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
-            $fields = "password = ?, " . $fields;
+            $fields = "password = ?, session_token = NULL, " . $fields;
             $types  = "s" . $types;
             array_unshift($params, $hashedPassword);
         }
@@ -304,7 +308,7 @@ try {
             ? 'WHERE NOT EXISTS (SELECT 1 FROM mcn_organizations mo WHERE mo.admin_user_id = admin_users.id)'
             : '';
         $query = "SELECT
-            id, username, role_id, venue_name, venue_id, uid, created_at, updated_at, session_token
+            id, username, role_id, venue_name, venue_id, uid, created_at, updated_at
         FROM admin_users
         {$scope}
         ORDER BY id DESC";

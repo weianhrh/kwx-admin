@@ -3,6 +3,9 @@ require_once '../Database.php';
 
 // 创建数据库连接
 $database = new Database();
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
+$kwxFilter=kwxSitePredicate($database,$kwxActor,'o.reservation_id');
 
 // 从会话中获取 session_token
 $session_token = $_COOKIE['session_token'] ?? null;
@@ -46,7 +49,7 @@ $sum_sql = "SELECT SUM(ro.payer_total) as total_sum
             INNER JOIN `orders` AS o ON ro.reservation_id = o.order_id
             WHERE ro.status = '支付成功'";
 
-$where_conditions = [];
+$where_conditions = [$kwxFilter];
 $types = "";
 $params = [];
 

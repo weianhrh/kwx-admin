@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){submitForm('get')
+}],
+['click',function(event,kwArgs){submitForm('upgrade')
+}]]);</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>摄像头版本管理</title>
@@ -386,8 +389,8 @@ pre {
     <div class="card">
       <div class="card-title-container">
         <h2 class="card-title">摄像头版本管理</h2>
-        <button type="button" class="action-button" onclick="submitForm('get')">获取版本</button>
-        <button type="button" class="action-button" onclick="submitForm('upgrade')">升级版本</button>
+        <button type="button" class="action-button" data-kw-click="h0">获取版本</button>
+        <button type="button" class="action-button" data-kw-click="h1">升级版本</button>
       </div>
       <form id="cameraForm">
         <div class="form-group">
@@ -447,9 +450,9 @@ pre {
                     <div><strong>🧩 当前版本：</strong>${curver}</div>
                     <div><strong>📦 新版本：</strong>${newver}</div>
                     <div><strong>💾 下载状态：</strong>${down}</div>
-                    <div><strong>🧬 RandId：</strong>${item.data?.RandId || '-'}</div>
+                    <div><strong>🧬 RandId：</strong>${window.kwxText(item.data?.RandId || '-')}</div>
                   ` : `
-                    <div><strong>❗ 错误原因：</strong>${reason}</div>
+                    <div><strong>❗ 错误原因：</strong>${window.kwxText(reason)}</div>
                   `}
                 </div>
               `;
@@ -462,11 +465,11 @@ pre {
         
               return `
                 <div class="camera-card">
-                  <div><strong>📷 DevId：</strong>${item.DevId}</div>
+                  <div><strong>📷 DevId：</strong>${window.kwxText(item.DevId)}</div>
                   <div><strong>📶 状态：</strong>${statusHtml}</div>
-                  <div><strong>🔢 版本号：</strong>${item.Ver || '-'}</div>
-                  <div><strong>🌐 控制服务器：</strong>${item.CtlServer || '-'}</div>
-                  <div><strong>🧬 RandId：</strong>${item.RandId || '-'}</div>
+                  <div><strong>🔢 版本号：</strong>${window.kwxText(item.Ver || '-')}</div>
+                  <div><strong>🌐 控制服务器：</strong>${window.kwxText(item.CtlServer || '-')}</div>
+                  <div><strong>🧬 RandId：</strong>${window.kwxText(item.RandId || '-')}</div>
                 </div>
               `;
             }

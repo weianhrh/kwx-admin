@@ -89,7 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['image'])) {
         mkdir($upload_dir, 0755, true);
     }
 
-    $ext = pathinfo($file['name'], PATHINFO_EXTENSION);
+    $ext = ['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'][$mime];
     $filename = 'venue_' . $venue_id . '_' . date('YmdHis') . '.' . $ext;
     $target_path = $upload_dir . $filename;
     $public_path = 'pending_images/' . $filename;

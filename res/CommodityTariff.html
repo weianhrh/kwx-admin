@@ -1,7 +1,24 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){openAddModal()
+}],
+['click',function(event,kwArgs){closeAddModal()
+}],
+['click',function(event,kwArgs){closeAddModal()
+}],
+['click',function(event,kwArgs){addProduct()
+}],
+['click',function(event,kwArgs){closeEditModal()
+}],
+['click',function(event,kwArgs){closeEditModal()
+}],
+['click',function(event,kwArgs){saveProduct()
+}],
+['click',function(event,kwArgs){editProduct(kwArgs[0])
+}],
+['click',function(event,kwArgs){deleteProduct(kwArgs[0])
+}]]);</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>资费商品</title>
@@ -460,7 +477,7 @@ textarea {
     <div class="card">
       <div class="card-title">
         <h2>资费商品</h2>
-        <button class="add-btn" onclick="openAddModal()">添加商品</button>
+        <button class="add-btn" data-kw-click="h0">添加商品</button>
       </div>
 
       <div class="product-header">
@@ -481,7 +498,7 @@ textarea {
     <div class="modal-content">
       <div class="modal-title-row">
         <h2>添加商品</h2>
-        <button class="close" onclick="closeAddModal()" type="button">×</button>
+        <button class="close" data-kw-click="h1" type="button">×</button>
       </div>
 
       <div class="form-group">
@@ -505,8 +522,8 @@ textarea {
       </div>
 
       <div class="modal-actions">
-        <button class="cancel-btn" onclick="closeAddModal()" type="button">取消</button>
-        <button class="add-btn" onclick="addProduct()" type="button">添加</button>
+        <button class="cancel-btn" data-kw-click="h2" type="button">取消</button>
+        <button class="add-btn" data-kw-click="h3" type="button">添加</button>
       </div>
     </div>
   </div>
@@ -516,7 +533,7 @@ textarea {
     <div class="modal-content">
       <div class="modal-title-row">
         <h2>编辑商品</h2>
-        <button class="close" onclick="closeEditModal()" type="button">×</button>
+        <button class="close" data-kw-click="h4" type="button">×</button>
       </div>
 
       <input type="hidden" id="edit-product-id" />
@@ -542,8 +559,8 @@ textarea {
       </div>
 
       <div class="modal-actions">
-        <button class="cancel-btn" onclick="closeEditModal()" type="button">取消</button>
-        <button class="save-btn" onclick="saveProduct()" type="button">保存</button>
+        <button class="cancel-btn" data-kw-click="h5" type="button">取消</button>
+        <button class="save-btn" data-kw-click="h6" type="button">保存</button>
       </div>
     </div>
   </div>
@@ -593,8 +610,8 @@ textarea {
                 <div class="cell"><span class="mobile-label">价值</span>${formatNumber(product.value)}</div>
                 <div class="cell"><span class="mobile-label">额外价值</span>${formatNumber(product.extra_value)}</div>
                 <div class="cell action-cell">
-                  <button class="edit-btn" type="button" onclick="editProduct('${escapeHtml(product.id)}')">编辑</button>
-                  <button class="delete-btn" type="button" onclick="deleteProduct('${escapeHtml(product.id)}')">删除</button>
+                  <button class="edit-btn" type="button" data-kw-click="h7:${window.kwxPack([escapeHtml(product.id)])}">编辑</button>
+                  <button class="delete-btn" type="button" data-kw-click="h8:${window.kwxPack([escapeHtml(product.id)])}">删除</button>
                 </div>
               `;
               productList.appendChild(item);

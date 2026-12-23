@@ -1,6 +1,13 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){location.href='PaymentDisbursement_optimized.html'
+}],
+['click',function(event,kwArgs){reload()
+}],
+['click',function(event,kwArgs){changePage(-1)
+}],
+['click',function(event,kwArgs){changePage(1)
+}]]);</script>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1.0" />
 <title>场地流水变动记录</title>
@@ -196,7 +203,7 @@ select {
 
 .summary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -233,6 +240,15 @@ select {
 }
 
 .kpi:first-child .value {
+  color: var(--kx-success);
+}
+
+.kpi.gift-net {
+  border-color: rgba(22, 138, 97, .20);
+  background: linear-gradient(135deg, #fff, var(--kx-success-soft));
+}
+
+.kpi.gift-net .value {
   color: var(--kx-success);
 }
 
@@ -379,6 +395,10 @@ tbody tr:hover td {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .search-btn {
     grid-column: 1 / -1;
   }
@@ -448,21 +468,22 @@ tbody tr:hover td {
   <div class="card">
     <div class="header">
       <div class="title">场地流水变动记录</div>
-      <button class="back-btn" type="button" onclick="location.href='PaymentDisbursement_optimized.html'">返回提现申请</button>
+      <button class="back-btn" type="button" data-kw-click="h0">返回提现申请</button>
     </div>
     <div class="filters">
-      <div class="field"><label for="changeType">变动类型</label><select id="changeType"><option value="">全部</option><option value="revenue">收益入账</option><option value="withdrawal">提现出账</option></select></div>
+      <div class="field"><label for="changeType">变动类型</label><select id="changeType"><option value="">全部</option><option value="revenue">收益入账</option><option value="gift_net_income">金币礼物净收益</option><option value="withdrawal">提现出账</option></select></div>
       <div class="field"><label for="dataStatus">数据状态</label><select id="dataStatus"><option value="">全部数据</option><option value="abnormal">异常数据</option></select></div>
       <div class="field"><label for="startDate">开始日期</label><input id="startDate" type="date" /></div>
       <div class="field"><label for="endDate">结束日期</label><input id="endDate" type="date" /></div>
       <div class="field"><label for="pageSize">每页条数</label><select id="pageSize"><option value="20">20</option><option value="50">50</option><option value="100">100</option></select></div>
-      <button class="search-btn" type="button" onclick="reload()">查询</button>
+      <button class="search-btn" type="button" data-kw-click="h1">查询</button>
     </div>
     <div id="error" class="error"></div>
   </div>
   <div class="card">
     <div class="summary">
       <div class="kpi"><div class="label">收益入账合计</div><div id="revenueTotal" class="value">--</div></div>
+      <div class="kpi gift-net"><div class="label" title="该金额已包含在收益入账合计中，不重复累计">其中：金币礼物净收益</div><div id="giftNetTotal" class="value">--</div></div>
       <div class="kpi"><div class="label">流水记录数</div><div id="recordTotal" class="value">--</div></div>
       <div class="kpi problem"><div class="label">异常数据数</div><div id="abnormalTotal" class="value">--</div></div>
     </div>
@@ -474,19 +495,21 @@ tbody tr:hover td {
         <tbody id="tbody"><tr><td colspan="10" class="loading">加载中...</td></tr></tbody>
       </table>
     </div>
-    <div class="pager"><button id="prevBtn" type="button" onclick="changePage(-1)">上一页</button><span id="pageInfo" class="page-info">--</span><button id="nextBtn" type="button" onclick="changePage(1)">下一页</button></div>
+    <div class="pager"><button id="prevBtn" type="button" data-kw-click="h2">上一页</button><span id="pageInfo" class="page-info">--</span><button id="nextBtn" type="button" data-kw-click="h3">下一页</button></div>
   </div>
 </div>
 <script>
 const API_URL='/api/pay/GetVenueFundChanges.php';
 const PROBLEM_SOURCE='存在问题订单';
+const GIFT_NET_SOURCE='GiftNetIncome';
 let currentPage=1,total=0;
-const els={changeType:document.getElementById('changeType'),dataStatus:document.getElementById('dataStatus'),startDate:document.getElementById('startDate'),endDate:document.getElementById('endDate'),pageSize:document.getElementById('pageSize'),error:document.getElementById('error'),tbody:document.getElementById('tbody'),revenueTotal:document.getElementById('revenueTotal'),recordTotal:document.getElementById('recordTotal'),abnormalTotal:document.getElementById('abnormalTotal'),pageInfo:document.getElementById('pageInfo'),prevBtn:document.getElementById('prevBtn'),nextBtn:document.getElementById('nextBtn')};
+const els={changeType:document.getElementById('changeType'),dataStatus:document.getElementById('dataStatus'),startDate:document.getElementById('startDate'),endDate:document.getElementById('endDate'),pageSize:document.getElementById('pageSize'),error:document.getElementById('error'),tbody:document.getElementById('tbody'),revenueTotal:document.getElementById('revenueTotal'),giftNetTotal:document.getElementById('giftNetTotal'),recordTotal:document.getElementById('recordTotal'),abnormalTotal:document.getElementById('abnormalTotal'),pageInfo:document.getElementById('pageInfo'),prevBtn:document.getElementById('prevBtn'),nextBtn:document.getElementById('nextBtn')};
 function money(v){return Number(v||0).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function text(v){return String(v??'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]))}
-function typeName(t){return t==='withdrawal'?'提现出账':'收益入账'}
+function isGiftNetIncome(row){return row.change_type==='revenue'&&row.source_type===GIFT_NET_SOURCE}
+function typeName(row){return isGiftNetIncome(row)?'金币礼物净收益':(row.change_type==='withdrawal'?'提现出账':'收益入账')}
 function isProblem(row){return row.source_type===PROBLEM_SOURCE}
-function sourceText(row){const parts=[];if(row.source_type)parts.push(row.source_type);if(row.source_id)parts.push(`#${row.source_id}`);return parts.length?parts.join(' '):'--'}
+function sourceText(row){const parts=[];if(isGiftNetIncome(row))parts.push('金币礼物订单');else if(row.source_type)parts.push(row.source_type);if(row.source_id)parts.push(`#${row.source_id}`);return parts.length?parts.join(' '):'--'}
 function sourceHtml(row){return isProblem(row)?`<span class="problem-badge">${text(row.source_type)}</span>`:text(sourceText(row))}
 function params(){const q=new URLSearchParams();q.set('page',currentPage);q.set('page_size',els.pageSize.value);if(els.changeType.value)q.set('change_type',els.changeType.value);if(els.dataStatus.value==='abnormal')q.set('abnormal','1');if(els.startDate.value)q.set('start_date',els.startDate.value);if(els.endDate.value)q.set('end_date',els.endDate.value);return q.toString()}
 async function loadData(){els.error.textContent='';els.tbody.innerHTML='<tr><td colspan="10" class="loading">加载中...</td></tr>';try{const res=await fetch(`${API_URL}?${params()}`,{credentials:'include'});const json=await res.json();if(json.code!==0)throw new Error(json.msg||'查询失败');render(json.data||{})}catch(err){els.error.textContent=err.message||'网络异常，请稍后重试';els.tbody.innerHTML='<tr><td colspan="10" class="empty">暂无数据</td></tr>';renderPager(0,1,Number(els.pageSize.value))}}
@@ -496,6 +519,7 @@ function render(data){
   const summary=data.summary||{};
   total=Number(data.total||0);
   els.revenueTotal.textContent=`${money(summary.revenue_total)} 元`;
+  els.giftNetTotal.textContent=`${money(summary.gift_net_income_total)} 元`;
   els.recordTotal.textContent=total.toLocaleString('zh-CN');
   els.abnormalTotal.textContent=Number(summary.abnormal_total||0).toLocaleString('zh-CN');
   if(!rows.length){
@@ -505,7 +529,7 @@ function render(data){
       const amountClass=row.change_type==='withdrawal'?'amount-withdrawal':'amount-revenue';
       const amountPrefix=row.change_type==='withdrawal'?'-':'+';
       const rowClass=isProblem(row)?' class="problem-row"':'';
-      return `<tr${rowClass}><td>${text(row.id)}</td><td>${typeName(row.change_type)}</td><td class="${amountClass}">${amountPrefix} ${money(row.change_amount)} 元</td><td>${money(row.balance_after_change)} 元</td><td>${text(row.change_date)}</td><td>${text(row.revenue_date||'--')}</td><td>${text(row.change_reason||'--')}</td><td>${sourceHtml(row)}</td><td>${text(row.operator_id||'--')}</td><td>${text(row.remarks||'--')}</td></tr>`;
+      return `<tr${rowClass}><td>${text(row.id)}</td><td>${typeName(row)}</td><td class="${amountClass}">${amountPrefix} ${money(row.change_amount)} 元</td><td>${money(row.balance_after_change)} 元</td><td>${text(row.change_date)}</td><td>${text(row.revenue_date||'--')}</td><td>${text(row.change_reason||'--')}</td><td>${sourceHtml(row)}</td><td>${text(row.operator_id||'--')}</td><td>${text(row.remarks||'--')}</td></tr>`;
     }).join('');
   }
   renderPager(total,Number(data.page||currentPage),Number(data.page_size||els.pageSize.value));

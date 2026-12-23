@@ -1,6 +1,31 @@
 <?php
-require_once '../Database.php';
+require_once __DIR__ . '/../auth/_common.php';
+
+
+header('Content-Type: text/html; charset=utf-8');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('X-Content-Type-Options: nosniff');
+
+$token = $_COOKIE[AUTH_COOKIE] ?? '';
+if (!is_string($token) || $token === '' || strlen($token) > 255) {
+    http_response_code(401);
+    exit('请先登录后台');
+}
+
 $database = new Database();
+if (auth_has_column($database, 'admin_users', 'session_expires')) {
+    $users = $database->query('SELECT role_id FROM admin_users WHERE session_token = ? AND BINARY session_token = BINARY ? AND session_expires > NOW() LIMIT 1', [$token, $token]);
+} else {
+    $users = $database->query('SELECT role_id FROM admin_users WHERE session_token = ? AND BINARY session_token = BINARY ? LIMIT 1', [$token, $token]);
+}
+$roleId = (int)($users[0]['role_id'] ?? 0);
+if (!in_array($roleId, [1, 2], true)) {
+    $database->close();
+    http_response_code($roleId === 0 ? 401 : 403);
+    exit('无权查看平台用户统计');
+}
+
+
 
 // -------------------- 参数 --------------------
 $period = $_GET['period'] ?? 'day';    // day | week | month

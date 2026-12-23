@@ -1,6 +1,30 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['error',function(event,kwArgs){this.onerror=null;
+this.removeAttribute('data-kw-error');
+const fallback=new URL('default-avatar.png',document.baseURI).href;
+if(this.src!==fallback)this.src=fallback;
+}],
+['click',function(event,kwArgs){toggleUserStreamer(kwArgs[0], 0, this)
+}],
+['click',function(event,kwArgs){saveStreamerVenue(kwArgs[0], this)
+}],
+['click',function(event,kwArgs){toggleUserStreamer(kwArgs[0], 1, this)
+}],
+['click',function(event,kwArgs){changeNicknameByAdmin(kwArgs[0], kwArgs[1])
+}],
+['click',function(event,kwArgs){rechargeUser(kwArgs[0])
+}],
+['click',function(event,kwArgs){rechargeGoldUser(this.dataset.goldRechargeUid, this)
+}],
+['click',function(event,kwArgs){goRechargeQuery(kwArgs[0])
+}],
+['click',function(event,kwArgs){goDriveRecord(kwArgs[0])
+}],
+['click',function(event,kwArgs){resetUserPassword(kwArgs[0], this)
+}],
+['click',function(event,kwArgs){toggleUserDeleted(kwArgs[0], kwArgs[1])
+}]]);</script><script src="/kwx-defense.js?v=20261223a"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>用户管理</title>
@@ -1861,11 +1885,11 @@ async function loadTableData(params = {}) {
 
             const invitation = item.invitation_code || '未设置';
 
-            const safeUsername = (item.username || '').replace(/'/g, "\\'");
+            const safeUsername = String(item.username || '');
 
             const userHTML = `
               <div class="user-card">
-                <img class="user-img" src="${item.avatar}" onerror="this.src='default-avatar.png'">
+                <img class="user-img" src="${window.kwxText(String(item.avatar || '').trim() || 'default-avatar.png')}" data-kw-error="h0">
 
                 <div class="user-info">
                     <span class="user-name">
@@ -1874,52 +1898,52 @@ async function loadTableData(params = {}) {
                             ? '<span class="badge-streamer">主播</span>'
                             : (canManageStreamer && Number(item.is_streamer) === 2 ? '<span class="badge-streamer">管理员</span>' : '')
                         }
-                      ${item.username || '-'}
+                      ${window.kwxText(item.username || '-')}
                       ${isDeleted ? '<span class="badge-deleted">已注销</span>' : ''}
                       ${phoneStatus?.current_blocked ? '<span class="badge-deleted">手机号已拉黑</span>' : ''}
                     </span>
-                  <span>ID: ${item.id}</span>
-                  <span>手机号: ${item.phone || '未设置'}</span>
+                  <span>ID: ${window.kwxText(item.id)}</span>
+                  <span>手机号: ${window.kwxText(item.phone || '未设置')}</span>
                   <span>邀请码: ${invitation}</span>
                   ${canManageStreamer && [1, 2].includes(Number(item.is_streamer)) ? `<span>所属场地: ${escapeStreamerText(getVenueName(item.streamer_venue))}</span>` : ''}
                   <span>注册方式: ${registerWay}</span>
-                  <span>用户余额: ¥${item.wallet || '0.00'}</span>
+                  <span>用户余额: ¥${window.kwxText(item.wallet || '0.00')}</span>
                   ${canManageStreamer ? `<a class="user-gold-balance" href="/res/Comsumquery_v2.html?user_id=${encodeURIComponent(String(item.id))}&amp;mode=gold" title="查看金币变动记录（余额：${escapeStreamerText(formatUserGoldBalance(item.gold_balance))}）">金币余额: ${escapeStreamerText(formatUserGoldBalance(item.gold_balance))}</a>` : ''}
-                  <span>加入时间: ${item.jointime || '-'}</span>
+                  <span>加入时间: ${window.kwxText(item.jointime || '-')}</span>
                 </div>
 
 <div class="user-actions">
 
   ${canManageStreamer && Number(item.is_streamer) === 1 ? `
-    <button class="action-btn btn-streamer" onclick="toggleUserStreamer(${item.id}, 0, this)">
+    <button class="action-btn btn-streamer" data-kw-click="h1:${window.kwxPack([item.id])}">
       <i class="fas fa-user-minus"></i> 取消主播
     </button>
   ` : ''}
   ${canManageStreamer && [1, 2].includes(Number(item.is_streamer)) ? `
-    <select class="streamer-select" id="streamer_venue_${item.id}" aria-label="所属场地" ${venueList.length ? '' : 'disabled'}>
+    <select class="streamer-select" id="streamer_venue_${window.kwxText(item.id)}" aria-label="所属场地" ${venueList.length ? '' : 'disabled'}>
       ${buildVenueOptions(item.streamer_venue)}
     </select>
-    <button class="action-btn btn-assign" onclick="saveStreamerVenue(${item.id}, this)" ${venueList.length ? '' : 'disabled'}>
+    <button class="action-btn btn-assign" data-kw-click="h2:${window.kwxPack([item.id])}" ${venueList.length ? '' : 'disabled'}>
       <i class="fas fa-map-marker-alt"></i> 分配场地
     </button>
   ` : `
     <div class="action-row">
       ${canManageStreamer && Number(item.is_streamer) === 0 ? `
-        <button class="action-btn btn-streamer" onclick="toggleUserStreamer(${item.id}, 1, this)">
+        <button class="action-btn btn-streamer" data-kw-click="h3:${window.kwxPack([item.id])}">
           <i class="fas fa-user-plus"></i> 设置主播
         </button>
       ` : ''}
-      <button class="action-btn btn-nickname" onclick="changeNicknameByAdmin(${item.id}, '${safeUsername}')">
+      <button class="action-btn btn-nickname" data-kw-click="h4:${window.kwxPack([item.id,safeUsername])}">
         <i class="fas fa-user-edit"></i> 改昵称
       </button>
     </div>
   `}
 
 <div class="action-row">
-  <button class="action-btn btn-recharge" onclick="rechargeUser(${item.id})">
+  <button class="action-btn btn-recharge" data-kw-click="h5:${window.kwxPack([item.id])}">
     <i class="fas fa-battery-half"></i> 电池充值
   </button>
-  ${canManageStreamer ? `<button type="button" class="action-btn btn-gold-recharge" data-gold-recharge-uid="${escapeStreamerText(item.id)}" onclick="rechargeGoldUser(this.dataset.goldRechargeUid, this)" ${goldRechargeBusy.has(String(item.id)) ? 'disabled' : ''}>
+  ${canManageStreamer ? `<button type="button" class="action-btn btn-gold-recharge" data-gold-recharge-uid="${escapeStreamerText(item.id)}" data-kw-click="h6" ${goldRechargeBusy.has(String(item.id)) ? 'disabled' : ''}>
     <i class="fas fa-coins" aria-hidden="true"></i> 金币充值
   </button>` : ''}
 </div>
@@ -1928,28 +1952,28 @@ async function loadTableData(params = {}) {
   ${
     Number(item.is_streamer) > 0
       ? `
-      <button class="action-btn btn-consume" onclick="goRechargeQuery(${item.id})">
+      <button class="action-btn btn-consume" data-kw-click="h7:${window.kwxPack([item.id])}">
         <i class="fas fa-file-invoice-dollar"></i> 充值查询
       </button>
       `
       : `
-      <button class="action-btn btn-consume" onclick="goDriveRecord(${item.id})">
+      <button class="action-btn btn-consume" data-kw-click="h8:${window.kwxPack([item.id])}">
         <i class="fas fa-route"></i> 驾驶记录
       </button>
       `
   }
 
-  ${canResetUserPassword && Number(item.can_reset_password) === 1 ? `<button class="action-btn btn-delete" onclick="resetUserPassword(${item.id}, this)">
+  ${canResetUserPassword && Number(item.can_reset_password) === 1 ? `<button class="action-btn btn-delete" data-kw-click="h9:${window.kwxPack([item.id])}">
     <i class="fas fa-key"></i> 恢复默认密码
   </button>` : ''}
 
   <button class="action-btn ${isDeleted ? 'btn-undelete' : 'btn-delete'}"
-          onclick="toggleUserDeleted(${item.id}, ${isDeleted})">
+          data-kw-click="h10:${window.kwxPack([item.id,isDeleted])}">
     <i class="fas ${isDeleted ? 'fa-user-check' : 'fa-user-slash'}"></i>
     ${isDeleted ? '取消注销' : '注销'}
   </button>
   ${canBlockUsers && isBlockUid(item.id) ? `
-    <button class="action-btn btn-blacklist${allVenuesBlocked ? ' btn-blacklist-complete' : ''}" type="button" data-block-uid="${item.id}">
+    <button class="action-btn btn-blacklist${allVenuesBlocked ? ' btn-blacklist-complete' : ''}" type="button" data-block-uid="${window.kwxText(item.id)}">
       <i class="fas fa-ban" aria-hidden="true"></i> <span class="block-button-label">${allVenuesBlocked ? fullBlockLabel : '拉黑'}</span>
     </button>
   ` : ''}

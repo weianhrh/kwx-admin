@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>设备信息管理</title>
@@ -1761,11 +1761,11 @@ voltage_reset: '电压回传地址恢复默认指令已发送'
         return `${esc(x.rtc_user_id)} → ${esc(x.device_id)}`;
       }).join('<br>');
 
-      let html = `已识别 <b>${items.length}</b> 条`;
+      let html = `已识别 <b>${window.kwxText(items.length)}</b> 条`;
       if (sample) html += `<br>${sample}`;
       if (items.length > 6) html += `<br>……`;
       if (errors.length) {
-        html += `<br><br><span style="color:#ef4444">错误 ${errors.length} 条：</span><br>${errors.slice(0, 5).map(esc).join('<br>')}`;
+        html += `<br><br><span style="color:#ef4444">错误 ${window.kwxText(errors.length)} 条：</span><br>${errors.slice(0, 5).map(esc).join('<br>')}`;
       }
 
       batchPreview.innerHTML = html;

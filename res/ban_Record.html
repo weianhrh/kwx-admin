@@ -1,7 +1,18 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){switchRange('week')
+}],
+['click',function(event,kwArgs){switchRange('month')
+}],
+['click',function(event,kwArgs){filterByDate()
+}],
+['click',function(event,kwArgs){toggleStatsCard()
+}],
+['click',function(event,kwArgs){showModal(this.dataset.url)
+}],
+['click',function(event,kwArgs){showModal(this.src)
+}]]);</script><script src="/kwx-defense.js?v=20261223a"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>酷玩星违规记录</title>
@@ -995,8 +1006,8 @@
                 <div class="filters-row date-row">
                     <div id="Date-control" class="date-filter filter-item filter-date">
                         <div class="range-tabs">
-                            <button type="button" class="range-tab active" data-range="week" onclick="switchRange('week')">近一周</button>
-                            <button type="button" class="range-tab" data-range="month" onclick="switchRange('month')">近一个月</button>
+                            <button type="button" class="range-tab active" data-range="week" data-kw-click="h0">近一周</button>
+                            <button type="button" class="range-tab" data-range="month" data-kw-click="h1">近一个月</button>
                         </div>
 
                         <div class="date-field">
@@ -1009,7 +1020,7 @@
                             <input type="datetime-local" id="endDate" class="date-input">
                         </div>
 
-                        <button type="button" class="date-search-btn" onclick="filterByDate()">筛选</button>
+                        <button type="button" class="date-search-btn" data-kw-click="h2">筛选</button>
                     </div>
 
                     <div class="record-count">
@@ -1032,7 +1043,7 @@
                                 </select>
                             </div>
 
-                            <button type="button" class="stats-toggle-btn" id="stats-toggle-btn" onclick="toggleStatsCard()">
+                            <button type="button" class="stats-toggle-btn" id="stats-toggle-btn" data-kw-click="h3">
                                 展开
                             </button>
                         </div>
@@ -1326,7 +1337,7 @@ function fetchVenueOwnerRecords() {
             .then(res => res.json())
             .then(res => {
                 if (res.code !== 0) {
-                    document.getElementById('record-list').innerHTML = `<p style="color:red;">${res.msg || '查询失败'}</p>`;
+                    document.getElementById('record-list').innerHTML = `<p style="color:red;">${window.kwxText(res.msg || '查询失败')}</p>`;
                     return;
                 }
 
@@ -1671,7 +1682,7 @@ function renderRecords() {
                             ></video>
 
                             <div style="display:flex; gap:10px; align-items:center; font-size:13px;">
-                                <a href="javascript:void(0)" data-url="${safeUrl}" onclick="showModal(this.dataset.url)" style="color:#5b8cff;">放大观看${num}</a>
+                                <a href="javascript:void(0)" data-url="${safeUrl}" data-kw-click="h4" style="color:#5b8cff;">放大观看${num}</a>
                                 <a href="${safeUrl}" target="_blank" style="color:#7f8fa4;">新窗口打开</a>
                             </div>
                         </div>
@@ -1684,7 +1695,7 @@ function renderRecords() {
                         alt="违规截图"
                         title="点击查看截图${num}"
                         style="width:120px; height:90px; object-fit:cover; border-radius:6px; cursor:pointer; margin-top:6px; border:1px solid #e5e7eb; background:#f8fafc;"
-                        onclick="showModal(this.src)"
+                        data-kw-click="h5"
                     >
                 `;
             }).join('');
@@ -1733,7 +1744,7 @@ function renderRecords() {
 
         const typeTag = `
             <span style="display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; background:${typeMeta.bg}; color:${typeMeta.color}; margin-left:8px; border:1px solid rgba(217,225,236,.64);">
-                ${typeMeta.label}
+                ${window.kwxText(typeMeta.label)}
             </span>
         `;
 

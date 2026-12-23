@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){toggleItem(kwArgs[0], kwArgs[1])
+}],
+['click',function(event,kwArgs){editItem(kwArgs[0])
+}],
+['click',function(event,kwArgs){deleteItem(kwArgs[0], kwArgs[1])
+}]]);</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>金币套餐管理</title>
@@ -998,7 +1003,7 @@ function parseXFromProductId(value) {
               </td>
 
               <td data-label="状态">
-                <span class="tag ${isActive ? 'tag-on' : 'tag-off'}" onclick="toggleItem(${id}, ${nextStatus})">
+                <span class="tag ${isActive ? 'tag-on' : 'tag-off'}" data-kw-click="h0:${window.kwxPack([id,nextStatus])}">
                   ${isActive ? '启用中' : '已停用'}
                 </span>
               </td>
@@ -1012,8 +1017,8 @@ function parseXFromProductId(value) {
 
               <td data-label="操作">
                 <div class="actions">
-                  <button class="btn btn-primary" type="button" onclick="editItem(${id})">编辑</button>
-                  <button class="btn btn-red" type="button" onclick='deleteItem(${id}, ${JSON.stringify(String(row.product_name || ""))})'>删除</button>
+                  <button class="btn btn-primary" type="button" data-kw-click="h1:${window.kwxPack([id])}">编辑</button>
+                  <button class="btn btn-red" type="button" data-kw-click='h2:${window.kwxPack([id,String(row.product_name || "")])}'>删除</button>
                 </div>
               </td>
             </tr>

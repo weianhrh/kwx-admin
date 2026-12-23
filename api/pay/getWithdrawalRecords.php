@@ -18,7 +18,7 @@ if (!$session_token) {
 $user = $database->getUserBySessionToken($session_token);
 
 // 检查用户是否存在和权限获取
-if (!$user || !$user['role_id']) {
+if (!$user || !in_array((int)$user['role_id'],[1,2,3],true)) {
     echo json_encode(['code' => 1001, 'msg' => '用户未登录或无权访问', 'data' => []]);
     exit;
 }

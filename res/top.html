@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>场地业绩排行榜</title>
@@ -879,7 +879,7 @@ function loadRankingData(dateKey) {
       // 生成下拉
       const opts = ['<option value="all">全部场地</option>'];
       for (const it of list) {
-        opts.push(`<option value="${it.id}">${it.id}-${escapeHTML(it.name)}</option>`);
+        opts.push(`<option value="${window.kwxText(it.id)}">${window.kwxText(it.id)}-${escapeHTML(it.name)}</option>`);
       }
       sel.innerHTML = opts.join('');
 
@@ -1016,9 +1016,9 @@ function loadRankingData(dateKey) {
         card.innerHTML = `
           <div class="rank">${index + 1}</div>
           <div class="venue-info">
-            <span><strong>${venue.venue_id}-${escapeHTML(venue.venue_name)}</strong></span>
-            <span>订单数: ${venue.orderCount}</span>
-            <span>预约人数: ${venue.reservationCount}</span>
+            <span><strong>${window.kwxText(venue.venue_id)}-${escapeHTML(venue.venue_name)}</strong></span>
+            <span>订单数: ${window.kwxText(venue.orderCount)}</span>
+            <span>预约人数: ${window.kwxText(venue.reservationCount)}</span>
             <span class="${driveClass}">驾驶收入: ${driveIncome.toFixed(2)} 元</span>
             <span class="${giftClass}">礼物收入: ${giftIncome.toFixed(2)} 元</span>
             <span class="${totalClass}">业绩收入: ${totalIncome.toFixed(2)} 元</span>

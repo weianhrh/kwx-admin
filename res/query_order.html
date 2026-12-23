@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){searchOrders()
+}]]);</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>订单查询统计</title>
@@ -641,7 +642,7 @@ select.form-input,
             </div>
             <div class="form-item">
                 <label class="form-label">&nbsp;</label>
-                <button onclick="searchOrders()" class="form-button">查询</button>
+                <button data-kw-click="h0" class="form-button">查询</button>
             </div>
         </div>
 
@@ -758,27 +759,27 @@ select.form-input,
                 card.innerHTML = `
                     <div class="order-item">
                         <span class="item-label">预约ID</span>
-                        <span class="item-value">${order.reservation_id}</span>
+                        <span class="item-value">${window.kwxText(order.reservation_id)}</span>
                     </div>
                     <div class="order-item">
                         <span class="item-label">用户ID</span>
-                        <span class="item-value">${order.uid}</span>
+                        <span class="item-value">${window.kwxText(order.uid)}</span>
                     </div>
                     <div class="order-item">
                         <span class="item-label">订单编号</span>
-                        <span class="item-value">${order.order_number}</span>
+                        <span class="item-value">${window.kwxText(order.order_number)}</span>
                     </div>
                     <div class="order-item">
                         <span class="item-label">商品名称</span>
-                        <span class="item-value">${order.product_name}</span>
+                        <span class="item-value">${window.kwxText(order.product_name)}</span>
                     </div>
                     <div class="order-item">
                         <span class="item-label">创建时间</span>
-                        <span class="item-value">${order.created_at}</span>
+                        <span class="item-value">${window.kwxText(order.created_at)}</span>
                     </div>
                     <div class="order-item">
                         <span class="item-label">支付金额</span>
-                        <span class="item-value">￥${order.total_payment}</span>
+                        <span class="item-value">￥${window.kwxText(order.total_payment)}</span>
                     </div>`;
                 
                 container.appendChild(card);

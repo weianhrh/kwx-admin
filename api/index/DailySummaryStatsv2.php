@@ -30,6 +30,9 @@ $today = date('Y-m-d');
 // 当天时间范围
 $todayStart = $today . ' 00:00:00';
 $todayEnd   = $today . ' 23:59:59';
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
+if (!venue_scope_is_platform_admin($kwxActor)) kwxRequireSite($database,$kwxActor,$kwxActor['venue_id']??0);
 $venue_id = ($role_id != 0) ? $user['venue_id'] : null;
 $venue_name = null; // Default value
 
@@ -113,12 +116,18 @@ if ((int)$role_id === 4) {
 $devicePayment = number_format($devicePaymentRaw, 2, '.', '');
 
 
-// 礼物收益：从 gift_orders 按 send_time 当天统计
-$giftPaymentSql = "SELECT COALESCE(SUM(payment_amount), 0) AS venue_gift_total
-                   FROM gift_orders
-                   WHERE send_time >= ?
-                     AND send_time <= ?" .
-                   ($venue_id ? " AND reservation_id = ?" : "");
+// 礼物收益：按原送礼时间过滤；新订单取实际净入账，待入账新订单计0，历史/背包仍按旧口径汇总。
+$giftPaymentSql = "SELECT COALESCE(SUM(e.amount), 0) + ROUND(COALESCE(SUM(CASE WHEN e.id IS NOT NULL OR (c.id IS NOT NULL AND g.id > c.start_after_order_id AND g.pays_type = '金币' AND g.note IN ('gift', 'venue_gift') AND g.status = '已完成') THEN 0 ELSE g.payment_amount END), 0) / 10 * 0.6, 2) AS venue_gift_total
+                   FROM gift_orders g
+                   LEFT JOIN kwx_8899_fee_exempt_ledger e
+                         ON e.source_type = 'gift_net_income'
+                        AND e.source_id = g.id
+                        AND e.venue_id = g.reservation_id
+                        AND e.amount > 0
+                   LEFT JOIN kwx_gift_net_settlement_config c ON c.id = 1
+                   WHERE g.send_time >= ?
+                     AND g.send_time <= ?" .
+                   ($venue_id ? " AND g.reservation_id = ?" : "");
 
 $giftPaymentParams = [$todayStart, $todayEnd];
 
@@ -128,8 +137,8 @@ if ($venue_id) {
 
 $venueGiftTotal = $database->query($giftPaymentSql, $giftPaymentParams)[0]['venue_gift_total'] ?? '0.00';
 
-// 礼物收益 = 礼物金币 / 10 * 60%
-$giftPayment = number_format(((float)$venueGiftTotal / 10) * 0.6, 2, '.', '');
+// SQL 已按订单入账记录及历史旧口径汇总，不再重复折算。
+$giftPayment = number_format((float)$venueGiftTotal, 2, '.', '');
 
 
 // 总收益 = 国内设备收益 + 礼物收益

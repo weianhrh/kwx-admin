@@ -11,6 +11,11 @@ header('Content-Type: application/json; charset=utf-8');
 function ok($data){ echo json_encode(['code'=>200,'data'=>$data], JSON_UNESCAPED_UNICODE); exit; }
 function bad($msg,$code=500){ echo json_encode(['code'=>$code,'msg'=>$msg], JSON_UNESCAPED_UNICODE); exit; }
 
+$database = new Database();
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
+$kwxAllowed=venue_scope_is_platform_admin($kwxActor)?null:venue_scope_user_ids($database,$kwxActor);
+if ((int)$kwxActor['role_id']===4) $kwxAllowed=array_intersect($kwxAllowed,[(int)$kwxActor['venue_id']]);
 try {
     // 1) 连接 Redis -> DB1
     $r = new RedisHelper();
@@ -37,6 +42,7 @@ try {
 
         // 兜底字段（你 Redis 里有：uid,reservation_id,command_name,serial_number,payment_amount,start_time）
         $reservation_id = $obj['reservation_id'] ?? null;
+        if ($kwxAllowed!==null && !in_array((int)$reservation_id,$kwxAllowed,true)) continue;
         $serial_number  = $obj['serial_number']  ?? null;
         $command_name   = $obj['command_name']   ?? null;
         $uid            = $obj['uid']            ?? null;

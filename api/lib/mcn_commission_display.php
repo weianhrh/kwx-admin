@@ -105,17 +105,32 @@ function kwxMcnCommissionQuote(array $quote, float $settlement, float $platformR
     $quote['commission_base'] = 0.0;
     $quote['commission_applied'] = false;
     if ($policy === null) return $quote;
+    $total = max(0, (int)round($settlement * 100));
+    // 新分摊顺序优先使用电池资金，实际参与结算的非免扣金额由分摊器提供。
+    // 保留旧调用者（例如全额额度列表）的原有免扣优先计算兼容。
+    if (array_key_exists('legacy_settlement', $quote)) {
+        $base = (int)round((float)$quote['legacy_settlement'] * 100);
+        if ($base < 0 || $base > $total) throw new RuntimeException('机构分账基数异常');
+    } else {
+        $exempt = min($total, max(0, (int)round((float)$quote['exempt_available'] * 100)));
+        $base = $total - $exempt;
+    }
+    $actual = (int)round((float)$quote['actual_amount'] * 100);
+    $fee = (int)round((float)$quote['technical_fee'] * 100);
+    $withdrawFee = (int)round((float)$quote['withdrawal_fee'] * 100);
+    // 本次结算基数全部为已分账后的净额时，不适用普通资金费率约束，也不再创建机构分账快照。
+    // 但必须确认上游结算确实没有重复扣费。存在普通资金时，仍严格执行原 MCN 分账费率。
+    if ($base === 0) {
+        if ($fee !== 0 || $withdrawFee !== 0 || $actual !== $total) {
+            throw new RuntimeException('纯免扣资金提现金额异常');
+        }
+        return $quote;
+    }
     if (abs($platformRate - 0.20) > 0.00001 || abs($withdrawalFeeRate) > 0.00001) {
         throw new RuntimeException('专项场地须使用原平台扣除20%、提现手续费0%的配置，请先核对费率');
     }
-    $total = max(0, (int)round($settlement * 100));
-    // 对部分提现也只对实际选择的非免扣资金分账。
-    $exempt = min($total, max(0, (int)round((float)$quote['exempt_available'] * 100)));
-    $base = $total - $exempt;
-    $actual = (int)round((float)$quote['actual_amount'] * 100);
-    $fee = (int)round((float)$quote['technical_fee'] * 100);
     if ($fee !== (int)round($base * 0.20) || $actual !== $total - $fee
-        || (int)round((float)$quote['withdrawal_fee'] * 100) !== 0) {
+        || $withdrawFee !== 0) {
         throw new RuntimeException('机构分账基数与提现金额不一致');
     }
     $commission = (int)round($base * KWX_MCN_COMMISSION_RATE);

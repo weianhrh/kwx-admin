@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script src="/kwx-defense.js?v=20261223a"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <title>场地资金账号管理</title>
@@ -793,8 +793,8 @@ document.addEventListener('DOMContentLoaded', function () {
         </div>
 
         <div class="venue-actions">
-          <button class="edit-btn" data-act="edit" data-id="${row.id}">编辑</button>
-          <button class="btn danger" data-act="del" data-id="${row.id}">删除</button>
+          <button class="edit-btn" data-act="edit" data-id="${window.kwxText(row.id)}">编辑</button>
+          <button class="btn danger" data-act="del" data-id="${window.kwxText(row.id)}">删除</button>
         </div>
       `;
 

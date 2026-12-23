@@ -4,7 +4,36 @@
 
 <html lang="zh-CN">
 
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){triggerCoverUpload()
+}],
+['change',function(event,kwArgs){handleImageUpload(event)
+}],
+['click',function(event,kwArgs){beginEnergyGiftRatioEdit()
+}],
+['click',function(event,kwArgs){saveEnergyGiftRatio()
+}],
+['click',function(event,kwArgs){cancelEnergyGiftRatioEdit()
+}],
+['click',function(event,kwArgs){document.getElementById('voice-bg-file').click()
+}],
+['change',function(event,kwArgs){uploadVoiceRoomBg(event)
+}],
+['change',function(event,kwArgs){renderVoiceGiftSetting()
+}],
+['click',function(event,kwArgs){saveVoiceGiftSetting()
+}],
+['click',function(event,kwArgs){onClickLiveBanBtn()
+}],
+['click',function(event,kwArgs){unlock30d()
+}],
+['click',function(event,kwArgs){enableEdit()
+}],
+['click',function(event,kwArgs){saveChanges()
+}],
+['click',function(event,kwArgs){closeLiveBanModal()
+}],
+['click',function(event,kwArgs){submitLiveBan()
+}]]);</script>
 
   <meta charset="UTF-8">
 
@@ -2880,7 +2909,7 @@ function renderLocksUI() {
 
                   else if (status === 'rejected') {
 
-                    statusEl.innerHTML = `图片审核未通过<br><span style="color:#999;font-size:14px;">原因：${reason}</span>`;
+                    statusEl.innerHTML = `图片审核未通过<br><span style="color:#999;font-size:14px;">原因：${window.kwxText(reason)}</span>`;
 
                     statusEl.style.color = '#f44336';
 
@@ -2943,7 +2972,7 @@ function renderLocksUI() {
 
                 <div class="panel-title"><i class="fas fa-image"></i>场地封面图</div>
 
-                <div class="cover-box" role="button" title="点击上传场地封面图" onclick="triggerCoverUpload()">
+                <div class="cover-box" role="button" title="点击上传场地封面图" data-kw-click="h0">
 
                   <img id="venue-image" alt="场地图片">
 
@@ -2953,7 +2982,7 @@ function renderLocksUI() {
 
                 <div id="image_status" class="status-strip">图片状态：暂无最新上传的待审核状态</div>
 
-                <input type="file" id="imageUploadInput" accept="image/*" onchange="handleImageUpload(event)" style="display:none;">
+                <input type="file" id="imageUploadInput" accept="image/*" data-kw-change="h1" style="display:none;">
 
               </div>
 
@@ -3120,9 +3149,9 @@ function renderLocksUI() {
                       min="0" max="100" step="1" aria-describedby="energy-gift-hint energy-gift-example" disabled>
                     <span class="energy-gift-unit">%</span>
                   </div>
-                  <button type="button" id="energy-gift-edit-btn" class="mini-btn" onclick="beginEnergyGiftRatioEdit()"><i class="fas fa-pen"></i> 修改</button>
-                  <button type="button" id="energy-gift-save-btn" class="mini-btn" onclick="saveEnergyGiftRatio()" hidden>保存比例</button>
-                  <button type="button" id="energy-gift-cancel-btn" class="mini-btn energy-gift-cancel" onclick="cancelEnergyGiftRatioEdit()" hidden>取消</button>
+                  <button type="button" id="energy-gift-edit-btn" class="mini-btn" data-kw-click="h2"><i class="fas fa-pen"></i> 修改</button>
+                  <button type="button" id="energy-gift-save-btn" class="mini-btn" data-kw-click="h3" hidden>保存比例</button>
+                  <button type="button" id="energy-gift-cancel-btn" class="mini-btn energy-gift-cancel" data-kw-click="h4" hidden>取消</button>
                 </div>
                 <div class="energy-gift-meta">
                   <div class="hint" id="energy-gift-hint">套餐充值赠送能量，限填 0–100 整数，0% 不赠送。</div>
@@ -3143,19 +3172,19 @@ function renderLocksUI() {
               <div class="setting-field">
                 <div class="voice-bg-line">
                   <input id="voice-bg-url" class="edit-input" type="url" placeholder="暂无背景图链接" readonly>
-                  <button id="voice-bg-upload" class="mini-btn" type="button" onclick="document.getElementById('voice-bg-file').click()" hidden disabled>上传图片</button>
-                  <input id="voice-bg-file" type="file" accept="image/jpeg,image/png,image/webp" onchange="uploadVoiceRoomBg(event)" hidden>
+                  <button id="voice-bg-upload" class="mini-btn" type="button" data-kw-click="h5" hidden disabled>上传图片</button>
+                  <input id="voice-bg-file" type="file" accept="image/jpeg,image/png,image/webp" data-kw-change="h6" hidden>
                 </div>
                 <div id="voice-bg-status" class="hint" role="status" hidden></div>
               </div>
               <div id="voice-gift-setting" class="setting-field" style="display:none;" data-saving="0">
                 <label class="label" for="voice-gift-select">语音房礼物按钮</label>
                 <div class="voice-gift-controls">
-                  <select id="voice-gift-select" class="edit-select" onchange="renderVoiceGiftSetting()" disabled>
+                  <select id="voice-gift-select" class="edit-select" data-kw-change="h7" disabled>
                     <option value="1">显示</option>
                     <option value="0">隐藏</option>
                   </select>
-                  <button id="voice-gift-save" type="button" class="mini-btn" onclick="saveVoiceGiftSetting()" disabled>保存</button>
+                  <button id="voice-gift-save" type="button" class="mini-btn" data-kw-click="h8" disabled>保存</button>
                 </div>
                 <div id="voice-gift-status" class="hint" role="status" aria-live="polite"></div>
               </div>
@@ -3212,7 +3241,7 @@ function renderLocksUI() {
 
   <div class="live-ban-desc">立即停止并禁止该场地的直播功能。</div>
 
-  <button id="liveBanBtn" class="mini-btn" onclick="onClickLiveBanBtn()">封禁直播</button>
+  <button id="liveBanBtn" class="mini-btn" data-kw-click="h9">封禁直播</button>
 
 </div>
 
@@ -3238,7 +3267,7 @@ function renderLocksUI() {
 
                   <span id="lock30dBadge" style="display:none;">已锁</span>
 
-                  <button id="unlock30dBtn" class="mini-btn" style="display:none;" onclick="unlock30d()">解除30天锁</button>
+                  <button id="unlock30dBtn" class="mini-btn" style="display:none;" data-kw-click="h10">解除30天锁</button>
 
                 </div>
 
@@ -3254,9 +3283,9 @@ function renderLocksUI() {
 
         <div class="action-bar">
 
-          <button id="mainEditBtn" class="edit-btn" onclick="enableEdit()"><i class="fas fa-pen"></i> 编辑</button>
+          <button id="mainEditBtn" class="edit-btn" data-kw-click="h11"><i class="fas fa-pen"></i> 编辑</button>
 
-          <button id="mainSaveBtn" class="save-btn" style="display:none;" onclick="saveChanges()"><i class="fas fa-check"></i> 保存</button>
+          <button id="mainSaveBtn" class="save-btn" style="display:none;" data-kw-click="h12"><i class="fas fa-check"></i> 保存</button>
 
         </div>
 
@@ -4334,9 +4363,9 @@ function showLiveBanModal(){
 
       <div style="display:flex;gap:10px;justify-content:flex-end;">
 
-        <button class="mini-btn" style="padding:8px 12px;background:#e5e7eb;color:#111;" onclick="closeLiveBanModal()">取消</button>
+        <button class="mini-btn" style="padding:8px 12px;background:#e5e7eb;color:#111;" data-kw-click="h13">取消</button>
 
-        <button class="mini-btn" style="padding:8px 12px;" onclick="submitLiveBan()">确定封禁</button>
+        <button class="mini-btn" style="padding:8px 12px;" data-kw-click="h14">确定封禁</button>
 
       </div>
 

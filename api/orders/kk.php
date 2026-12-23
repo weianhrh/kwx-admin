@@ -4,6 +4,8 @@ require_once __DIR__ . '/../lib/vehicle_deletion.php';
 
 
 $database = new Database();
+require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
 $uid=$_GET['uid'] ?? '';
 // 获取传入的参数
 
@@ -44,6 +46,7 @@ if (empty($bindSiteResult)) {
 }
 
 $reservation_id = $bindSiteResult[0]['bind_site'];
+kwxRequireSite($database,$kwxActor,$reservation_id);
 
 
 // 查询预约记录

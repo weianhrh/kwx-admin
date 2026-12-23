@@ -1,6 +1,17 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){openModalForNew()
+}],
+['click',function(event,kwArgs){closeModal()
+}],
+['click',function(event,kwArgs){closeModal()
+}],
+['click',function(event,kwArgs){saveKey()
+}],
+['click',function(event,kwArgs){openModalForEdit(kwArgs[0])
+}],
+['click',function(event,kwArgs){deleteKeyFromList(kwArgs[0])
+}]]);</script>
     <meta charset="UTF-8">
     <title>APP飘瓶消息管理</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -324,7 +335,7 @@
                 APP通知管理
                 <span>只可编辑通知内容，键名和有效期由系统自动处理</span>
             </div>
-            <button class="edit-btn secondary-btn" onclick="openModalForNew()">+ 新增通知</button>
+            <button class="edit-btn secondary-btn" data-kw-click="h0">+ 新增通知</button>
         </div>
 
         <div id="listArea">
@@ -338,7 +349,7 @@
     <div class="modal-content">
         <div class="modal-header">
             <span id="modalTitle">编辑通知</span>
-            <span class="modal-close" onclick="closeModal()">×</span>
+            <span class="modal-close" data-kw-click="h1">×</span>
         </div>
 
         <div class="form-row">
@@ -347,8 +358,8 @@
         </div>
 
         <div class="modal-footer">
-            <button class="edit-btn secondary-btn" onclick="closeModal()">取消</button>
-            <button class="edit-btn" onclick="saveKey()">保存</button>
+            <button class="edit-btn secondary-btn" data-kw-click="h2">取消</button>
+            <button class="edit-btn" data-kw-click="h3">保存</button>
         </div>
     </div>
 </div>
@@ -424,8 +435,8 @@
                 <span class="value-preview">${escapeHtml(msg || '（暂无内容）')}</span>
             </div>
             <div class="venue-actions">
-                <button class="edit-btn" onclick="openModalForEdit('${encodeURIComponent(key)}')">编辑</button>
-                <button class="edit-btn danger-btn" onclick="deleteKeyFromList('${encodeURIComponent(key)}')">删除</button>
+                <button class="edit-btn" data-kw-click="h4:${window.kwxPack([encodeURIComponent(key)])}">编辑</button>
+                <button class="edit-btn danger-btn" data-kw-click="h5:${window.kwxPack([encodeURIComponent(key)])}">删除</button>
             </div>
         </div>`;
     }

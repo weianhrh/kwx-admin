@@ -1,7 +1,16 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){window.location.href='query_withdrawal.html'
+}],
+['click',function(event,kwArgs){exportToExcel()
+}],
+['click',function(event,kwArgs){modifyApplicationStatus(kwArgs[0], kwArgs[1], kwArgs[2])
+}],
+['click',function(event,kwArgs){modifyPayoutStatus(kwArgs[0], kwArgs[1], kwArgs[2], kwArgs[3])
+}],
+['click',function(event,kwArgs){rejectWithdrawal(kwArgs[0], kwArgs[1], kwArgs[2])
+}]]);</script><script src="/kwx-defense.js?v=20261223a"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>提现申请处理</title>
@@ -570,6 +579,65 @@ textarea {
   .filter-bar { margin:14px 14px 0; }
   .date-range input { max-width:100%; min-width:0; }
 }
+/* 全场地金币净收益卡片：嵌入原资金汇总，不参与余额重复计算。 */
+#admin-gift-open { width: 100%; display: block; text-align: left; font: inherit; border-color: var(--primary); background: #f2fbfa; }
+#admin-gift-open:hover { background: var(--primary-soft); }
+#admin-gift-open > span { display: block; }
+#admin-gift-open .summary-card-note.is-error { color: var(--danger); }
+.admin-gift-btn { padding: 7px 12px; min-height: 32px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--primary-dark); background: #fff; font-weight: 800; font-size: 13px; cursor: pointer; }
+.admin-gift-btn:hover { border-color: var(--primary); background: var(--primary-soft); }
+.admin-gift-btn:disabled { opacity: .5; cursor: default; }
+.admin-gift-btn:focus-visible, .admin-gift-metric:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.admin-gift-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; }
+.admin-gift-metric { display: block; min-width: 0; padding: 10px 12px; text-align: left; border: 1px solid var(--line); border-radius: 7px; background: #fff; color: var(--text); }
+button.admin-gift-metric { cursor: pointer; }
+button.admin-gift-metric:hover { border-color: var(--primary); background: #f2fbfa; }
+.admin-gift-metric > span { display: block; font-size: 12px; color: var(--muted); font-weight: 700; }
+.admin-gift-metric > strong { display: block; margin-top: 4px; color: var(--primary-dark); font-size: 21px; font-variant-numeric: tabular-nums; line-height: 1.25; overflow-wrap: anywhere; }
+.admin-gift-metric.is-pending > strong { color: #a56b06; }
+.admin-gift-status { color: var(--muted); font-size: 12px; min-height: 17px; margin-top: 7px; }
+.admin-gift-status.is-error { color: var(--danger); }
+/* Native dialog focus/escape behavior, fully scoped to the new detail popup. */
+#admin-gift-dialog { position: fixed; inset: 0; width: min(1120px, calc(100vw - 28px)); max-width: none; max-height: min(86vh, 840px); margin: auto; border: 1px solid var(--line); border-radius: 10px; color: var(--text); background: #fff; box-shadow: 0 20px 60px rgba(23,33,38,.24); overflow: hidden; padding: 0; }
+#admin-gift-dialog[open] { display: flex; flex-direction: column; }
+#admin-gift-dialog:not([open]) { display: none; }
+#admin-gift-dialog::backdrop { background: rgba(29,48,55,.38); }
+.admin-gift-dialog-header { display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.admin-gift-dialog-header h2 { min-width: 0; font-size: 17px; font-weight: 900; overflow-wrap: anywhere; }
+.admin-gift-close { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; border: 0; border-radius: 6px; background: var(--panel-soft); color: var(--muted); font-size: 23px; cursor: pointer; }
+.admin-gift-close:hover { background: var(--line); color: var(--text); }
+.admin-gift-dialog-body { padding: 12px 16px; overflow: auto; min-height: 0; }
+.admin-gift-dialog-body .admin-gift-metric > strong { font-size: 18px; }
+.admin-gift-dialog-scope { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 9px 0; }
+.admin-gift-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0 8px; }
+.admin-gift-toolbar form { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; }
+.admin-gift-toolbar input { width: 220px; max-width: 100%; padding: 7px 9px; min-height: 32px; border: 1px solid var(--line-strong); border-radius: 6px; font-size: 13px; }
+.admin-gift-toolbar input:focus { border-color: var(--primary); }
+.admin-gift-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
+.admin-gift-table { border-collapse: collapse; width: 100%; min-width: 920px; font-size: 12px; white-space: nowrap; }
+.admin-gift-table.is-detail { min-width: 650px; }
+.admin-gift-table th, .admin-gift-table td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.admin-gift-table th { font-weight: 800; background: var(--panel-soft); color: var(--muted); }
+.admin-gift-table th:first-child, .admin-gift-table td:first-child { text-align: left; }
+.admin-gift-table td:first-child { white-space: normal; min-width: 105px; max-width: 180px; overflow-wrap: anywhere; }
+.admin-gift-table tr:last-child td { border-bottom: 0; }
+.admin-gift-table tbody tr:hover { background: #f7fbfa; }
+.admin-gift-table .empty-cell { padding: 24px 8px; text-align: center; color: var(--muted); white-space: normal; }
+.admin-gift-table .gift-link { border: 0; background: none; color: var(--primary-dark); text-align: left; font-weight: 800; font-size: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; max-width: 100%; overflow-wrap: anywhere; }
+.admin-gift-table .gift-pos { color: #08766b; font-weight: 800; }
+.admin-gift-table .gift-neg { color: var(--danger); font-weight: 800; }
+.admin-gift-table .gift-pending { color: #a56b06; font-weight: 800; }
+.admin-gift-table .gift-type { white-space: nowrap; }
+.admin-gift-table .gift-subtext { display: block; margin-top: 3px; font-size: 10px; color: var(--muted); }
+.admin-gift-dialog-footer { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 10px 16px; border-top: 1px solid var(--line); background: #fff; font-size: 12px; color: var(--muted); }
+.admin-gift-pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+@media(max-width: 640px) {
+  .admin-gift-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .admin-gift-metric > strong { font-size: 18px; }
+  #admin-gift-dialog { width: calc(100vw - 12px); max-height: 92vh; }
+  .admin-gift-dialog-header, .admin-gift-dialog-body, .admin-gift-dialog-footer { padding: 10px; }
+  .admin-gift-dialog-footer { align-items: flex-start; flex-wrap: wrap; }
+}
     </style>
 </head>
 
@@ -580,7 +648,7 @@ textarea {
            <div class="card-title" style="display: flex; justify-content: space-between; align-items: center;">
                 <span>提现申请处理</span>
                 <!-- 添加查询按钮 -->
-                <button class="action-button" onclick="window.location.href='query_withdrawal.html'" style="margin-left: 20px;">查询提现记录</button>
+                <button class="action-button" data-kw-click="h0" style="margin-left: 20px;">查询提现记录</button>
             </div>
 
             <div class="filter-bar">
@@ -629,6 +697,11 @@ textarea {
                         <div class="summary-card-value">加载中</div>
                         <div class="summary-card-note">所选场地的加盟商账户余额</div>
                     </div>
+                    <button type="button" class="summary-card summary-card-link is-primary is-loading" id="admin-gift-open" aria-label="查看全部场地累计已入账金币礼物净收益明细" aria-haspopup="dialog">
+                        <span class="summary-card-label">累计已入账净收益</span>
+                        <span class="summary-card-value" id="admin-gift-credited" aria-live="polite">加载中</span>
+                        <span class="summary-card-note" id="admin-gift-status">金币礼物 · 全场地 · 查看明细 →</span>
+                    </button>
                     <div class="summary-card is-primary is-loading" data-summary-key="available_balance">
                         <div class="summary-card-label">可提现</div>
                         <div class="summary-card-value">加载中</div>
@@ -752,11 +825,45 @@ textarea {
                 </div>
             </details>
             <!-- 导出按钮 -->
-            <button class="action-button" id="export-records" disabled onclick="exportToExcel()">导出到 Excel</button>
+            <button class="action-button" id="export-records" disabled data-kw-click="h1">导出到 Excel</button>
             <!-- 提现记录列表 -->
             <div id="withdrawal-records" class="record-list"></div>
         </div>
     </div>
+
+    <dialog id="admin-gift-dialog" aria-labelledby="admin-gift-dialog-title">
+        <div class="admin-gift-dialog-header">
+            <h2 id="admin-gift-dialog-title">金币净收益 · 各场地明细</h2>
+            <button type="button" class="admin-gift-close" id="admin-gift-close" aria-label="关闭金币明细">×</button>
+        </div>
+        <div class="admin-gift-dialog-body">
+            <div class="admin-gift-metrics" id="admin-gift-dialog-metrics"></div>
+            <p class="admin-gift-dialog-scope" id="admin-gift-dialog-scope">已入账包含在普通资金账户；待入账未进入账户余额。</p>
+            <div class="admin-gift-toolbar">
+                <button class="admin-gift-btn" type="button" id="admin-gift-back" hidden>← 返回场地汇总</button>
+                <form id="admin-gift-search-form">
+                    <input id="admin-gift-search" type="search" placeholder="场地ID / 名称" aria-label="搜索场地ID或名称" maxlength="80" autocomplete="off">
+                    <button class="admin-gift-btn" type="submit">查询</button>
+                </form>
+                <button class="admin-gift-btn" type="button" id="admin-gift-dialog-refresh">刷新明细</button>
+            </div>
+            <div class="admin-gift-table-wrap">
+                <table id="admin-gift-table" class="admin-gift-table">
+                    <thead></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <p class="admin-gift-status" role="status" aria-live="polite" id="admin-gift-dialog-status"></p>
+        </div>
+        <div class="admin-gift-dialog-footer">
+            <span id="admin-gift-count">—</span>
+            <div class="admin-gift-pager">
+                <button type="button" class="admin-gift-btn" id="admin-gift-prev" disabled>上一页</button>
+                <span id="admin-gift-page">—</span>
+                <button type="button" class="admin-gift-btn" id="admin-gift-next" disabled>下一页</button>
+            </div>
+        </div>
+    </dialog>
 
     <script src="/res/assets/js/xlsx.full.min.js"></script> 
     <script>
@@ -881,6 +988,7 @@ textarea {
             byId('live-section').hidden = Boolean(filters.start);
             byId('period-voice-fee-card').hidden = !filters.start;
             byId('player-balance-card').hidden = Boolean(filters.venue || filters.start);
+            byId('admin-gift-open').hidden = Boolean(filters.venue || filters.start);
             byId('withdrawal-summary-title').textContent = filters.venue ? '场地实时资金汇总' : '全部加盟商资金汇总';
             const link = byId('admin-locked-orders-card');
             const params = new URLSearchParams(filters.venue ? {venue_id:filters.venue, from:'approval'} : {scope:'all'});
@@ -981,6 +1089,7 @@ textarea {
             }
             syncScope();
             loadPlayerBalance();
+            loadAdminGiftSummary();
             showFilterError('');
             displayWithdrawalSummary(null);
             displayActivity({});
@@ -1039,11 +1148,11 @@ function displayWithdrawalRecords(records) {
         const item = document.createElement('div'); 
         item.classList.add('record-item'); 
         item.innerHTML = `
-            <span class="record-title">提现编号：${record.id}</span> 
-            <span>账户姓名：${record.account_name}</span> 
-            <span>场地名称：${record.venue_name}(ID:${record.venue_id})</span> 
-            <span>账户类型：${record.account_type}</span> 
-            <span style="color: #007BFF; font-weight: 700; text-shadow: 0 0 2px rgba(0,123,255,0.3);">实际打款：${record.actual_amount} 元</span>
+            <span class="record-title">提现编号：${window.kwxText(record.id)}</span> 
+            <span>账户姓名：${window.kwxText(record.account_name)}</span> 
+            <span>场地名称：${window.kwxText(record.venue_name)}(ID:${record.venue_id})</span> 
+            <span>账户类型：${window.kwxText(record.account_type)}</span> 
+            <span style="color: #007BFF; font-weight: 700; text-shadow: 0 0 2px rgba(0,123,255,0.3);">实际打款：${window.kwxText(record.actual_amount)} 元</span>
             <span>提现账号 ：${formatWithdrawalAccount(record.withdrawal_account, record.account_type)}</span>
             <span>开户银行：${escapeAccountHtml(record.bank_name || '未填写')}</span>
         
@@ -1053,25 +1162,25 @@ function displayWithdrawalRecords(records) {
             <span>参与结算金额：${formatSummaryMoney(record.settlement_amount ?? record.withdrawal_amount)}</span>
             <span>退款扣减：${formatSummaryMoney(record.refund_deduct_amount ?? 0)}</span>
             <span>账户扣减总额：${formatSummaryMoney(record.total_debit_amount ?? record.withdrawal_amount)}</span>
-            <span>技术服务费：${record.technical_service_fee} 元</span>
+            <span>技术服务费：${window.kwxText(record.technical_service_fee)} 元</span>
             ${record.institution_commission_amount == null ? '' : `<span>机构收益（10%）：${formatSummaryMoney(record.institution_commission_amount)}</span>`}
-            <span>提现手续费：${record.withdrawal_fee} 元</span>
-            <span>申请时间：${record.application_time}</span> 
+            <span>提现手续费：${window.kwxText(record.withdrawal_fee)} 元</span>
+            <span>申请时间：${window.kwxText(record.application_time)}</span> 
             <span>申请状态：${record.application_status == 0 ? '待处理' : (record.application_status == 1 ? '已处理' : (record.application_status == 2 ? '已打款' : '拒绝'))}</span>
             <span>打款状态：${record.payout_status == 0 ? '未打款' : '已打款'}</span>
             <button class="action-button" 
-                    onclick="modifyApplicationStatus(${record.id}, ${record.application_status}, '${encodeURIComponent(record.account_name)}')">
+                    data-kw-click="h2:${window.kwxPack([record.id,record.application_status,encodeURIComponent(record.account_name)])}">
                 修改申请状态
             </button>
             
             <button class="action-button" 
-                    onclick="modifyPayoutStatus(${record.id}, ${record.payout_status}, '${encodeURIComponent(record.account_name)}', ${record.institution_commission_amount != null})">
+                    data-kw-click="h3:${window.kwxPack([record.id,record.payout_status,encodeURIComponent(record.account_name),record.institution_commission_amount != null])}">
                 修改打款状态
             </button>
 
             ${Number(record.can_reject) === 1 ? `
             <button class="action-button danger"
-                    onclick="rejectWithdrawal(${record.id}, '${encodeURIComponent(record.account_name)}', '${encodeURIComponent(record.venue_name || '')}')">
+                    data-kw-click="h4:${window.kwxPack([record.id,encodeURIComponent(record.account_name),encodeURIComponent(record.venue_name || '')])}">
                 驳回申请
             </button>` : ''}
 
@@ -1288,6 +1397,321 @@ function displayWithdrawalRecords(records) {
         document.addEventListener('visibilitychange', () => {
             if (!document.hidden) loadPlayerBalance();
         });
+
+        // 独立只读的金币净收益汇总及明细，不改动原审批资金请求或提现操作。
+        const giftSummaryEndpoint = '/api/pay/GetAdminGiftIncomeSummary.php';
+        const giftMetricDefinitions = [
+            ['earned_net', '累计应得净收益'],
+            ['credited_net', '累计已入账净收益'],
+            ['pending_net', '待入账净收益'],
+            ['remaining_net', '剩余待提现净收益']
+        ];
+        const giftVenueHeaders = ['场地（点击查看）', '订单数', '消耗金币', '应得净收益', '已入账', '待入账', '提现扣减', '撤销退回', '剩余待提现'];
+        const giftDetailHeaders = ['变动时间', '变动类型', '来源编号', '消耗金币', '净收益变动'];
+        let giftSummaryController = null;
+        let giftDialogController = null;
+        const giftDialogState = {venue_id: null, venue_name: '', page:1, page_size:20, total:0, search:'', venuePage:1};
+        const giftDialog = byId('admin-gift-dialog');
+
+        function giftHasNumber(value) {
+            return value !== undefined && value !== null && value !== '' && Number.isFinite(Number(value));
+        }
+        function giftMoney(value) {
+            return giftHasNumber(value) ? formatSummaryMoney(Number(value)) : '—';
+        }
+        function giftCount(value) {
+            return giftHasNumber(value) ? Number(value).toLocaleString('zh-CN', {maximumFractionDigits: 0}) : '—';
+        }
+        function giftGold(value) {
+            return giftHasNumber(value) ? Number(value).toLocaleString('zh-CN', {maximumFractionDigits: 2}) : '—';
+        }
+        function giftSetStatus(id, message, error = false) {
+            const status = byId(id);
+            status.textContent = message;
+            status.classList.toggle('is-error', error);
+        }
+        function giftRenderMetrics(id, summary) {
+            const container = byId(id);
+            const items = giftMetricDefinitions.map(([key, label]) => {
+                const item = document.createElement('div');
+                item.className = 'admin-gift-metric' + (key === 'pending_net' ? ' is-pending' : '');
+                const caption = document.createElement('span');
+                caption.textContent = label;
+                const value = document.createElement('strong');
+                value.textContent = giftMoney(summary ? summary[key] : null);
+                item.append(caption, value);
+                return item;
+            });
+            container.replaceChildren(...items);
+        }
+        function giftFormatCounts(summary) {
+            return giftCount(summary.order_count) + ' 笔金币订单 · 共消费 ' + giftGold(summary.consumed_gold) + ' 金币';
+        }
+        function giftNeedsReconciliation(summary) {
+            return Boolean(summary && (summary.reconciliation_error === true || summary.reconciliation_error === 1 || summary.reconciliation_error === '1'));
+        }
+        function giftWarning(summary, warning) {
+            if (!giftNeedsReconciliation(summary)) return '';
+            return '账目待核对，暂不展示汇总金额。' + (typeof warning === 'string' && warning ? ' ' + warning : '');
+        }
+        function giftRenderMainSummary(summary, error = '') {
+            const card = byId('admin-gift-open');
+            const value = byId('admin-gift-credited');
+            const warning = giftWarning(summary, error);
+            const loading = !summary && !error;
+            const unavailable = Boolean(warning || error) || Boolean(summary && !giftHasNumber(summary.credited_net));
+            card.classList.toggle('is-loading', loading);
+            value.textContent = loading ? '加载中' : unavailable ? '—' : giftMoney(summary.credited_net);
+            const note = warning ? '账目待核对 · 查看明细 →' : unavailable
+                ? '暂不可读取 · 查看明细 →' : '金币礼物 · 全场地 · 查看明细 →';
+            giftSetStatus('admin-gift-status', note, unavailable);
+            card.title = warning || error || '全场地累计实际已入账的金币礼物净收益，已包含在普通资金账户内，不重复计入总余额。';
+        }
+        async function giftRead(params, controller) {
+            const result = await fetch(giftSummaryEndpoint + '?' + new URLSearchParams(params), {
+                method:'GET', credentials:'same-origin', cache:'no-store', signal:controller.signal
+            });
+            const response = await result.json();
+            if (!result.ok || response.code !== 0 || !response.data || !response.data.summary
+                || typeof response.data.summary !== 'object' || !Array.isArray(response.data.rows)) {
+                throw new Error(typeof response.msg === 'string' && response.msg ? response.msg : '金币收益读取失败');
+            }
+            return response.data;
+        }
+        async function loadAdminGiftSummary() {
+            if (giftSummaryController) giftSummaryController.abort();
+            const controller = new AbortController();
+            giftSummaryController = controller;
+            giftRenderMainSummary(null);
+            const timeout = setTimeout(() => controller.abort(), 20000);
+            try {
+                const data = await giftRead({action:'summary',page:'1',page_size:'1'}, controller);
+                if (controller !== giftSummaryController) return;
+                giftRenderMainSummary(data.summary, data.warning);
+            } catch (error) {
+                if (controller !== giftSummaryController) return;
+                giftRenderMainSummary(null, '金币收益暂不可读取，请刷新重试。');
+            } finally {
+                clearTimeout(timeout);
+            }
+        }
+        function giftSetDialogTitle() {
+            const detail = giftDialogState.venue_id !== null;
+            byId('admin-gift-dialog-title').textContent = detail
+                ? '金币净收益 · ' + giftDialogState.venue_name + '（ID ' + giftDialogState.venue_id + '）'
+                : '金币净收益 · 各场地明细';
+            byId('admin-gift-back').hidden = !detail;
+            byId('admin-gift-search-form').hidden = detail;
+            byId('admin-gift-table').classList.toggle('is-detail', detail);
+            const headers = document.createElement('tr');
+            for (const title of detail ? giftDetailHeaders : giftVenueHeaders) {
+                const th = document.createElement('th');
+                th.scope = 'col';
+                th.textContent = title;
+                headers.appendChild(th);
+            }
+            byId('admin-gift-table').tHead.replaceChildren(headers);
+        }
+        function giftTableMessage(message) {
+            const row = document.createElement('tr');
+            const cell = document.createElement('td');
+            cell.colSpan = giftDialogState.venue_id === null ? giftVenueHeaders.length : giftDetailHeaders.length;
+            cell.className = 'empty-cell';
+            cell.textContent = message;
+            row.appendChild(cell);
+            byId('admin-gift-table').tBodies[0].replaceChildren(row);
+        }
+        function giftCell(row, text, className = '') {
+            const cell = document.createElement('td');
+            cell.textContent = text == null ? '—' : String(text);
+            if (className) cell.className = className;
+            row.appendChild(cell);
+            return cell;
+        }
+        function giftVenueRow(entry) {
+            const row = document.createElement('tr');
+            const venueCell = document.createElement('td');
+            const venueId = String(entry.venue_id ?? '');
+            const name = String(entry.venue_name ?? '').trim() || '场地 ' + venueId;
+            if (/^\d+$/.test(venueId)) {
+                const link = document.createElement('button');
+                link.type = 'button';
+                link.className = 'gift-link';
+                link.textContent = name + ' · ' + venueId;
+                link.onclick = () => {
+                    giftDialogState.venuePage = giftDialogState.page;
+                    giftDialogState.venue_id = venueId;
+                    giftDialogState.venue_name = name;
+                    giftDialogState.page = 1;
+                    loadAdminGiftDialog();
+                };
+                venueCell.appendChild(link);
+            } else {
+                venueCell.textContent = name;
+            }
+            const warning = giftNeedsReconciliation(entry);
+            if (warning) {
+                const note = document.createElement('span');
+                note.className = 'gift-subtext gift-pending';
+                note.textContent = '账目待核对';
+                venueCell.appendChild(note);
+            }
+            row.appendChild(venueCell);
+            giftCell(row, giftCount(entry.order_count));
+            giftCell(row, giftGold(entry.consumed_gold));
+            giftCell(row, warning ? '—' : giftMoney(entry.earned_net));
+            giftCell(row, warning ? '—' : giftMoney(entry.credited_net));
+            giftCell(row, warning ? '—' : giftMoney(entry.pending_net), giftHasNumber(entry.pending_net) && Number(entry.pending_net) !== 0 ? 'gift-pending' : '');
+            giftCell(row, warning ? '—' : giftMoney(entry.withdrawal_net));
+            giftCell(row, warning ? '—' : giftMoney(entry.reversal_net));
+            giftCell(row, warning ? '—' : giftMoney(entry.remaining_net), 'gift-pos');
+            return row;
+        }
+        function giftDetailRow(entry) {
+            const row = document.createElement('tr');
+            const kind = entry.source_type;
+            const isPending = kind === 'gift_net_pending';
+            const isIncome = kind === 'gift_net_income';
+            const isWithdraw = kind === 'gift_net_withdrawal';
+            const isReversal = kind === 'gift_net_reversal';
+            const labels = {
+                gift_net_income:'礼物净收益入账',
+                gift_net_withdrawal:'提现扣减',
+                gift_net_reversal:'撤销提现退回',
+                gift_net_pending:'待入账（预计）'
+            };
+            const timeCell = giftCell(row, entry.change_date || entry.send_time || '—');
+            if (isIncome && entry.send_time && entry.send_time !== entry.change_date) {
+                const sendTime = document.createElement('span');
+                sendTime.className = 'gift-subtext';
+                sendTime.textContent = '送礼 ' + entry.send_time;
+                timeCell.appendChild(sendTime);
+            }
+            giftCell(row, labels[kind] || '未知类型', 'gift-type' +
+              (isPending ? ' gift-pending' : isWithdraw ? ' gift-neg' : ''));
+            const source = entry.source_id == null ? '—' : (isIncome || isPending ? '礼物订单 #' : isWithdraw || isReversal ? '提现申请 #' : '#') + String(entry.source_id);
+            giftCell(row, source);
+            giftCell(row, giftGold(entry.consumed_gold));
+            const amount = entry.change_amount;
+            const signed = giftHasNumber(amount) ? (Number(amount) < 0 ? '-' : Number(amount) > 0 ? '+' : '') + giftMoney(Math.abs(Number(amount))) : '—';
+            giftCell(row, (isPending && giftHasNumber(amount) ? '预计 ' : '') + signed,
+                isPending ? 'gift-pending' : giftHasNumber(amount) && Number(amount) < 0 ? 'gift-neg' : 'gift-pos');
+            return row;
+        }
+        function giftDialogPager(total, page, pageSize, disabled = false) {
+            const maxPage = Math.max(1,Math.ceil(total / pageSize));
+            giftDialogState.total = total;
+            byId('admin-gift-count').textContent = giftDialogState.venue_id === null
+                ? '共 ' + giftCount(total) + ' 个场地' : '共 ' + giftCount(total) + ' 条记录';
+            byId('admin-gift-page').textContent = page + ' / ' + maxPage;
+            byId('admin-gift-prev').disabled = disabled || page <= 1;
+            byId('admin-gift-next').disabled = disabled || page >= maxPage;
+        }
+        async function loadAdminGiftDialog() {
+            if (giftDialogController) giftDialogController.abort();
+            const controller = new AbortController();
+            giftDialogController = controller;
+            giftSetDialogTitle();
+            giftRenderMetrics('admin-gift-dialog-metrics', null);
+            giftTableMessage('正在读取金币收益明细…');
+            byId('admin-gift-count').textContent = '—';
+            byId('admin-gift-page').textContent = '—';
+            byId('admin-gift-prev').disabled = true;
+            byId('admin-gift-next').disabled = true;
+            byId('admin-gift-dialog-refresh').disabled = true;
+            byId('admin-gift-dialog-scope').textContent = '已入账包含在普通资金账户；待入账仅为预计应得收入。';
+            giftSetStatus('admin-gift-dialog-status', '');
+            const detail = giftDialogState.venue_id !== null;
+            const params = {action: detail ? 'detail' : 'summary', page:giftDialogState.page, page_size:giftDialogState.page_size};
+            if (detail) params.venue_id = giftDialogState.venue_id;
+            else if (giftDialogState.search) params.search = giftDialogState.search;
+            const timeout = setTimeout(() => controller.abort(), 20000);
+            try {
+                const data = await giftRead(params, controller);
+                if (controller !== giftDialogController || !giftDialog.open) return;
+                const total = Number(data.total);
+                const page = Number(data.page);
+                const pageSize = Number(data.page_size);
+                if (data.total == null || !Number.isSafeInteger(total) || total < 0 || !Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1) {
+                    throw new Error('分页信息读取异常');
+                }
+                giftDialogState.page = page;
+                giftDialogState.page_size = pageSize;
+                const maxPage = Math.max(1,Math.ceil(total / pageSize));
+                if (page > maxPage) {
+                    giftDialogState.page = maxPage;
+                    loadAdminGiftDialog();
+                    return;
+                }
+                const warning = giftWarning(data.summary, data.warning);
+                giftRenderMetrics('admin-gift-dialog-metrics', warning ? null : data.summary);
+                if (!detail) giftRenderMainSummary(data.summary, data.warning);
+                byId('admin-gift-dialog-scope').textContent = (detail ? '当前场地累计 · ' : '全场地累计（不随搜索变化） · ') +
+                    giftFormatCounts(data.summary) + '；已入账包含在普通资金账户，待入账尚未增加余额。' +
+                    (warning ? '下方明细仅供核对。' : '扣减 ' + giftMoney(data.summary.withdrawal_net) + '，撤销退回 ' + giftMoney(data.summary.reversal_net) + '。');
+                giftSetStatus('admin-gift-dialog-status', warning, Boolean(warning));
+                if (data.rows.length) {
+                    byId('admin-gift-table').tBodies[0].replaceChildren(...data.rows.map(detail ? giftDetailRow : giftVenueRow));
+                } else giftTableMessage(detail ? '暂无金币收益明细' : '暂无符合条件的场地');
+                giftDialogPager(total, page, pageSize);
+            } catch (error) {
+                if (controller !== giftDialogController || !giftDialog.open) return;
+                giftRenderMetrics('admin-gift-dialog-metrics', null);
+                giftTableMessage('读取失败，请点击刷新明细。');
+                byId('admin-gift-count').textContent = '—';
+                byId('admin-gift-page').textContent = '—';
+                giftSetStatus('admin-gift-dialog-status', error.name === 'AbortError' ? '请求超时，请重试。' : '金币明细暂不可读取，请重试。', true);
+            } finally {
+                clearTimeout(timeout);
+                if (controller === giftDialogController) byId('admin-gift-dialog-refresh').disabled = false;
+            }
+        }
+        function openAdminGiftDialog() {
+            if (giftDialog.open) return;
+            Object.assign(giftDialogState, {venue_id:null, venue_name:'', page:1, page_size:20, total:0, search:'', venuePage:1});
+            byId('admin-gift-search').value = '';
+            giftDialog.showModal();
+            loadAdminGiftDialog();
+        }
+        byId('admin-gift-open').onclick = openAdminGiftDialog;
+        byId('admin-gift-close').onclick = () => giftDialog.close();
+        giftDialog.addEventListener('click', event => {
+            if (event.target === giftDialog) {
+                const rect = giftDialog.getBoundingClientRect();
+                if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) giftDialog.close();
+            }
+        });
+        giftDialog.addEventListener('close', () => {
+            if (giftDialogController) {
+                giftDialogController.abort();
+                giftDialogController = null;
+            }
+        });
+        byId('admin-gift-search-form').addEventListener('submit', event => {
+            event.preventDefault();
+            giftDialogState.search = byId('admin-gift-search').value.trim();
+            giftDialogState.page = 1;
+            loadAdminGiftDialog();
+        });
+        byId('admin-gift-back').onclick = () => {
+            giftDialogState.venue_id = null;
+            giftDialogState.venue_name = '';
+            giftDialogState.page = giftDialogState.venuePage;
+            loadAdminGiftDialog();
+        };
+        byId('admin-gift-dialog-refresh').onclick = loadAdminGiftDialog;
+        byId('admin-gift-prev').onclick = () => {
+            if (giftDialogState.page > 1) {
+                giftDialogState.page--;
+                loadAdminGiftDialog();
+            }
+        };
+        byId('admin-gift-next').onclick = () => {
+            if (giftDialogState.page < Math.ceil(giftDialogState.total / giftDialogState.page_size)) {
+                giftDialogState.page++;
+                loadAdminGiftDialog();
+            }
+        };
 
         dateStart.value = pageParams.get('start_date') || '';
         dateEnd.value = pageParams.get('end_date') || '';

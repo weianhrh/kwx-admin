@@ -1,6 +1,15 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['click',function(event,kwArgs){switchTab('reservation')
+}],
+['click',function(event,kwArgs){switchTab('driving')
+}],
+['click',function(event,kwArgs){loadData(currentType)
+}],
+['click',function(event,kwArgs){cancelReservation(this.dataset.order, this)
+}],
+['click',function(event,kwArgs){completeOrder(this.dataset.order, this)
+}]]);</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>驾驶管理</title>
@@ -399,10 +408,10 @@
       </div>
 
       <div class="header-tabs">
-        <button type="button" class="tab-btn active" id="reservation-tab" onclick="switchTab('reservation')">
+        <button type="button" class="tab-btn active" id="reservation-tab" data-kw-click="h0">
           ⏱ 预约管理
         </button>
-        <button type="button" class="tab-btn" id="driving-tab" onclick="switchTab('driving')">
+        <button type="button" class="tab-btn" id="driving-tab" data-kw-click="h1">
           🚘 订单管理
         </button>
       </div>
@@ -415,7 +424,7 @@
           <div class="card-desc" id="card-desc">当前展示：等待驾驶的预约订单</div>
         </div>
 
-        <button type="button" class="refresh-btn" onclick="loadData(currentType)">
+        <button type="button" class="refresh-btn" data-kw-click="h2">
           ↻ 刷新
         </button>
       </div>
@@ -492,7 +501,7 @@
                         orderListContainer.insertAdjacentHTML('beforeend', renderOrderItem(order, type));
                     });
                 } else {
-                    orderListContainer.innerHTML = `<div class="empty">${cfg.emptyText}</div>`;
+                    orderListContainer.innerHTML = `<div class="empty">${window.kwxText(cfg.emptyText)}</div>`;
                 }
             })
             .catch(error => {
@@ -520,7 +529,7 @@
                 <button class="op-btn cancel-btn"
                         data-order="${orderNumber}"
                         ${order.order_status === "已取消" ? "disabled" : ""}
-                        onclick="cancelReservation(this.dataset.order, this)">
+                        data-kw-click="h3">
                     ${order.order_status === "已取消" ? "已取消" : "取消预约"}
                 </button>
             `;
@@ -537,7 +546,7 @@
                 <button class="op-btn complete-btn"
                         data-order="${orderNumber}"
                         ${order.order_status !== "正在驾驶" ? "disabled" : ""}
-                        onclick="completeOrder(this.dataset.order, this)">
+                        data-kw-click="h4">
                     结束订单
                 </button>
             `;

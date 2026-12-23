@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/../lib/kwx_guard.php';
+if(($_SERVER['REQUEST_METHOD']??'')==='POST' && in_array((json_decode(file_get_contents('php://input'),true,512,JSON_BIGINT_AS_STRING)['action']??''),["submit"],true)) kwxGuardStep($_COOKIE['session_token']??'');
+
 // Android gold orders only. Never route a request here to the wallet refund flow.
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');

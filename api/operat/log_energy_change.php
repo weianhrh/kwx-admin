@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__.'/../lib/kwx_guard.php';
+if(($_SERVER['REQUEST_METHOD']??'')==='POST') kwxGuardStep($_COOKIE['session_token']??$_POST['token']??'');
+
 require_once '../Database.php';
 
 header('Content-Type: application/json');
@@ -14,7 +17,7 @@ if (!$session_token) {
 
 // 获取管理员信息
 $admin = $database->getUserBySessionToken($session_token);
-if (!$admin) {
+if (!$admin || !in_array((int)$admin['role_id'],[1,2],true)) {
     echo json_encode(['code' => 1002, 'msg' => '无效的 session_token']);
     exit;
 }

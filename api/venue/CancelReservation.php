@@ -19,10 +19,15 @@ if (empty($orderNumber)) {
 // 连接数据库
 try {
     $db = new Database();
+    require_once __DIR__.'/../lib/venue_access_check.php';
+    $serviceKey=$_SERVER['HTTP_X_KWX_AUTO_CANCEL']??'';
+    $worker=is_string($serviceKey) && $serviceKey!=='' && hash_equals('45d4ecea1cb9c43af22fc5d0b614b3bd82a3526662ae5fb2afc155f48e05bb63',hash('sha256',$serviceKey));
+    if (!$worker) $kwxActor=kwxOperator($db);
     $connection = $db->getConnection();
   
     // 检查订单是否存在并属于当前用户，且订单状态为"等待驾驶"
     $checkSql = "SELECT * FROM Reservations WHERE order_number = ?  AND order_status = '等待驾驶'";
+    if ($worker) $checkSql.=" AND reservation_time <= DATE_SUB(NOW(),INTERVAL 10 MINUTE)";
     $checkParams = [$orderNumber];
     $checkResult = $db->query($checkSql, $checkParams);
     
@@ -35,6 +40,7 @@ try {
     $uid = $checkResult[0]['user_id']; // 从结果集中取出第一条记录的uid字段
     $reservation = $checkResult[0];
     $reservationLocation = $reservation['reservation_id'];
+    if (!$worker) kwxRequireSite($db,$kwxActor,$reservationLocation);
     $pay_type = $reservation['pay_type'];
   
 
@@ -43,8 +49,8 @@ try {
 
     // 更新订单状态为"取消预约"
 
-    $updateSql = "UPDATE Reservations SET order_status = '已取消' WHERE order_number = ? AND user_id = ?";
-    $updateParams = [$orderNumber, $uid];
+    $updateSql = "UPDATE Reservations SET order_status = '已取消' WHERE order_number = ? AND user_id = ? AND reservation_id = ? AND order_status = '等待驾驶'";
+    $updateParams = [$orderNumber, $uid, $reservationLocation];
     $updateResult = $db->query($updateSql, $updateParams, true);
 
     if (!$updateResult) {

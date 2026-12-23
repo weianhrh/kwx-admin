@@ -1,6 +1,13 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
+<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; base-uri 'self'"><script src="/kwx-render-20261223.js"></script><script>window.kwxBindPage([['focus',function(event,kwArgs){this.type='date'
+}],
+['blur',function(event,kwArgs){if(!this.value)this.type='text'
+}],
+['focus',function(event,kwArgs){this.type='date'
+}],
+['blur',function(event,kwArgs){if(!this.value)this.type='text'
+}]]);</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>用户变动记录（金额 / 能量 / 金币）</title>
@@ -525,13 +532,13 @@ select {
         <div class="field col-2">
           <div class="label">开始时间</div>
           <input id="start_date" type="text" placeholder="yyyy/mm/dd"
-                 onfocus="this.type='date'" onblur="if(!this.value)this.type='text'"/>
+                 data-kw-focus="h0" data-kw-blur="h1"/>
         </div>
 
         <div class="field col-2">
           <div class="label">结束时间</div>
           <input id="end_date" type="text" placeholder="yyyy/mm/dd"
-                 onfocus="this.type='date'" onblur="if(!this.value)this.type='text'"/>
+                 data-kw-focus="h2" data-kw-blur="h3"/>
         </div>
 
         <div class="field col-btn">

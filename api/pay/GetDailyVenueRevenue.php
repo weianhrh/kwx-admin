@@ -44,7 +44,10 @@ try {
         out_json(1001, '用户未登录或无权访问', []);
     }
 
-    $role_id       = intval($user['role_id']);
+    require_once __DIR__.'/../lib/venue_access_check.php';
+$kwxActor=kwxOperator($database);
+if (!venue_scope_is_platform_admin($kwxActor)) kwxRequireSite($database,$kwxActor,$kwxActor['venue_id']??0);
+$role_id       = intval($user['role_id']);
     $userVenueId   = intval($user['venue_id'] ?? 0);
     $isAdmin       = ($role_id === 1);
 
