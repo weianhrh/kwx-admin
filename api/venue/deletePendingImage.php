@@ -103,7 +103,7 @@ try {
     if ($users === false) {
         throw new RuntimeException('reviewer_query_failed');
     }
-    if (empty($users) || !in_array((int)$users[0]['role_id'], array(1, 2), true)) {
+    if (empty($users) || !in_array((int)$users[0]['role_id'], (defined('KWX_JOINT_REVIEW') ? [6] : array(1, 2)), true)) {
         kwx_cleanup_reply(1002, '权限不足');
     }
 

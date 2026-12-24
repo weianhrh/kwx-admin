@@ -50,7 +50,7 @@ function json_out($code, $msg, $data = [])
 
 function is_admin_role($role_id)
 {
-    return $role_id == 1 || $role_id == 2;
+    return defined('KWX_JOINT_REVIEW') ? (int)$role_id===6 : ($role_id == 1 || $role_id == 2);
 }
 
 function valid_report_status($status)

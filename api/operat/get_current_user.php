@@ -6,6 +6,12 @@ $database = new Database();
 $session_token = $_COOKIE['session_token'] ?? null;
 $user = $database->getUserBySessionToken($session_token);
 
+if (defined('KWX_JOINT_REVIEW') && $user && (int)$user['role_id'] === 6 && ($_GET['view'] ?? '')==='review_venues') {
+    header('Content-Type: application/json; charset=utf-8');
+    $venues = $database->query('SELECT id,venue_name FROM venues ORDER BY id');
+    echo json_encode(['code'=>is_array($venues)?0:1,'data'=>$venues?:[]]);
+    exit;
+}
 if ($user) {
     $venueIds = venue_scope_is_platform_admin($user)
         ? []

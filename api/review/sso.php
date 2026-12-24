@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/../Database.php';
+if (!defined('KWX_JOINT_REVIEW') || !isset($jrSource)) {http_response_code(403);exit;}
 $config = require __DIR__ . '/_config.php';
 
 function sso_fail(string $message, int $status = 403): void
@@ -50,46 +50,24 @@ if ((int)($payload['iat'] ?? 0) > $now + 15 || (int)($payload['exp'] ?? 0) < $no
     sso_fail('登录凭证已过期');
 }
 
-$username = trim((string)($payload['username'] ?? ''));
-$target = (string)($payload['target'] ?? '');
-if ($username === '' || !in_array($target, $config['allowed_targets'], true)) {
-    sso_fail('审核账号或目标页面无效');
-}
-
-$db = new Database();
-try {
-    $rows = $db->query('SELECT id, role_id, session_token FROM admin_users WHERE username = ? LIMIT 1', [$username]);
-    $user = $rows[0] ?? null;
-    if (!$user || !in_array((int)$user['role_id'], $config['allowed_admin_roles'], true)) {
-        sso_fail('KWX 映射账号不存在，或不是 role_id 1/2');
-    }
-
-    $token = trim((string)($user['session_token'] ?? ''));
-    if ($token === '') {
-        $token = bin2hex(random_bytes(32));
-    }
-    if (has_column($db, 'admin_users', 'session_expires')) {
-        $db->query(
-            'UPDATE admin_users SET session_token = ?, session_expires = DATE_ADD(NOW(), INTERVAL 30 DAY) WHERE id = ?',
-            [$token, (int)$user['id']],
-            true
-        );
-    } else {
-        $db->query('UPDATE admin_users SET session_token = ? WHERE id = ?', [$token, (int)$user['id']], true);
-    }
-
-    // 不设置 Domain：经 audit-kwx.rcwulian.cn 反代后成为该子域自己的 host-only Cookie。
-    setcookie('session_token', $token, [
-        'expires' => time() + 2592000,
-        'path' => '/',
-        'secure' => true,
-        'httponly' => true,
-        'samesite' => 'Lax',
-    ]);
-    header('Cache-Control: no-store');
-    header('Referrer-Policy: no-referrer');
-    header('Location: ' . $target);
-} finally {
-    $db->close();
-}
+$source=$payload['reviewer_id'] ?? null;
+$target=$payload['target'] ?? null;
+$nonce=$payload['nonce'] ?? null;
+if (!is_int($source) || (string)$source!==$jrSource || !is_string($target) || !in_array($target,$config['allowed_targets'],true)
+    || !is_string($nonce) || !preg_match('/^[a-f0-9]{24}$/D',$nonce) || ($payload['version'] ?? 0)!==2
+    || (int)$payload['iat']<$now-45 || (int)$payload['exp']-(int)$payload['iat']>30) jr_deny();
+$sql=require __DIR__.'/joint-db.php';
+$raw=bin2hex(random_bytes(32));
+$digest=hash('sha256',$raw);
+$nh=hash('sha256',$nonce);
+$st=$sql->prepare('INSERT IGNORE INTO kwx_joint.review_sessions(digest,identity_id,nonce_hash,expires_at) SELECT ?,id,?,DATE_ADD(NOW(),INTERVAL 8 HOUR) FROM kwx_joint.review_identities WHERE source_id=? AND enabled=1');
+$st->bind_param('ssi',$digest,$nh,$source);
+$st->execute();
+if ($st->affected_rows!==1) jr_deny();
+$sql->close();
+setcookie('__Host-KwxReview',$raw,['expires'=>time()+28800,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Lax']);
+setcookie('session_token','',['expires'=>1,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Lax']);
+header('Cache-Control: no-store');
+header('Referrer-Policy: no-referrer');
+header('Location: '.$target);
 exit;

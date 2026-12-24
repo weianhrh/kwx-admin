@@ -9,7 +9,7 @@ $database = new Database();
 
 $session_token = $_COOKIE['session_token'] ?? '';
 $user = $session_token !== '' ? $database->getUserBySessionToken($session_token) : null;
-if (!$user || !in_array((int)($user['role_id'] ?? 0), [1, 2], true)) {
+if (!$user || !in_array((int)($user['role_id'] ?? 0), (defined('KWX_JOINT_REVIEW') ? [6] : [1, 2]), true)) {
     echo json_encode(['code' => 1002, 'msg' => '权限不足，仅管理员可审核'], JSON_UNESCAPED_UNICODE);
     exit;
 }

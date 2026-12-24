@@ -960,12 +960,14 @@ function renderDeviceComplaint(complaint) {
         }
 
         function renderActionButtons(complaint) {
-            if (!(currentUserRole === 1 || currentUserRole === 2)) return '';
+            if (![1,2,6].includes(currentUserRole)) return '';
 
             const sourceTable = complaint.source_table || 'Reports';
             const canBan = sourceTable === 'Reports' || (sourceTable === 'voice_reports' && String(complaint.report_type) === '0');
             const cacheKey = complaint.__cacheKey || '';
-            const validActionHtml = canBan
+            const validActionHtml = currentUserRole === 6 && canBan
+                ? '<span>&#23553;&#31105;&#35831;&#21040; KWX &#29420;&#31435;&#21518;&#21488;&#22788;&#29702;</span>'
+                : canBan
                 ? `<button class="action-button green" data-kw-click="h4:${window.kwxPack([escapeHtml(cacheKey)])}">有效</button>`
                 : `<button class="action-button green" data-kw-click="h5:${window.kwxPack([Number(complaint.id),escapeHtml(complaint.status),escapeHtml(sourceTable)])}">标记已处理</button>`;
 

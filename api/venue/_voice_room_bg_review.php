@@ -14,6 +14,7 @@ const KWX_VOICE_BG_MIME_TYPES = [
 
 function kwx_voice_bg_user(Database $db, string $sessionToken): ?array
 {
+    if (defined('KWX_JOINT_REVIEW')) return KWX_REVIEW_ACTOR;
     if ($sessionToken === '') {
         return null;
     }
@@ -32,7 +33,7 @@ function kwx_voice_bg_user(Database $db, string $sessionToken): ?array
 
     $user = $rows[0];
     $role = (int)($user['role_id'] ?? 0);
-    if (!in_array($role, [1, 2, 3, 4], true)) {
+    if (!in_array($role, (defined('KWX_JOINT_REVIEW') ? [6] : [1, 2, 3, 4]), true)) {
         return $user;
     }
 
@@ -55,7 +56,7 @@ function kwx_voice_bg_is_mcn(array $user): bool
 
 function kwx_voice_bg_can_direct(array $user): bool
 {
-    return in_array((int)($user['role_id'] ?? 0), [1, 2], true)
+    return in_array((int)($user['role_id'] ?? 0), (defined('KWX_JOINT_REVIEW') ? [6] : [1, 2]), true)
         && !kwx_voice_bg_is_mcn($user);
 }
 
@@ -66,7 +67,7 @@ function kwx_voice_bg_current_user(Database $db): array
     if (!$user) {
         throw new DomainException('未登录或会话已过期', 1001);
     }
-    if (!in_array((int)($user['role_id'] ?? 0), [1, 2, 3, 4], true)) {
+    if (!in_array((int)($user['role_id'] ?? 0), (defined('KWX_JOINT_REVIEW') ? [6] : [1, 2, 3, 4]), true)) {
         throw new DomainException('当前账号无权访问语音房背景图', 1002);
     }
     return $user;

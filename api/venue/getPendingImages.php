@@ -30,7 +30,7 @@ $user = $database->query(
     [$session_token]
 );
 
-if (!$user || !in_array((int)$user[0]['role_id'], [1, 2], true)) {
+if (!$user || !in_array((int)$user[0]['role_id'], (defined('KWX_JOINT_REVIEW') ? [6] : [1, 2]), true)) {
     echo json_encode(['code' => 1002, 'msg' => '权限不足'], JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -41,7 +41,7 @@ $pendingKeys = [];
 if ($countOnly) {
     try {
         $voiceReviewUser = kwx_voice_bg_user($database, $session_token);
-        if (!$voiceReviewUser || !in_array((int)($voiceReviewUser['role_id'] ?? 0), [1, 2], true)) {
+        if (!$voiceReviewUser || !in_array((int)($voiceReviewUser['role_id'] ?? 0), (defined('KWX_JOINT_REVIEW') ? [6] : [1, 2]), true)) {
             auth_out(1001, '未登录或会话已过期');
         }
     } catch (Throwable $e) {

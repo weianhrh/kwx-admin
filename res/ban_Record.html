@@ -1089,7 +1089,7 @@ async function loadCurrentUserAndApplyRole() {
             }
 
             // 管理员显示“筛选违规场地”
-            if (currentRoleId === 1 || currentRoleId === 2) {
+            if (currentRoleId === 1 || currentRoleId === 2 || currentRoleId === 6) {
                 if (banVenueWrap) banVenueWrap.style.display = '';
             } else {
                 if (banVenueWrap) banVenueWrap.style.display = 'none';
@@ -1167,7 +1167,9 @@ async function loadVenueOptions() {
     if (!venueSelect) return;
 
     try {
-        const res = await fetch('/api/operat/EnergyGift.php', {
+        const res = location.hostname === 'audit-kwx.rcwulian.cn'
+            ? await fetch('/api/operat/get_current_user.php?view=review_venues',{credentials:'include'})
+            : await fetch('/api/operat/EnergyGift.php', {
             method: 'POST',
             credentials: 'include',
             headers: {

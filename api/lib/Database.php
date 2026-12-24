@@ -9,6 +9,10 @@ class Database {
     protected $database = "5grc";
 
     public function __construct() {
+        if (defined('KWX_JOINT_REVIEW')) {
+            $this->connection = require __DIR__ . '/../review/joint-db.php';
+            return;
+        }
         $this->connection = new mysqli($this->host, $this->user, $this->password, $this->database);
 
         if ($this->connection->connect_error) {
@@ -34,6 +38,7 @@ class Database {
         $this->connection->rollback();
     }
     public function getUserBySessionToken($token) {
+        if (defined('KWX_JOINT_REVIEW')) return defined('KWX_REVIEW_ACTOR') ? KWX_REVIEW_ACTOR : null;
         $stmt = $this->prepare("SELECT * FROM admin_users WHERE session_token = ?");
         $stmt->bind_param("s", $token);
         $stmt->execute();
@@ -51,6 +56,10 @@ class Database {
     }
 
     public function query($sql, $params = [], $isUpdate = false) {
+        if (defined('KWX_JOINT_REVIEW') && defined('KWX_REVIEW_ACTOR') && !$isUpdate &&
+            preg_match('/^\s*SELECT\s+(?:uid\s*,\s*)?role_id\s+FROM\s+admin_users\s+WHERE\s+session_token\s*=\s*\?(?:\s+LIMIT\s+1)?\s*$/iD',$sql)) {
+            return [KWX_REVIEW_ACTOR];
+        }
         $stmt = $this->connection->prepare($sql);
         if (!$stmt) {
             error_log("预处理SQL语句失败: " . $this->connection->error);

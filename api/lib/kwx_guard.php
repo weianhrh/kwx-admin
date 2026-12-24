@@ -30,7 +30,17 @@ function kwxGuardUser($token){
 function kwxGuardCheck($row,$op,$code){
     $id=(int)$row['id'];
     if(!in_array((int)$row['role_id'],[1,2],true))return false;
+    // Super administrators must complete MFA even during first-time enrollment.
+    $mustVerify = (int)$row['role_id'] === 1;
+    if ($mustVerify && (!is_string($code) || !preg_match('/^[0-9]{6}$/D', $code))) {
+        kwxGuardLog('otp_failed',$id);
+        kwxGuardFail($code === '' ? 'required' : 'invalid');
+    }
     $r=kwxGuardCall($op,$id,$code);
+    if ($mustVerify && !empty($r['ok']) && ($r['state'] ?? '') !== 'active') {
+        kwxGuardLog('otp_failed',$id);
+        kwxGuardFail('unprovisioned');
+    }
     if(empty($r['ok'])){
         kwxGuardLog(($r['state']??'error')==='error'?'offline':'otp_failed',$id);
         kwxGuardFail($r['state']??'error');

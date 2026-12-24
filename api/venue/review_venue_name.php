@@ -20,7 +20,7 @@ if (!$session_token) {
 $sql = "SELECT uid, role_id FROM admin_users WHERE session_token = ?";
 $user = $database->query($sql, [$session_token]);
 
-if (!$user || !in_array((int)$user[0]['role_id'], [1, 2], true)) {
+if (!$user || !in_array((int)$user[0]['role_id'], (defined('KWX_JOINT_REVIEW') ? [6] : [1, 2]), true)) {
     logMessage("❌ 非管理员访问，session_token=$session_token");
     echo json_encode(['code' => 1002, 'msg' => '权限不足，仅管理员可操作']);
     exit;

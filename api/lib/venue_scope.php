@@ -96,7 +96,7 @@ function venue_scope_user_ids(Database $db, array $user): array
 
 function venue_scope_is_platform_admin(array $user): bool
 {
-    return in_array((int)($user['role_id'] ?? 0), [1, 2], true);
+    return in_array((int)($user['role_id'] ?? 0), (defined('KWX_JOINT_REVIEW') ? [6] : [1, 2]), true);
 }
 
 function venue_scope_requested_id(array $source = null): int

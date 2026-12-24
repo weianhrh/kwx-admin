@@ -148,7 +148,7 @@ try {
         throw new RuntimeException('Failed to query reviewer account');
     }
 
-    if (empty($userRows) || !in_array((int)$userRows[0]['role_id'], array(1, 2), true)) {
+    if (empty($userRows) || !in_array((int)$userRows[0]['role_id'], (defined('KWX_JOINT_REVIEW') ? [6] : array(1, 2)), true)) {
         review_api_log('warning', 'Unauthorized image review request');
         review_api_send(1002, '权限不足，仅管理员可操作', array(), 403);
     }

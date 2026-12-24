@@ -47,7 +47,7 @@ if ($raw_venue_id !== null && $raw_venue_id !== '' && $raw_venue_id !== 'all') {
 $get_default = isset($_GET['get_default']) && $_GET['get_default'] == '1';
 
 // ✅ 非平台管理员只能看自己可管理的场地
-if (!in_array($role_id, [1, 2], true)) {
+if (!in_array($role_id, (defined('KWX_JOINT_REVIEW') ? [6] : [1, 2]), true)) {
     $user_venue_id = venue_scope_resolve_single_id($database, $user, $requestedVenueId);
     if ($user_venue_id <= 0) {
         echo json_encode([
@@ -81,7 +81,7 @@ if (!$end_date) {
  */
 $selectedVenueId = null;
 
-if (!in_array($role_id, [1, 2], true)) {
+if (!in_array($role_id, (defined('KWX_JOINT_REVIEW') ? [6] : [1, 2]), true)) {
     // ✅ 非平台管理员使用前面解析后的可访问场地
     $selectedVenueId = $user_venue_id;
 } else {

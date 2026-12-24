@@ -8,7 +8,7 @@ $database = new Database();
 $token = $_COOKIE['session_token'] ?? '';
 $user = is_string($token) && $token !== '' ? $database->getUserBySessionToken($token) : null;
 if (!$user) descReviewReply(1001, '请先登录');
-if (!in_array((int)$user['role_id'], [1, 2], true)) descReviewReply(1003, '仅管理员可审核场地描述');
+if (!in_array((int)$user['role_id'], (defined('KWX_JOINT_REVIEW') ? [6] : [1, 2]), true)) descReviewReply(1003, '仅管理员可审核场地描述');
 
 $data = json_decode(file_get_contents('php://input'), true);
 $venueId = filter_var($data['venue_id'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);

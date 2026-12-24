@@ -321,7 +321,8 @@ function renderDevices(devices) {
       }, 100);
     };
 
-    btnGroup.append(snapshotBtn, liveBtn, banBtn);
+    if (location.hostname === 'audit-kwx.rcwulian.cn') btnGroup.append(liveBtn);
+    else btnGroup.append(snapshotBtn, liveBtn, banBtn);
     card.append(imgWrapper, name, venue, violationInfo, btnGroup);
     container.appendChild(card);
   });
@@ -505,6 +506,11 @@ async function tryGetBlobFromImage(imgEl, imgUrl) {
   }
 }
 
+    if (location.hostname === 'audit-kwx.rcwulian.cn') {
+        const capture = document.getElementById('capture-all');
+        capture.disabled = true;
+        capture.textContent = '\u6293\u56fe\u548c\u5c01\u7981\u8bf7\u5230 KWX \u72ec\u7acb\u540e\u53f0\u5904\u7406';
+    }
     document.getElementById('capture-all').addEventListener('click', () => {
     captureAllDevices();
     fetchDevices();

@@ -294,12 +294,13 @@
         const roleId = userResp.data.role_id;
         const userVenueId = userResp.data.venue_id;
 
-        if (roleId === 1 || roleId=== 2) {
+        if (roleId === 1 || roleId=== 2 || roleId === 6) {
           // 管理员：加载下拉场地列表
           selectContainer.style.display = 'block';
 
           const xhrVenue = new XMLHttpRequest();
-          xhrVenue.open('POST', '/api/operat/EnergyGift.php', true);
+          const jointReview = location.hostname === 'audit-kwx.rcwulian.cn';
+          xhrVenue.open(jointReview ? 'GET' : 'POST', jointReview ? '/api/operat/get_current_user.php?view=review_venues' : '/api/operat/EnergyGift.php', true);
           xhrVenue.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
           xhrVenue.onreadystatechange = function () {
             if (xhrVenue.readyState === 4 && xhrVenue.status === 200) {
@@ -317,7 +318,7 @@
               }
             }
           };
-          xhrVenue.send('action=get_venues');
+          xhrVenue.send(jointReview ? null : 'action=get_venues');
 
           // 场地切换事件
           venueSelect.addEventListener('change', function () {

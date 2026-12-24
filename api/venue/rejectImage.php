@@ -12,7 +12,7 @@ if (!$session_token) {
 }
 
 $user = $database->query("SELECT uid,role_id FROM admin_users WHERE session_token = ?", [$session_token]);
-if (!$user || !in_array((int)$user[0]['role_id'], [1, 2], true)) {
+if (!$user || !in_array((int)$user[0]['role_id'], (defined('KWX_JOINT_REVIEW') ? [6] : [1, 2]), true)) {
     echo json_encode(['code' => 1002, 'msg' => '权限不足']);
     exit;
 }
