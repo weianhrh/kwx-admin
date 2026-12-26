@@ -1,6 +1,6 @@
 <?php
-require_once __DIR__.'/../lib/kwx_guard.php';
-if(($_SERVER['REQUEST_METHOD']??'')==='POST') kwxGuardStep($_COOKIE['session_token']??$_POST['token']??'');
+require_once __DIR__.'/../lib/PlatformFundsStep.php';
+PlatformFundsStep::enforce('universal_energy');
 
 require_once '../Database.php';
 
@@ -17,7 +17,7 @@ if (!$session_token) {
 
 // 获取管理员信息
 $admin = $database->getUserBySessionToken($session_token);
-if (!$admin || !in_array((int)$admin['role_id'],[1,2],true)) {
+if (!$admin || (int)$admin['role_id']!==1) {
     echo json_encode(['code' => 1002, 'msg' => '无效的 session_token']);
     exit;
 }

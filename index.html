@@ -455,9 +455,6 @@
             </div>
           </div>
 
-          <div class="field"><label for="otp">动态验证码（超级管理员必填，其他已绑定账号也需填写）</label>
-            <div class="input"><input id="otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="验证器中的 6 位数字" /></div>
-          </div>
           <div class="options">
             <label class="remember"><input type="checkbox" name="remember" /> 记住登录状态</label>
             <a href="#">忘记密码</a>
@@ -471,7 +468,7 @@
 
         <div class="hint" id="loginHint">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
-          <span>已接入后台登录接口，请使用管理员账号登录。</span>
+          <span>请使用本人账号登录。</span>
         </div>
       </section>
     </main>
@@ -493,44 +490,90 @@
       hintText.textContent = text;
     }
 
-    form.addEventListener('submit', async function(event) {
-      event.preventDefault();
-      const formData = new FormData(form);
-      const username = String(formData.get('username') || '').trim();
-      const password = String(formData.get('password') || '').trim();
-
-      if (!username || !password) {
-        setHint('error', '请输入账号和密码。');
+(function(){
+  const kind='kw', root=document.querySelector('.card');
+  if(!root || root.dataset.loginReady)return;
+  root.dataset.loginReady='1';
+  const first=root.querySelector('#loginForm'), submit=first.querySelector('button[type=submit]');
+  const user=first.querySelector('[name=username]'), pass=first.querySelector('[name=password]');
+  const endpoint='/api/auth/login.php';
+  const note=document.querySelector('#loginHint');
+  const title=root.querySelector('.card-head h2'), original=title && title.textContent;
+  const panel=document.createElement('form');
+  panel.method='post'; panel.className=first.className; panel.style.display='none';
+  first.after(panel);
+  let challenge='',expires=0,busy=false,timer,input;
+  function message(text) {
+    if(kind==='kw'){setHint(text?'error':'',text||'');return;}
+    note.textContent=text; note.style.display=text?'block':'none';
+  }
+  function reset(text) {
+    clearTimeout(timer);challenge='';panel.replaceChildren();panel.style.display='none';
+    root.querySelector('.card-head p').style.display='';first.style.display=''; pass.value=''; if(title)title.textContent=original;
+    message(text||'');pass.focus();
+  }
+  async function request(fields) {
+    const options={method:'POST',credentials:'same-origin',cache:'no-store',headers:{'X-Requested-With':'XMLHttpRequest'}};
+    if(kind==='kw'){
+      options.headers['Content-Type']='application/json';options.body=JSON.stringify(fields);
+    }else options.body=new URLSearchParams(fields);
+    const response=await fetch(endpoint,options);
+    return await response.json();
+  }
+  function show(data){
+    pass.value='';
+    challenge=data.challenge;expires=Date.now()+data.seconds*1000;
+    first.style.display='none';panel.style.display='';panel.replaceChildren();message('');
+    root.querySelector('.card-head p').style.display='none';if(title) title.textContent='身份验证';
+    const caption=document.createElement('label');caption.textContent=data.label;
+    caption.htmlFor='admin-confirm-field';caption.style.cssText='display:block;font-size:14px;line-height:1.6;margin-bottom:8px';
+    input=document.createElement('input');
+    input.type='text';input.id=caption.htmlFor;input.inputMode='numeric';input.autocomplete=data.autocomplete;
+    input.maxLength=6;input.required=true;input.pattern='[0-9]{6}';
+    input.style.cssText='display:block;box-sizing:border-box;width:100%;height:48px;margin:0 0 14px;border:1px solid #c5cfdc;border-radius:7px;background:white;color:#162b46;font:22px monospace;text-align:center;letter-spacing:.32em';
+    const main=document.createElement('button');main.type='submit';main.textContent='验证并登录';main.className=submit.className;
+    const tip=document.createElement('p');tip.textContent='请在 2 分钟内完成验证。';tip.style.cssText='font-size:13px;line-height:1.7;margin:0 0 12px;color:inherit';
+    panel.append(caption,input,tip,main);
+    function secondary(label,fn){
+      const b=document.createElement('button');b.type='button';b.textContent=label;
+      b.style.cssText='display:block;width:100%;background:none;border:none;font-size:14px;line-height:30px;cursor:pointer;color:inherit;margin:8px 0 0;padding:0';b.addEventListener('click',fn);panel.append(b);
+    }
+    if(data.optional)secondary('暂不绑定，继续登录',()=>send('continue'));
+    secondary('返回登录',()=>send('cancel'));
+    input.focus();clearTimeout(timer);
+    timer=setTimeout(()=>{if(!busy&&challenge)reset('本次验证已超时，请重新登录。');},data.seconds*1000);
+  }
+  async function send(action){
+    if(busy)return;
+    const second=!!challenge;
+    if(second && Date.now()>=expires){reset('本次验证已超时，请重新登录。');return;}
+    if(!second && (!user.value.trim()||!pass.value)){message('请输入账号和密码。');return;}
+    if(!second && action!=='login')return;
+    busy=true;submit.disabled=true;
+    panel.querySelectorAll('button').forEach(b=>b.disabled=true);
+    message('');
+    try{
+      const result=await request(second?{challenge,action,verification:action==='confirm'?input.value.trim():''}:
+        {username:user.value.trim(),password:kind==='mobile'?pass.value.trim():pass.value});
+      if(action==='cancel'){reset('');return;}
+      if(result.code===4602 && result.data && result.data.challenge){show(result.data);return;}
+      if(result.code===0){
+        clearTimeout(timer);pass.value='';if(input)input.value='';
+        window.location.href='./dashboard.html';
         return;
       }
-
-      button.disabled = true;
-      button.textContent = '登录中...';
-      setHint('', '正在验证登录信息。');
-
-      try {
-        const response = await fetch('./api/auth/login.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'same-origin',
-          body: JSON.stringify({ username, password, otp:String(formData.get('otp')||'').trim() })
-        });
-        const result = await response.json();
-
-        if (result.code === 0) {
-          setHint('success', '登录成功，正在进入后台。');
-          window.location.href = './dashboard.html';
-          return;
-        }
-
-        setHint('error', result.msg || '登录失败，请稍后重试。');
-      } catch (error) {
-        setHint('error', '登录接口暂时不可用，请检查网络或服务状态。');
-      } finally {
-        button.disabled = false;
-        button.innerHTML = '进入后台 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>';
-      }
-    });
+      if(second && result.code!==4601){reset(result.msg||'请重新登录。');return;}
+      if(second){input.value='';input.focus();}
+      message(result.msg||'登录未完成，请重试。');
+    }catch(e){
+      if(action==='cancel')reset('');else message('登录服务暂不可用，请稍后重试。');
+    }finally{
+      busy=false;submit.disabled=false;panel.querySelectorAll('button').forEach(b=>b.disabled=false);
+    }
+  }
+  first.addEventListener('submit',e=>{e.preventDefault();send('login');});
+  panel.addEventListener('submit',e=>{e.preventDefault();send('confirm');});
+})();
   </script>
 </body>
 </html>

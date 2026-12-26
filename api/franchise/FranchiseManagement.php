@@ -133,42 +133,37 @@ function franchise_order_ids_with_primary(array $venueIds, int $primaryVenueId):
     return venue_scope_ints($ordered);
 }
 
-function franchise_sync_user_venues(Database $database, int $adminUserId, array $venueIds, int $primaryVenueId = 0): void {
-    if ($adminUserId <= 0 || !venue_scope_has_table($database, 'admin_user_venues')) {
-        return;
+class FranchiseSaveError extends RuntimeException {}
+
+function franchise_check_streamer(Database $db, int $role, $uid, array $venues): void {
+    if ($role !== 4) throw new FranchiseSaveError('当前仅允许保存主播账号的场地绑定');
+    if (count($venues) !== 1 || !is_scalar($uid) || !ctype_digit((string)$uid) || (int)$uid <= 0) {
+        throw new FranchiseSaveError('请填写有效的主播UID，并只选择主播所属的一个场地');
     }
+    $rows = $db->query('SELECT u.uid FROM users u JOIN venues v ON v.id=u.streamer_venue
+        WHERE u.uid=? AND u.deleted=0 AND u.is_streamer=1 AND u.streamer_venue=? AND COALESCE(v.is_banned,0)=0', [$uid, $venues[0]]);
+    if ($rows === false) throw new RuntimeException('streamer lookup failed');
+    if (count($rows) !== 1) throw new FranchiseSaveError('请核对主播身份、所属场地及场地状态');
+}
 
-    $venueIds = franchise_existing_venue_ids($database, $venueIds);
-    $venueIds = franchise_order_ids_with_primary($venueIds, $primaryVenueId);
-    $primaryVenueId = (int)($venueIds[0] ?? 0);
-
+function franchise_sync_user_venues(Database $database, int $adminUserId, array $venueIds, int $primaryVenueId): void {
+    if ($adminUserId <= 0 || count($venueIds) !== 1 || $primaryVenueId !== (int)$venueIds[0]) {
+        throw new FranchiseSaveError('主播只能绑定一个有效的所属场地');
+    }
     $conn = $database->getConnection();
-    $del = $conn->prepare("DELETE FROM admin_user_venues WHERE admin_user_id = ? AND relation_type = 'franchise'");
-    if ($del) {
-        $del->bind_param("i", $adminUserId);
-        $del->execute();
-        $del->close();
+    $stmt = $conn->prepare('CALL kwx_sync_streamer_venue(?, ?)');
+    if (!$stmt) throw new RuntimeException('venue procedure prepare failed', $conn->errno);
+    try {
+        $stmt->bind_param('ii', $adminUserId, $primaryVenueId);
+        if (!$stmt->execute()) throw new RuntimeException('venue procedure failed', $stmt->errno);
+    } finally {
+        $stmt->close();
     }
-
-    if (!$venueIds) {
-        return;
+    $links = $database->query("SELECT venue_id,is_primary,relation_type FROM admin_user_venues WHERE admin_user_id=?", [$adminUserId]);
+    if (!$links || count($links) !== 1 || (int)$links[0]['venue_id'] !== $primaryVenueId
+        || (int)$links[0]['is_primary'] !== 1 || $links[0]['relation_type'] !== 'franchise') {
+        throw new RuntimeException('venue verification failed');
     }
-
-    $ins = $conn->prepare("INSERT INTO admin_user_venues (admin_user_id, venue_id, relation_type, is_primary) VALUES (?, ?, 'franchise', ?)");
-    if (!$ins) {
-        throw new Exception('场地绑定写入失败: ' . $conn->error);
-    }
-
-    foreach ($venueIds as $venueId) {
-        $isPrimary = ((int)$venueId === $primaryVenueId) ? 1 : 0;
-        $ins->bind_param("iii", $adminUserId, $venueId, $isPrimary);
-        if (!$ins->execute()) {
-            $err = $ins->error;
-            $ins->close();
-            throw new Exception('场地绑定写入失败: ' . $err);
-        }
-    }
-    $ins->close();
 }
 
 function franchise_update_legacy_primary(Database $database, int $adminUserId, ?int $primaryVenueId): void {
@@ -194,27 +189,33 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $action = $_POST['action'] ?? '';
 
+$saving = in_array($action, ['adduser', 'updateuser', 'update_user_venues'], true);
+$inTx = false;
 try {
+    if ($saving) {
+        $venueIds = franchise_request_venue_ids();
+        if (count($venueIds) !== 1) throw new FranchiseSaveError('主播只能选择一个所属场地');
+        $venue_id = (int)$venueIds[0];
+        $conn = $database->getConnection();
+    }
     if ($action === 'adduser') {
         $username = trim($_POST['username'] ?? '');
         $password = $_POST['password'] ?? '';
         $role     = $_POST['role'] ?? '3';
-        $venueIds = franchise_request_venue_ids();
-        $requestedPrimaryId = franchise_request_primary_id($venueIds);
-        $venueIds = franchise_existing_venue_ids($database, $venueIds);
-        $venueIds = franchise_order_ids_with_primary($venueIds, $requestedPrimaryId);
-        $venue_id = franchise_primary_venue_id($venueIds, $requestedPrimaryId);
         $uid      = $_POST['uid'] ?? null;
 
         if ($username === '' || $password === '') {
             json_out(1, '用户名或密码不能为空');
         }
 
+        franchise_check_streamer($database, (int)$role, $uid, $venueIds);
         $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
         $roleInt = (int)$role;
         $conn = $database->getConnection();
         $venue_name = franchise_venue_name($conn, $venue_id);
 
+        if (!$conn->begin_transaction()) throw new RuntimeException('transaction start failed');
+        $inTx = true;
         $insertSql = "INSERT INTO admin_users (
             username, password, role_id, venue_id, venue_name, uid, created_at, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())";
@@ -226,80 +227,38 @@ try {
 
         $stmt->bind_param("ssisss", $username, $hashedPassword, $roleInt, $venue_id, $venue_name, $uid);
         if (!$stmt->execute()) {
-            throw new Exception("SQL执行失败: " . $stmt->error);
+            throw new RuntimeException('account insert failed', $stmt->errno);
         }
 
         $newId = (int)$conn->insert_id;
-        error_log(sprintf('[kwx-admin] created id=%d by=%d peer=%s', $newId, $user['id'], $_SERVER['REMOTE_ADDR']));
         $stmt->close();
         franchise_sync_user_venues($database, $newId, $venueIds, (int)$venue_id);
 
+        if (!$conn->commit()) throw new RuntimeException('commit failed');
+        $inTx = false;
+        error_log(sprintf('[kwx-admin] created id=%d by=%d peer=%s', $newId, $user['id'], $_SERVER['REMOTE_ADDR']));
         json_out(0, '添加成功');
     }
 
-    if ($action === 'updateuser') {
-        $id       = (int)($_POST['id'] ?? 0);
-        $username = trim($_POST['username'] ?? '');
-        $password = $_POST['password'] ?? '';
-        $role     = $_POST['role'] ?? '3';
-        $venueIds = franchise_request_venue_ids();
-        $requestedPrimaryId = franchise_request_primary_id($venueIds);
-        $venueIds = franchise_existing_venue_ids($database, $venueIds);
-        $venueIds = franchise_order_ids_with_primary($venueIds, $requestedPrimaryId);
-        $venue_id = franchise_primary_venue_id($venueIds, $requestedPrimaryId);
-        $uid      = $_POST['uid'] ?? null;
-
-        if ($id <= 0) json_out(1, '缺少ID');
-        if (kwx_mcn_find_organization($database, $id)) json_out(1, '请在MCN机构管理中编辑此账号');
-        if ($username === '') json_out(1, '用户名不能为空');
-
-        $roleInt = (int)$role;
-        $conn = $database->getConnection();
-        $venue_name = franchise_venue_name($conn, $venue_id);
-
-        $fields = "session_token = IF(role_id <> ?, NULL, session_token), username = ?, role_id = ?, venue_id = ?, venue_name = ?, uid = ?, updated_at = NOW()";
-        $types  = "isisss";
-        $params = [$roleInt, $username, $roleInt, $venue_id, $venue_name, $uid];
-
-        if ($password !== '') {
-            $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
-            $fields = "password = ?, session_token = NULL, " . $fields;
-            $types  = "s" . $types;
-            array_unshift($params, $hashedPassword);
-        }
-
-        $fields .= " WHERE id = ?";
-        $types  .= "i";
-        $params[] = $id;
-
-        $stmt = $conn->prepare("UPDATE admin_users SET " . $fields);
-        if (!$stmt) {
-            throw new Exception("SQL准备失败: " . $conn->error);
-        }
-        $stmt->bind_param($types, ...$params);
-        if (!$stmt->execute()) {
-            throw new Exception("SQL执行失败: " . $stmt->error);
-        }
-        $stmt->close();
-
-        franchise_sync_user_venues($database, $id, $venueIds, (int)$venue_id);
-        json_out(0, '更新成功');
-    }
-
-    if ($action === 'update_user_venues') {
+    if ($action === 'updateuser' || $action === 'update_user_venues') {
         $id = (int)($_POST['id'] ?? 0);
-        $venueIds = franchise_request_venue_ids();
-        $requestedPrimaryId = franchise_request_primary_id($venueIds);
-        $venueIds = franchise_existing_venue_ids($database, $venueIds);
-        $venueIds = franchise_order_ids_with_primary($venueIds, $requestedPrimaryId);
-        $primaryVenueId = (int)($venueIds[0] ?? 0);
-
-        if ($id <= 0) json_out(1, '缺少加盟商账号ID');
-        if (kwx_mcn_find_organization($database, $id)) json_out(1, '请在MCN机构管理中调整场地');
-        if (!$venueIds) json_out(1, '请至少绑定一个场地');
-
-        franchise_update_legacy_primary($database, $id, $primaryVenueId);
-        franchise_sync_user_venues($database, $id, $venueIds, $primaryVenueId);
+        if ($id <= 0) throw new FranchiseSaveError('缺少账号ID');
+        if (!$conn->begin_transaction()) throw new RuntimeException('transaction start failed');
+        $inTx = true;
+        $rows = $database->query('SELECT id,username,uid,role_id FROM admin_users WHERE id=? FOR UPDATE', [$id]);
+        if (!$rows) throw new FranchiseSaveError('无法读取该账号，请刷新后重试');
+        $account = $rows[0];
+        if (kwx_mcn_find_organization($database, $id)) throw new FranchiseSaveError('请在MCN机构管理中调整场地');
+        if ($action === 'updateuser' && (trim((string)($_POST['username'] ?? '')) !== $account['username']
+            || (string)($_POST['uid'] ?? '') !== (string)$account['uid']
+            || (string)($_POST['role'] ?? '') !== (string)$account['role_id'] || ($_POST['password'] ?? '') !== '')) {
+            throw new FranchiseSaveError('此操作只允许保存场地，不能更改账号、UID、角色或密码');
+        }
+        franchise_check_streamer($database, (int)$account['role_id'], $account['uid'], $venueIds);
+        franchise_update_legacy_primary($database, $id, $venue_id);
+        franchise_sync_user_venues($database, $id, $venueIds, $venue_id);
+        if (!$conn->commit()) throw new RuntimeException('commit failed');
+        $inTx = false;
         json_out(0, '场地绑定已保存');
     }
 
@@ -435,8 +394,13 @@ try {
     }
 
     json_out(1, '无效的 action 参数');
-} catch (Exception $e) {
-    logMessage('FranchiseManagement error: ' . $e->getMessage());
-    json_out(500, '操作失败: ' . $e->getMessage());
+} catch (Throwable $e) {
+    if ($inTx) {
+        try { $conn->rollback(); } catch (Throwable $ignored) { $conn->close(); }
+    }
+    if ($e instanceof FranchiseSaveError) json_out(1, $e->getMessage());
+    $errno = (int)$e->getCode();
+    error_log(sprintf('[kwx-franchise] actor=%d saving=%d line=%d errno=%d', $user['id'], $saving, $e->getLine(), $errno));
+    if ($saving && $errno === 1062) json_out(1, '账号或绑定已存在，请刷新列表核对');
+    json_out(500, $saving ? '保存失败，请刷新后核对账号和场地绑定' : '读取失败，请稍后重试');
 }
-?>

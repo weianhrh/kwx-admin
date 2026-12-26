@@ -27,13 +27,14 @@ function kwxGuardUser($token){
     if(!$rows || count($rows)!==1 || in_array((int)$rows[0]['id'],[213,214],true))kwxGuardFail('session');
     return $rows[0];
 }
-function kwxGuardCheck($row,$op,$code){
+function kwxGuardCheck($row,$op,$code,$onCredentialFailure=null){
     $id=(int)$row['id'];
     if(!in_array((int)$row['role_id'],[1,2],true))return false;
     // Super administrators must complete MFA even during first-time enrollment.
     $mustVerify = (int)$row['role_id'] === 1;
     if ($mustVerify && (!is_string($code) || !preg_match('/^[0-9]{6}$/D', $code))) {
         kwxGuardLog('otp_failed',$id);
+        if ($code !== '' && $onCredentialFailure !== null) $onCredentialFailure();
         kwxGuardFail($code === '' ? 'required' : 'invalid');
     }
     $r=kwxGuardCall($op,$id,$code);
@@ -43,14 +44,18 @@ function kwxGuardCheck($row,$op,$code){
     }
     if(empty($r['ok'])){
         kwxGuardLog(($r['state']??'error')==='error'?'offline':'otp_failed',$id);
+        if ($onCredentialFailure !== null && in_array($r['state'] ?? '', ['invalid', 'reused'], true)) {
+            $onCredentialFailure();
+        }
         kwxGuardFail($r['state']??'error');
     }
     if(!empty($r['activated']))kwxGuardLog('bound',$id);
     kwxGuardLog($op==='step' && $r['state']==='pending'?'pending':$op,$id);
     return $r;
 }
-function kwxGuardLogin($row,$code){
-    $r=kwxGuardCheck($row,'login',$code);
+function kwxGuardLogin($row,$code,$onCredentialFailure=null,$onVerified=null){
+    $r=kwxGuardCheck($row,'login',$code,$onCredentialFailure);
+    if ($onVerified !== null) $onVerified();
     $active=($r['state']??'')==='active';
     setcookie('kwx_mfa',$active?'1':'0',['expires'=>time()+2592000,'path'=>'/','secure'=>true,'samesite'=>'Lax']);
     return !empty($r['activated']);

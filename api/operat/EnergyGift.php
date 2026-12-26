@@ -1,6 +1,8 @@
 <?php
-require_once __DIR__.'/../lib/kwx_guard.php';
-if(($_SERVER['REQUEST_METHOD']??'')==='POST' && in_array(($_POST['action']??''),["gift_energy", "gift_all_energy", "clear_energy", "clear_all_energy"],true)) kwxGuardStep($_COOKIE['session_token']??'');
+require_once __DIR__.'/../lib/PlatformFundsStep.php';
+if (in_array($_POST['action'] ?? null, ['gift_energy','gift_all_energy','clear_energy','clear_all_energy'], true)) {
+    PlatformFundsStep::enforce($_POST['action']);
+}
 
 
 // 引入数据库连接类
@@ -37,7 +39,7 @@ $action = $_POST['action'] ?? null;
 
 // MCN 场地赠送由其专用接口校验场地归属，原平台入口的增减能量仅开放给管理员。
 if (in_array($action, ['gift_energy', 'gift_all_energy', 'clear_energy', 'clear_all_energy'], true)
-    && !in_array((int)$user['role_id'], [1, 2], true)) {
+    && (int)$user['role_id'] !== 1) {
     echo json_encode(['code' => 403, 'msg' => '该操作仅开放给平台管理员', 'data' => []], JSON_UNESCAPED_UNICODE);
     exit;
 }

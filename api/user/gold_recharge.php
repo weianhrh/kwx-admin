@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__.'/../lib/kwx_guard.php';
-if(($_SERVER['REQUEST_METHOD']??'')==='POST') kwxGuardStep($_COOKIE['session_token']??'');
+require_once __DIR__.'/../lib/PlatformFundsStep.php';
+PlatformFundsStep::enforce('gold');
 
 
 require_once __DIR__ . '/../Database.php';
@@ -176,7 +176,7 @@ try {
     }
     $adminUser = $admins[0];
     $adminAccountId = goldUid($adminUser['id'] ?? null);
-    if ($adminAccountId === null || !in_array((int)($adminUser['role_id'] ?? 0), [1, 2], true)) {
+    if ($adminAccountId === null || (int)($adminUser['role_id'] ?? 0) !== 1) {
         jsonOut(1001, '仅平台管理员可操作金币充值');
     }
     // 有真实绑定用户 UID 时使用 UID；否则记录实际管理员账号 ID，禁止伪造固定操作人。

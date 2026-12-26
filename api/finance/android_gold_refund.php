@@ -1,7 +1,5 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__.'/../lib/kwx_guard.php';
-if(($_SERVER['REQUEST_METHOD']??'')==='POST' && in_array((json_decode(file_get_contents('php://input'),true,512,JSON_BIGINT_AS_STRING)['action']??''),["submit"],true)) kwxGuardStep($_COOKIE['session_token']??'');
 
 // Android gold orders only. Never route a request here to the wallet refund flow.
 ini_set('display_errors', '0');
@@ -192,6 +190,10 @@ try {
     $request = json_decode($raw,true,512,JSON_BIGINT_AS_STRING);
     if (!is_array($request)) throw new DomainException('请求格式错误');
     $action = $request['action'] ?? '';
+    if ($action === 'submit') {
+        require_once __DIR__.'/../lib/PlatformFundsStep.php';
+        PlatformFundsStep::enforce('gold_refund');
+    }
     $orderNumber = $request['order_number'] ?? '';
     if (($request['source'] ?? '') !== 'android_gold' || !is_string($action) || !in_array($action,['preview','submit','query'],true)
         || !is_string($orderNumber) || !preg_match('/\A[A-Za-z0-9_-]{1,32}\z/',$orderNumber)) {

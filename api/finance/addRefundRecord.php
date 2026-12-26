@@ -1,6 +1,6 @@
 <?php
-require_once __DIR__.'/../lib/kwx_guard.php';
-if(($_SERVER['REQUEST_METHOD']??'')==='POST') kwxGuardStep($_COOKIE['session_token']??'');
+require_once __DIR__.'/../lib/PlatformFundsStep.php';
+PlatformFundsStep::enforce('refund_record');
 
 // 文件：/api/finance/addRefundRecord.php
 header('Content-Type: application/json; charset=utf-8');
@@ -18,7 +18,7 @@ try {
     }
 
     // 权限验证：仅超管(1)可申请；如需运营(3)也可，改成 IN (1,3)
-    $admin = $db->query("SELECT uid, role_id FROM admin_users WHERE session_token = ?", [$session_token]);
+    $admin = $db->query("SELECT uid, role_id FROM admin_users WHERE BINARY session_token = BINARY ?", [$session_token]);
     if (!$admin || !isset($admin[0])) {
         echo json_encode(['code' => 1001, 'msg' => '登录态失效']);
         exit;

@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__.'/../lib/PlatformFundsStep.php';
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') PlatformFundsStep::enforce('venue_debit');
 require_once '../Database.php';
 require_once '../RedisHelper.php';
 

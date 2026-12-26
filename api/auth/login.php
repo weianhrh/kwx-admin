@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/_common.php';
+require_once __DIR__ . '/../lib/kwx_login_lock.php';
 auth_json_headers();
 auth_handle_options();
 
@@ -15,40 +16,37 @@ $password = trim((string)($data['password'] ?? ''));
 $ip = auth_client_ip();
 $userAgent = (string)($_SERVER['HTTP_USER_AGENT'] ?? 'unknown');
 
-if ($username === '' || $password === '') {
+$redis = auth_redis();
+require_once '/www/secure/rc-parts/admin-step-20261225.php';
+$step = new AdminLoginStep($redis ? $redis->getNative() : null,'kw',$data);
+if ($step->pending()) {
+    $username=$step->name();
+    $password='';
+}
+if ($username === '' || (!$step->pending() && $password === '')) {
     auth_out(1, '用户名或密码不能为空');
 }
 
-$redis = auth_redis();
+
 kwx_login_gate($redis,$ip,$username);
-$maxAttempts = 3;
-$lockTime = 300;
-$blacklistThreshold = 10;
-$blacklistDuration = 600;
-$blacklistKey = "kwx:login:blacklist:ip:$ip";
-$failKeyUser = "kwx:login:fail:user:$username";
-$failKeyIP = "kwx:login:fail:ip:$username:$ip";
-$failKeyIPOnly = "kwx:login:fail:ip_only:$ip";
-
-if ($redis && $redis->exists($blacklistKey)) {
-    auth_out(1, '当前 IP 登录异常，请稍后再试');
-}
-
-if ($redis) {
-    $failCountUser = (int)$redis->get($failKeyUser);
-    $failCountIP = (int)$redis->get($failKeyIP);
-    $ttl = max((int)$redis->ttl($failKeyUser), (int)$redis->ttl($failKeyIP));
-    if (($failCountUser >= $maxAttempts || $failCountIP >= $maxAttempts) && $ttl > 0) {
-        auth_out(1, '登录失败次数过多，请在 ' . $ttl . ' 秒后重试');
-    }
-}
+$loginLock = new KwxLoginLock($redis, $username, $ip);
+$loginLock->check();
 
 $db = new Database();
 $rows = $db->query('SELECT * FROM admin_users WHERE username = ? LIMIT 1', [$username]);
+if (!is_array($rows)) {
+    error_log('[kwx-auth] account lookup unavailable');
+    $db->close();
+    auth_out(1, '登录服务暂不可用，请稍后再试');
+}
 $user = $rows[0] ?? null;
+if ($user) {
+    $loginLock->useIdentity((string)$user['username']);
+    $loginLock->check();
+}
 $dummyHash = '$2y$10$usesomesaltystringforequaldelay123456789012345678901234';
 $hash = $user['password'] ?? $dummyHash;
-$valid = is_string($hash) && password_verify($password, $hash);
+$valid = $step->pending() ? $step->matches($user) : (is_string($hash) && password_verify($password, $hash));
 
 // Incident 2026-12-22: deny sign-in for the two accounts created by the intruder.
 if (in_array((int)($user['id'] ?? 0), [213, 214], true)) $valid = false;
@@ -56,14 +54,35 @@ if ($user && $valid) {
     $user = kwx_mcn_user_context($db, $user);
     if (!$user) auth_out(1003, '机构已停用或尚未绑定场地');
 
-require_once __DIR__.'/../lib/kwx_guard.php';
-    if(kwxGuardLogin($user,$data['otp']??'')){
-        if($db->query('UPDATE admin_users SET session_token=NULL WHERE id=?',[$user['id']],true)===false) kwxGuardFail('error');
+    require_once __DIR__.'/../lib/kwx_guard.php';
+    $loginRow=$user;
+    $role=(int)$loginRow['role_id'];
+    $verification='';
+    if (in_array($role,[1,2],true)) {
+        $policy=kwxGuardCall('status',(int)$loginRow['id']);
+        if (empty($policy['ok']) || !in_array($policy['state']??'', ['active','pending'],true)) {
+            AdminLoginStep::reply('无法确认登录验证状态，请联系管理员。');
+        }
+        $optional=$role===2 && $policy['state']==='pending';
+        if (!$step->pending()) {
+            $step->issue($loginRow,$optional);
+        } else {
+            $skip=$optional && $step->optional() && ($data['action']??'')==='continue';
+            if (!$skip) {
+                $verification=$data['verification']??'';
+                if (!is_string($verification) || !preg_match('/^[0-9]{6}$/D',$verification)) {
+                    AdminLoginStep::reply('请填写六位动态码。',[],4601);
+                }
+            }
+        }
     }
-    if ($redis) {
-        $redis->delete($failKeyUser);
-        $redis->delete($failKeyIP);
-        $redis->delete($failKeyIPOnly);
+    if (kwxGuardLogin(
+        $user,
+        $verification,
+        static function () use ($loginLock, $user): void { try { @include_once __DIR__.'/../lib/kwx_observe.php'; if (function_exists('kwxObserveLogin')) kwxObserveLogin($user,'mfa','main'); } catch (Throwable $ignoredObs) { error_log('[kwx-observe] skipped'); } $loginLock->failure(); },
+        static function () use ($loginLock,$step): void { if ($step->pending()) $step->consume(); $loginLock->verified(); }
+    )) {
+        if($db->query('UPDATE admin_users SET session_token=NULL WHERE id=? AND BINARY password=BINARY ? AND role_id=?',[$user['id'],$user['password'],$user['role_id']],true)===false) kwxGuardFail('error');
     }
 
     // 同一账号的多个浏览器共用一个有效 Token，避免后登录挤掉先登录。
@@ -81,8 +100,8 @@ require_once __DIR__.'/../lib/kwx_guard.php';
                     ELSE session_token
                  END,
                  session_expires = DATE_ADD(NOW(), INTERVAL 30 DAY)
-             WHERE id = ?",
-            [$candidateToken, (string)$user['id']],
+             WHERE id = ? AND BINARY password=BINARY ? AND role_id=?",
+            [$candidateToken, (string)$user['id'], $user['password'], $user['role_id']],
             true
         );
     } else {
@@ -92,16 +111,16 @@ require_once __DIR__.'/../lib/kwx_guard.php';
                     WHEN session_token IS NULL OR session_token = '' THEN ?
                     ELSE session_token
                  END
-             WHERE id = ?",
-            [$candidateToken, (string)$user['id']],
+             WHERE id = ? AND BINARY password=BINARY ? AND role_id=?",
+            [$candidateToken, (string)$user['id'], $user['password'], $user['role_id']],
             true
         );
     }
 
     // 必须重新读取数据库中的最终 Token；并发登录时可能使用的是另一请求先写入的 Token。
     $tokenRows = $db->query(
-        'SELECT session_token FROM admin_users WHERE id = ? LIMIT 1',
-        [(string)$user['id']]
+        'SELECT session_token FROM admin_users WHERE id = ? AND BINARY password=BINARY ? AND role_id=? LIMIT 1',
+        [(string)$user['id'], $user['password'], $user['role_id']]
     );
     $token = trim((string)($tokenRows[0]['session_token'] ?? ''));
     if ($token === '') {
@@ -117,6 +136,7 @@ require_once __DIR__.'/../lib/kwx_guard.php';
     if ($redis) {
         $redis->close();
     }
+    try { @include_once __DIR__.'/../lib/kwx_observe.php'; if (function_exists('kwxObserveLogin')) kwxObserveLogin(($user ?? []),'ok','main'); } catch (Throwable $ignoredObs) { error_log('[kwx-observe] skipped'); }
     error_log(sprintf('[kwx-auth] success admin_id=%d peer=%s', $user['id'], $ip));
     auth_out(0, '登录成功', [
         'access_token' => $token,
@@ -124,19 +144,11 @@ require_once __DIR__.'/../lib/kwx_guard.php';
     ]);
 }
 
+try { @include_once __DIR__.'/../lib/kwx_observe.php'; if (function_exists('kwxObserveLogin')) kwxObserveLogin(($user ?? []),'password','main'); } catch (Throwable $ignoredObs) { error_log('[kwx-observe] skipped'); }
+error_log(sprintf('[kwx-auth] failed admin_id=%d peer=%s', $user['id'] ?? 0, $ip));
+$remaining = $loginLock->failure();
+$db->close();
 if ($redis) {
-    $failCountUser = (int)$redis->get($failKeyUser) + 1;
-    $failCountIP = (int)$redis->get($failKeyIP) + 1;
-    $failCountIPOnly = (int)$redis->get($failKeyIPOnly) + 1;
-    $redis->setWithExpiration($failKeyUser, $failCountUser, $lockTime);
-    $redis->setWithExpiration($failKeyIP, $failCountIP, $lockTime);
-    $redis->setWithExpiration($failKeyIPOnly, $failCountIPOnly, $lockTime);
-    if ($failCountIPOnly >= $blacklistThreshold) {
-        $redis->setWithExpiration($blacklistKey, 1, $blacklistDuration);
-    }
     $redis->close();
 }
-
-error_log(sprintf('[kwx-auth] failed admin_id=%d peer=%s', $user['id'] ?? 0, $ip));
-$db->close();
-auth_out(1, '用户名或密码错误');
+auth_out(1, '用户名或密码错误，还可尝试 ' . $remaining . ' 次');

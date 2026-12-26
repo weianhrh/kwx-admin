@@ -1,6 +1,6 @@
 <?php
-require_once __DIR__.'/../lib/kwx_guard.php';
-if(($_SERVER['REQUEST_METHOD']??'')==='POST') kwxGuardStep($_COOKIE['session_token']??'');
+require_once __DIR__.'/../lib/PlatformFundsStep.php';
+PlatformFundsStep::enforce('wallet');
 
 require_once '../Database.php';
 
@@ -20,7 +20,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !is_string($irToken) ||
     irWalletDeny();
 }
 $irRows = $database->query('SELECT id, role_id FROM admin_users WHERE BINARY session_token = BINARY ? LIMIT 2', [$irToken]);
-if (!is_array($irRows) || count($irRows)!==1 || !in_array((int)$irRows[0]['role_id'], [1,2], true)) irWalletDeny();
+if (!is_array($irRows) || count($irRows)!==1 || (int)$irRows[0]['role_id']!==1) irWalletDeny();
 if (!is_string($_POST['uid'] ?? null) || !preg_match('/^[1-9][0-9]{0,9}$/D', $_POST['uid']) ||
     !is_string($_POST['amount'] ?? null) || !preg_match('/^[+-]?(?:[0-9]{1,10}(?:\.[0-9]{1,2})?|\.[0-9]{1,2})$/D', $_POST['amount']) ||
     (float)$_POST['amount'] == 0.0) {

@@ -1,6 +1,6 @@
 <?php
-require_once __DIR__.'/../lib/kwx_guard.php';
-if(($_SERVER['REQUEST_METHOD']??'')==='POST') kwxGuardStep($_COOKIE['session_token']??'');
+require_once __DIR__.'/../lib/PlatformFundsStep.php';
+PlatformFundsStep::enforce('cancel_refund');
 
 // 文件：/api/finance/cancelRefundRecord.php
 header('Content-Type: application/json; charset=utf-8');
@@ -18,7 +18,7 @@ try {
 
     // 权限验证：保持和 addRefundRecord.php 一样，仅超管 role_id = 1 可操作
     $admin = $db->query(
-        "SELECT uid, role_id FROM admin_users WHERE session_token = ? LIMIT 1",
+        "SELECT uid, role_id FROM admin_users WHERE BINARY session_token = BINARY ? LIMIT 1",
         [$session_token]
     );
 

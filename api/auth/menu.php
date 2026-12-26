@@ -54,6 +54,10 @@ function menu_admin_tree(int $roleId): array
         menu_leaf(9000, 0, 'dashboard', '工作台', '', 'home', 0),
     ];
 
+    if ($roleId === 1 && !defined('KWX_JOINT_REVIEW') && ($_SERVER['REMOTE_ADDR'] ?? '') !== '47.93.53.97') {
+        $baseMenu[] = menu_leaf(9410, 0, 'shield', '风控管理中心', '/iframe/link/kwx_observe', 'shield', 1);
+    }
+
     $baseMenu[] = menu_group(9001, 'device', '设备管理', 'device', [
         menu_leaf(25, 9001, 'device-list', '设备管理', '/iframe/link/deviceMgt', '', 1),
         menu_leaf(38, 9001, 'img-mgmt', '图传管理', '/iframe/link/ImgNumberMgmt', '', 3),

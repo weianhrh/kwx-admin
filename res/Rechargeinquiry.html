@@ -9,7 +9,7 @@
 ['click',function(event,kwArgs){searchOrders(false)
 }],
 ['click',function(event,kwArgs){openRechargeOrderUser(this.dataset.uid)
-}]]);</script><script src="/kwx-defense.js?v=20261223a"></script>
+}]]);</script><script src="/kwx-defense.js?v=funds20261224c"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>充值记录查询</title>
@@ -2340,6 +2340,13 @@ document.addEventListener('DOMContentLoaded', () => {
       setRefundBusy(true);
       try {
         const payload = await refundRequest('submit', token, context);
+        if (context === refundContext && !refundPageLeaving && payload.funds_step_rejected === true) {
+          refundLocalGuard.delete(context.key);
+          context.confirmToken = token;
+          refundSubmit.hidden = false;
+          setRefundMessage(payload.msg || '验证未通过，本次退款未提交', 'error');
+          return;
+        }
         if (context === refundContext && !refundPageLeaving) applyRefundResult(payload);
       } catch (error) {
         console.error(error);
